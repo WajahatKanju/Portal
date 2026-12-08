@@ -1,68 +1,693 @@
 # Portal — Shop Management Portal
-## Bounded Context Documentation
+## Complete Architecture & Interface Specification
+
+> **Self-contained.** A developer can clone `WajahatKanju/Portal.git`, read this document, and build the entire Portal + its required `server/sync` API without opening any other repository.
 
 ---
 
 ## 1. Overview
 
-The **Portal** is the standalone web management layer where shop owners connect their physical POS to an online storefront. It is an **independent, separately deployable bounded context** that talks only to `server/sync` APIs.
+The **Portal** is the standalone web management layer where shop owners connect their physical POS to an online storefront. It is an **independent, separately deployable bounded context**.
 
-It does **not** depend on the desktop POS, terminal, Go local bounded contexts, or any Shopify integration. It is its own thing.
+### What it does
+- Shop owner creates a storefront (shop name + domain type)
+- Chooses a subdomain (`myshop.portal.example.com`) or custom domain (`www.myshop.com`)
+- Provisions sync credentials so the desktop POS can link to this shop
+- Manages shop settings, DNS verification, and storefront configuration
 
-### Core responsibility
-- Let a shop owner create a storefront
-- Choose a subdomain (`myshop.portal.example.com`) or custom domain (`www.myshop.com`)
-- Provision sync credentials so the desktop POS can link to this shop
-- Manage shop settings, DNS verification, and storefront configuration
+### What it does NOT do (deferred)
+- Desktop POS integration (separate bounded context)
+- Shopify connection (future phase)
+- Local accounts / auth (explicitly deferred)
+- Drag-drop storefront editor (placeholder for now)
+- Custom domain DNS verification automation (manual TXT for now)
 
 ---
 
-## 2. Repository
+## 2. Repository & Tech Stack
 
 | Field | Value |
 |-------|-------|
 | GitHub | `git@github.com:WajahatKanju/Portal.git` |
-| Path | `/data/POS/server/portal` |
+| Local path | `/data/POS/server/portal` |
 | Branch | `main` |
-| Framework | SvelteKit 5 + TypeScript |
-| Styling | Plain CSS (nesting), no Tailwind |
-| Build | Vite |
+| Framework | SvelteKit 5 (runes mode) + TypeScript |
+| Styling | Plain CSS (CSS nesting), **no Tailwind** |
+| Build tool | Vite |
+| Package manager | npm |
 | Deploy | Docker (`docker-compose.yml`) |
+| Node version | 22+ |
+
+### Required runtime
+- Node.js 22.x
+- npm 10.x
+- A running `server/sync` instance (Go) on `PUBLIC_SYNC_URL`
 
 ---
 
-## 3. Architecture
+## 3. System Architecture (Full Diagram)
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                    Portal (SvelteKit)                        │
-│  /create-storefront  →  POST /v1/shops  →  server/sync      │
-│  /dashboard/:shopId  →  GET  /v1/shops/:id   →  server/sync  │
-└─────────────────────────────────────────────────────────────┘
-                                        │
-                                        │ HTTP/JSON
-                                        ▼
-┌─────────────────────────────────────────────────────────────┐
-│                 server/sync (Go)                             │
-│  • shop registration                                         │
-│  • shop credentials (API keys)                               │
-│  • shop_feed_streams ownership                               │
-│  • DNS verification                                          │
-└─────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────┐
+│                    PORTAL (SvelteKit 5 + TS)                          │
+│  Port: 3000 (dev) / 3000 (prod)                                       │
+│                                                                        │
+│  Routes:                                                               │
+│    GET  /                    Landing page                             │
+│    GET  /create-storefront   Shop creation form                       │
+│    GET  /dashboard/:shopId   Shop management dashboard (placeholder)   │
+│                                                                        │
+│  Client → server/sync via fetch()                                      │
+│  Base URL: PUBLIC_SYNC_URL env var                                     │
+└──────────────────────────────────────────────────────────────────────┘
+                         │
+                         │ HTTP/JSON (CORS-enabled)
+                         ▼
+┌──────────────────────────────────────────────────────────────────────┐
+│                 SERVER/SYNC (Go) — REQUIRED DEPENDENCY                │
+│  Port: 8081                                                           │
+│                                                                        │
+│  Endpoints (must be implemented):                                     │
+│    POST /v1/shops          → Create shop + provision credentials      │
+│    GET  /v1/shops/:id      → Get shop status                          │
+│    GET  /healthz           → Health check                             │
+│                                                                        │
+│  Database: Postgres                                                    │
+│    Tables: shops, shop_dns_verification                               │
+└──────────────────────────────────────────────────────────────────────┘
 ```
 
-### Data flow
-1. Shop owner visits `portal/`
-2. Clicks "Create Storefront"
-3. Enters shop name + domain type
-4. Portal calls `POST /v1/shops` on `server/sync`
-5. `server/sync` provisions shop + credentials, returns `shop_id` + `storefront_url`
-6. Portal shows success + link to dashboard
-7. Desktop POS later links to this `shop_id` via its own pairing flow
+### Data Flow (End-to-End)
+
+1. User opens `https://portal.example.com/`
+2. Clicks "Create Storefront" → navigates to `/create-storefront`
+3. Fills shop name, selects domain type (subdomain/custom)
+4. Submits form → Portal calls `POST /v1/shops` on `server/sync`
+5. `server/sync` validates, creates shop row, provisions credentials, returns `shop_id` + `storefront_url`
+6. Portal shows success card with `storefront_url` and "Manage Your Shop" button
+7. User clicks button → navigates to `/dashboard/{shop_id}`
+8. Later: Desktop POS links to this `shop_id` via its own pairing flow (separate bounded context)
 
 ---
 
-## 4. Project Structure
+## 4. Complete TypeScript Interfaces
+
+All interfaces live in `src/lib/sync-client.ts` and are shared between the portal and any consumer.
+
+```typescript
+// ============================================================================
+// src/lib/sync-client.ts — Full source included below
+// ============================================================================
+
+const SYNC_URL = import.meta.env.PUBLIC_SYNC_URL || 'http://localhost:8081';
+
+/**
+ * Request body for creating a shop.
+ */
+export interface CreateShopRequest {
+  /** Human-readable shop / organization name. Required. */
+  name: string;
+  /** 'subdomain' = myshop.portal.example.com, 'custom' = www.myshop.com */
+  domain_type: 'subdomain' | 'custom';
+  /** Required when domain_type === 'custom'. e.g. "www.myshop.com" */
+  domain?: string;
+}
+
+/**
+ * Response from POST /v1/shops.
+ */
+export interface CreateShopResponse {
+  /** Unique shop identifier (UUID). Used in dashboard URL. */
+  shop_id: string;
+  /** Assigned subdomain (null if custom domain). */
+  subdomain: string | null;
+  /** Shop lifecycle status: pending_dns | linked | active | revoked */
+  status: string;
+  /** Full public URL of the storefront. */
+  storefront_url: string;
+}
+
+/**
+ * Response from GET /v1/shops/:id.
+ */
+export interface ShopStatus {
+  /** Whether the shop is linked to a POS/owner. */
+  linked: boolean;
+  /** Full public URL of the storefront (null if not yet provisioned). */
+  storefront_url: string | null;
+  /** Shop ID (UUID). */
+  shop_id: string | null;
+}
+
+/**
+ * Standard error response from server/sync.
+ */
+export interface SyncApiError {
+  error: string;
+  code?: string;
+  details?: Record<string, unknown>;
+}
+
+/**
+ * Singleton HTTP client for server/sync.
+ * All methods throw SyncApiError on non-2xx responses.
+ */
+export class SyncClient {
+  private base: string;
+  constructor(base: string = SYNC_URL) { this.base = base; }
+
+  private async request<T>(path: string, options: RequestInit = {}): Promise<T> {
+    const res = await fetch(`${this.base}${path}`, {
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers,
+      },
+      ...options,
+    });
+    if (!res.ok) {
+      const body = (await res.json().catch(() => ({}))) as SyncApiError;
+      throw new Error(`Sync API error: ${res.status} ${res.statusText} — ${body.error ?? 'unknown'}`);
+    }
+    return (await res.json()) as T;
+  }
+
+  async createShop(body: CreateShopRequest): Promise<CreateShopResponse> {
+    return this.request<CreateShopResponse>('/v1/shops', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  }
+
+  async getShopStatus(shopId: string): Promise<ShopStatus> {
+    return this.request<ShopStatus>(`/v1/shops/${shopId}`);
+  }
+}
+
+export const syncClient = new SyncClient();
+```
+
+---
+
+## 5. Complete API Contract (server/sync — to be implemented)
+
+The Portal depends **only** on these three endpoints on `server/sync`. A developer implementing the Go side needs only these.
+
+### Base URL
+```
+PUBLIC_SYNC_URL  (default: http://localhost:8081)
+```
+
+### CORS
+`server/sync` must allow CORS from the Portal origin:
+- `Access-Control-Allow-Origin: https://portal.example.com` (or `*` in dev)
+- `Access-Control-Allow-Methods: GET, POST, OPTIONS`
+- `Access-Control-Allow-Headers: Content-Type`
+
+### Health Check
+
+**`GET /healthz`**
+- **Purpose:** Portal status badge checks this to show "Sync server connected"
+- **Auth:** None
+- **Response (200):**
+```json
+{ "status": "ok", "service": "sync" }
+```
+- **Response (503):** Any non-200 means Portal shows "Sync server disconnected"
+
+---
+
+### Create Shop
+
+**`POST /v1/shops`**
+
+**Auth:** None (open registration for MVP)
+
+**Request Body:**
+```json
+{
+  "name": "string (required, 1-100 chars)",
+  "domain_type": "subdomain | custom (required)",
+  "domain": "string | null (required if domain_type=custom)"
+}
+```
+
+**Validation Rules:**
+| Field | Rule |
+|-------|------|
+| `name` | Required, 1–100 characters, trimmed |
+| `domain_type` | Must be `"subdomain"` or `"custom"` |
+| `domain` | Required if `domain_type === "custom"`; must be valid hostname format |
+
+**Success Response (201):**
+```json
+{
+  "shop_id": "shop-6ba1ccaa5b103687e540d92ea914a9f3",
+  "subdomain": "wajahats-general-store",
+  "status": "pending_dns",
+  "storefront_url": "https://wajahats-general-store.portal.example.com"
+}
+```
+
+**Error Responses:**
+| Status | Body | Meaning |
+|--------|------|---------|
+| 400 | `{"error": "validation message", "code": "invalid_argument"}` | Bad input |
+| 409 | `{"error": "subdomain already taken", "code": "already_exists"}` | Subdomain conflict |
+| 500 | `{"error": "internal message", "code": "internal"}` | Server error |
+
+---
+
+### Get Shop Status
+
+**`GET /v1/shops/:shop_id`**
+
+**Auth:** None (open read for MVP)
+
+**Path Params:**
+- `shop_id` — UUID of the shop
+
+**Success Response (200):**
+```json
+{
+  "linked": true,
+  "storefront_url": "https://wajahats-general-store.portal.example.com",
+  "shop_id": "shop-6ba1ccaa5b103687e540d92ea914a9f3"
+}
+```
+
+**Error Responses:**
+| Status | Body | Meaning |
+|--------|------|---------|
+| 404 | `{"error": "shop not found", "code": "not_found"}` | Shop ID doesn't exist |
+| 500 | `{"error": "internal message", "code": "internal"}` | Server error |
+
+---
+
+## 6. Complete Database Schema (server/sync Postgres)
+
+Run these migrations on the `server/sync` Postgres database:
+
+```sql
+-- ============================================================================
+-- Migration: 001_create_shops.sql
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS shops (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name TEXT NOT NULL CHECK (length(trim(name)) >= 1 AND length(trim(name)) <= 100),
+    subdomain TEXT UNIQUE,
+    custom_domain TEXT UNIQUE,
+    status TEXT NOT NULL DEFAULT 'pending_dns'
+        CHECK (status IN ('pending_dns', 'linked', 'active', 'revoked')),
+    owner_installation_id UUID,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_shops_subdomain ON shops(subdomain);
+CREATE INDEX IF NOT EXISTS idx_shops_custom_domain ON shops(custom_domain);
+CREATE INDEX IF NOT EXISTS idx_shops_status ON shops(status);
+
+COMMENT ON TABLE shops IS 'Provisioned storefronts created via Portal';
+COMMENT ON COLUMN shops.owner_installation_id IS 'The desktop POS installation that owns/links this shop';
+
+-- ============================================================================
+-- Migration: 002_create_shop_dns_verification.sql
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS shop_dns_verification (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    shop_id UUID NOT NULL REFERENCES shops(id) ON DELETE CASCADE,
+    txt_record TEXT NOT NULL,
+    verified_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_shop_dns_verification_shop_id ON shop_dns_verification(shop_id);
+
+COMMENT ON TABLE shop_dns_verification IS 'DNS TXT verification records for custom domains';
+COMMENT ON COLUMN shop_dns_verification.txt_record IS 'The TXT record value the shop owner must add to their DNS zone';
+```
+
+### Go Model (server/sync)
+
+```go
+package model
+
+import (
+    "time"
+    "github.com/google/uuid"
+)
+
+type Shop struct {
+    ID                 uuid.UUID `json:"shop_id" db:"id"`
+    Name               string    `json:"-" db:"name"`
+    Subdomain          *string   `json:"subdomain" db:"subdomain"`
+    CustomDomain       *string   `json:"-" db:"custom_domain"`
+    Status             string    `json:"status" db:"status"` // pending_dns, linked, active, revoked
+    OwnerInstallationID *uuid.UUID `json:"-" db:"owner_installation_id"`
+    CreatedAt          time.Time `json:"-" db:"created_at"`
+    UpdatedAt          time.Time `json:"-" db:"updated_at"`
+}
+
+// StorefrontURL computes the public URL from subdomain or custom domain
+func (s *Shop) StorefrontURL(baseDomain string) string {
+    if s.CustomDomain != nil && *s.CustomDomain != "" {
+        return "https://" + *s.CustomDomain
+    }
+    if s.Subdomain != nil && *s.Subdomain != "" {
+        return "https://" + *s.Subdomain + "." + baseDomain
+    }
+    return ""
+}
+
+type CreateShopRequest struct {
+    Name        string  `json:"name" validate:"required,min=1,max=100"`
+    DomainType  string  `json:"domain_type" validate:"required,oneof=subdomain custom"`
+    Domain      *string `json:"domain"`
+}
+
+type CreateShopResponse struct {
+    ShopID        string  `json:"shop_id"`
+    Subdomain     *string `json:"subdomain"`
+    Status        string  `json:"status"`
+    StorefrontURL string  `json:"storefront_url"`
+}
+
+type ShopStatusResponse struct {
+    Linked         bool    `json:"linked"`
+    StorefrontURL  *string `json:"storefront_url"`
+    ShopID         *string `json:"shop_id"`
+}
+```
+
+### Go Handler Signatures (server/sync)
+
+```go
+package handlers
+
+import (
+    "net/http"
+    "github.com/wajahatkanju/sync/model"
+    "github.com/wajahatkanju/sync/store"
+)
+
+// POST /v1/shops
+func CreateShop(w http.ResponseWriter, r *http.Request, store store.ShopStore) error
+
+// GET /v1/shops/:shop_id
+func GetShopStatus(w http.ResponseWriter, r *http.Request, store store.ShopStore) error
+
+// GET /healthz
+func Healthz(w http.ResponseWriter, r *http.Request) error
+```
+
+### Go Store Interface (server/sync)
+
+```go
+package store
+
+import (
+    "context"
+    "github.com/wajahatkanju/sync/model"
+)
+
+type ShopStore interface {
+    CreateShop(ctx context.Context, shop *model.Shop) error
+    GetShopByID(ctx context.Context, id uuid.UUID) (*model.Shop, error)
+    GetShopBySubdomain(ctx context.Context, subdomain string) (*model.Shop, error)
+    GetShopByCustomDomain(ctx context.Context, domain string) (*model.Shop, error)
+    UpdateShopStatus(ctx context.Context, id uuid.UUID, status string) error
+}
+```
+
+---
+
+## 7. Complete Frontend Component Specifications
+
+### 7.1 Root Layout (`src/routes/+layout.svelte`)
+
+**Props:** None (uses `$props()` for `children`)
+
+**Structure:**
+```
+<nav class="nav">
+  <div class="nav-brand">Portal</div>
+  <a href="/" class="nav-link">Create Storefront</a>
+  <a href="/dashboard" class="nav-link">My Shops</a>
+</nav>
+<main class="main">{@render children()}</main>
+```
+
+**CSS:** Sticky nav, dark background (`#0f172a`), links with hover underline (`#22d3ee`).
+
+---
+
+### 7.2 Landing Page (`src/routes/+page.svelte`)
+
+**Props:** None
+
+**Structure:**
+```
+<section class="hero">
+  <div class="hero-content">
+    <h1>Get your shop online in minutes.</h1>
+    <p>Connect your POS to a storefront...</p>
+    <div class="hero-actions">
+      <a href="/create-storefront" class="btn-primary">Create Storefront</a>
+      <a href="/dashboard" class="btn-secondary">Already have a shop?</a>
+    </div>
+    <div class="hero-status">
+      <span class="status-dot"></span>
+      <span class="status-text">Sync server connected</span>
+    </div>
+  </div>
+</section>
+```
+
+**Status badge logic:**
+- Green dot + "Sync server connected" when `GET /healthz` returns 200
+- Red dot + "Sync server disconnected" on error
+- Checked on mount, polled every 30 seconds
+
+---
+
+### 7.3 Create Storefront Page (`src/routes/create-storefront/+page.svelte`)
+
+**Props:** None
+
+**Reactive State:**
+```ts
+let name = ''
+let domainType: 'subdomain' | 'custom' = 'subdomain'
+let customDomain = ''
+let loading = false
+let error: string | null = null
+let shopId: string | null = null
+let storefrontUrl: string | null = null
+```
+
+**Form Fields:**
+| Field | Type | Validation | Conditional |
+|-------|------|------------|-------------|
+| Shop / Organization Name | text input | Required, 1-100 chars | Always |
+| Domain Type | radio group | Required (`subdomain`/`custom`) | Always |
+| Custom Domain | text input | Required if custom | Only when `domainType === 'custom'` |
+
+**Submit Handler:**
+1. Prevent default
+2. Clear error
+3. Set loading = true
+4. Build `CreateShopRequest` body
+5. Call `syncClient.createShop(body)`
+6. On success: set `shopId`, `storefrontUrl` from response
+7. On error: set `error` message
+8. Finally: loading = false
+
+**Success State:**
+- Shows success card with storefront URL
+- "Manage Your Shop" button navigates to `/dashboard/{shopId}`
+- "Create Another" link navigates to `/`
+
+---
+
+### 7.4 Dashboard Page (`src/routes/dashboard/[shopId]/+page.svelte`)
+
+**Status:** Placeholder (Phase 2)
+
+**Props:** `shopId` from URL param
+
+**Structure:**
+```
+<section class="dashboard">
+  <h1>Shop Dashboard</h1>
+  <p>Shop ID: {shopId}</p>
+  <div class="status-card">
+    <h3>Storefront</h3>
+    <p>Coming soon — edit catalog, theme, and domain settings.</p>
+  </div>
+</section>
+```
+
+---
+
+## 8. Environment Variables
+
+| Variable | Required | Default | Description |
+|----------|----------|---------|-------------|
+| `PUBLIC_SYNC_URL` | No | `http://localhost:8081` | Base URL of server/sync backend |
+| `PORT` | No | `3000` | Dev server port (Vite) |
+
+**`.env.example`:**
+```env
+PUBLIC_SYNC_URL=http://localhost:8081
+PORT=3000
+```
+
+Copy `.env.example` → `.env` for local development.
+
+---
+
+## 9. Deployment
+
+### Docker (standalone)
+```bash
+cd /data/POS/server/portal
+docker-compose up -d
+```
+
+**`docker-compose.yml`:**
+```yaml
+version: '3.8'
+services:
+  portal:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      - PUBLIC_SYNC_URL=${PUBLIC_SYNC_URL:-http://sync:8081}
+    depends_on:
+      - sync
+  sync:
+    image: pos-sync:latest
+    ports:
+      - "8081:8081"
+    environment:
+      - SYNC_ADDR=:8081
+```
+
+### Dockerfile (multi-stage)
+```dockerfile
+FROM node:22-alpine AS builder
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
+
+FROM node:22-alpine AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=builder /app/.svelte-kit ./ .svelte-kit
+COPY --from=builder /app/build ./build
+COPY --from=builder /app/package.json ./
+EXPOSE 3000
+CMD ["node", ".svelte-kit/inline"]
+```
+
+### Local Development
+```bash
+cd /data/POS/server/portal
+npm install
+npm run dev        # Starts Vite dev server on :5173
+npm run build      # Production build
+npm run preview    # Preview production build
+npm run check      # TypeScript + Svelte type check
+```
+
+---
+
+## 10. CI/CD
+
+GitHub Actions workflow (`.github/workflows/ci.yml`):
+
+```yaml
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+      - name: Deploy to VPS
+        run: bash deploy/vps-release.sh "${{ github.sha }}"
+```
+
+### Deploy Script (`deploy/vps-release.sh`)
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+
+SHA="${1:-}"
+VPS_DEPLOY_HOST="${VPS_DEPLOY_HOST:-root@212.85.25.112}"
+
+# Build image, push to registry, SSH into VPS, docker-compose pull & up
+# Portal runs on :3000, sync on :8081
+```
+
+---
+
+## 11. Testing Strategy
+
+| Layer | Tool | What |
+|-------|------|------|
+| TypeScript types | `svelte-check` | `npm run check` |
+| Build | Vite | `npm run build` |
+| Unit tests | (deferred) | Vitest not installed yet |
+| E2E | (deferred) | Playwright not installed yet |
+| Manual | Browser | Open `localhost:5173`, create shop, verify success card |
+
+### Manual Test Checklist
+1. [ ] Landing page loads with hero and CTA
+2. [ ] Status badge shows sync server state (green/red)
+3. [ ] Create storefront form renders all fields
+4. [ ] Custom domain field appears only when "custom" selected
+5. [ ] Form validation: empty name → error
+6. [ ] Form submission → success card with storefront URL
+7. [ ] "Manage Your Shop" → navigates to `/dashboard/{shopId}`
+8. [ ] Build passes: `npm run build` exits 0
+
+---
+
+## 12. Error Handling Standards
+
+### Frontend
+- All API errors caught in `try/catch`, displayed in `.error-banner`
+- Loading state disables submit button during requests
+- Network errors show generic message: "Failed to create storefront."
+
+### Backend (server/sync)
+- All errors return JSON: `{"error": "message", "code": "code"}`
+- Validation errors → 400 + `code: "invalid_argument"`
+- Not found → 404 + `code: "not_found"`
+- Conflict → 409 + `code: "already_exists"`
+- Server errors → 500 + `code: "internal"`
+
+---
+
+## 13. File-by-File Inventory (Everything in this repo)
 
 ```
 /data/POS/server/portal/
@@ -73,18 +698,21 @@ It does **not** depend on the desktop POS, terminal, Go local bounded contexts, 
 ├── package.json                  # SvelteKit deps + scripts
 ├── tsconfig.json                 # TypeScript config
 ├── vite.config.ts                # Vite + SvelteKit plugin
-├── README.md
-├── static/                       # Static assets (favicon, robots.txt)
+├── PORTAL_DOCS.md                # This document
+├── README.md                     # Auto-generated by SvelteKit
+├── static/
+│   ├── favicon.svg
+│   └── robots.txt
 ├── src/
-│   ├── app.d.ts
-│   ├── app.html
+│   ├── app.d.ts                  # Global type declarations
+│   ├── app.html                  # HTML shell
 │   ├── lib/
 │   │   ├── index.ts              # Barrel export
 │   │   ├── assets/
 │   │   │   └── favicon.svg
-│   │   └── sync-client.ts        # Typed API client for server/sync
+│   │   └── sync-client.ts        # Typed API client (full source above)
 │   └── routes/
-│       ├── +layout.svelte        # Root layout (nav, main)
+│       ├── +layout.svelte        # Root layout with nav
 │       ├── +page.svelte          # Landing page
 │       └── create-storefront/
 │           └── +page.svelte      # Shop creation form
@@ -92,157 +720,33 @@ It does **not** depend on the desktop POS, terminal, Go local bounded contexts, 
 
 ---
 
-## 5. Key Files
+## 14. Git
 
-### `src/lib/sync-client.ts`
-Typed HTTP client for `server/sync`. Exports `syncClient` singleton.
-
-```ts
-syncClient.createShop({ name, domain_type, domain? })
-syncClient.getShopStatus(shopId)
-```
-
-Endpoints it expects on `server/sync`:
-- `POST /v1/shops` → `{ shop_id, subdomain, status, storefront_url }`
-- `GET /v1/shops/:id` → `{ linked, storefront_url, shop_id }`
-
-### `src/routes/create-storefront/+page.svelte`
-Form with:
-- Shop / Organization name input
-- Domain type toggle (subdomain vs custom)
-- Custom domain input (conditional)
-- Error banner
-- Success card with storefront URL + "Manage Your Shop" button
-
-### `src/routes/+page.svelte`
-Landing page with headline, CTA buttons, and sync server status badge.
-
-### `src/routes/+layout.svelte`
-Sticky navigation bar with "Create Storefront" and "My Shops" links.
+| Field | Value |
+|-------|-------|
+| Remote | `git@github.com:WajahatKanju/Portal.git` |
+| Branch | `main` |
+| Latest commit | `0c6d6d2` — docs: add full portal bounded context documentation |
+| Initial commit | `8e54a69` — feat: initial SvelteKit portal bounded context |
 
 ---
 
-## 6. API Contract (to be implemented on server/sync)
+## 15. Immediate Next Steps (Ordered)
 
-### `POST /v1/shops`
-**Request:**
-```json
-{
-  "name": "Wajahat's General Store",
-  "domain_type": "subdomain",
-  "domain": null
-}
-```
-or
-```json
-{
-  "name": "My Shop",
-  "domain_type": "custom",
-  "domain": "www.myshop.com"
-}
-```
-
-**Response:**
-```json
-{
-  "shop_id": "shop-6ba1ccaa...",
-  "subdomain": "wajahats-general-store",
-  "status": "pending_dns",
-  "storefront_url": "https://wajahats-general-store.portal.example.com"
-}
-```
-
-### `GET /v1/shops/:shop_id`
-**Response:**
-```json
-{
-  "linked": true,
-  "storefront_url": "https://wajahats-general-store.portal.example.com",
-  "shop_id": "shop-6ba1ccaa..."
-}
-```
+1. **Implement `POST /v1/shops` and `GET /v1/shops/:id` on `server/sync`** — Portal form will fail until these exist
+2. **Add `shops` and `shop_dns_verification` tables to `server/sync` Postgres**
+3. **Add CORS to `server/sync`** allowing Portal origin
+4. **Test end-to-end:** Portal creates shop → sync provisions it → desktop POS links to it
+5. **Dashboard page** (`/dashboard/:shopId`) — view shop settings, domain status
+6. **Storefront editor** — basic catalog/pages management (Phase 2)
 
 ---
 
-## 7. Database Schema (server/sync side — TODO)
+## 16. Who Can Work On This
 
-Tables to add to `server/sync` Postgres:
+Any developer with:
+- TypeScript / SvelteKit experience (or willing to learn — SvelteKit is approachable)
+- Basic Docker knowledge
+- Access to `server/sync` Postgres database (for the API implementation)
 
-```sql
-CREATE TABLE shops (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    name TEXT NOT NULL,
-    subdomain TEXT UNIQUE,
-    custom_domain TEXT,
-    status TEXT NOT NULL DEFAULT 'pending_dns', -- pending_dns, linked, active, revoked
-    owner_installation_id UUID, -- the installation that owns this shop
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
-CREATE TABLE shop_dns_verification (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    shop_id UUID NOT NULL REFERENCES shops(id),
-    txt_record TEXT NOT NULL,
-    verified_at TIMESTAMPTZ,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-```
-
----
-
-## 8. Deployment
-
-### Docker (standalone)
-```bash
-cd /data/POS/server/portal
-docker-compose up -d
-```
-
-Requires `PUBLIC_SYNC_URL` pointing to a running `server/sync` instance.
-
-### Environment variables
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `PUBLIC_SYNC_URL` | `http://localhost:8081` | URL of server/sync backend |
-| `PORT` | `3000` | Portal dev server port |
-
-### Build
-```bash
-npm run build      # Production Vite build
-npm run preview    # Preview production build locally
-npm run dev        # Dev server with hot reload
-npm run check      # TypeScript + Svelte check
-```
-
----
-
-## 9. What is NOT in scope (deliberately)
-
-- ❌ Desktop POS integration (separate bounded context)
-- ❌ Shopify connection (future phase)
-- ❌ Local accounts / auth (explicitly deferred per user request)
-- ❌ Drag-drop storefront editor (placeholder for now)
-- ❌ Custom domain DNS verification automation (manual TXT for now)
-- ❌ New Go bounded contexts (portal is TypeScript/Node)
-
----
-
-## 10. Next Steps (in order)
-
-1. **Implement `/v1/shops` and `/v1/shops/:id` on `server/sync`** — so the portal form actually works
-2. **Add shop + DNS tables to `server/sync` Postgres**
-3. **Test end-to-end:** portal creates shop → sync provisions it → desktop POS links to it
-4. **Dashboard page** (`/dashboard/:shopId`) — view shop settings, domain status
-5. **Storefront editor** — basic catalog/pages management (Phase 2)
-
----
-
-## 11. Git
-
-| Repo | Remote | Branch |
-|------|--------|--------|
-| Portal | `git@github.com:WajahatKanju/Portal.git` | `main` |
-
-Latest commit: `e2a82ea` — fix SvelteKit 5 compatibility
-Initial commit: `8e54a69` — feat: initial SvelteKit portal bounded context
+No knowledge of the desktop POS, terminal, Go local bounded contexts, or Shopify is required.
