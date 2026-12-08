@@ -1,18 +1,13 @@
-version: '3.8'
-
+# The portal is a static-ish Node server. server/sync runs separately on the VPS,
+# so it is not part of this file.
+#   PUBLIC_SYNC_URL=https://sync.wajahatkanju.com docker compose up -d --build
 services:
   portal:
-    build: .
+    build:
+      context: .
+      args:
+        # Compiled into the browser bundle. Change it => rebuild (--build).
+        PUBLIC_SYNC_URL: ${PUBLIC_SYNC_URL:?set PUBLIC_SYNC_URL to the public https URL of server/sync}
     ports:
       - "3000:3000"
-    environment:
-      - PUBLIC_SYNC_URL=${PUBLIC_SYNC_URL:-http://sync:8081}
-    depends_on:
-      - sync
-
-  sync:
-    image: pos-sync:latest
-    ports:
-      - "8081:8081"
-    environment:
-      - SYNC_ADDR=:8081
+    restart: unless-stopped

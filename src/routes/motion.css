@@ -1,0 +1,88 @@
+/* Phase 3 motion + focus polish. Loaded after portal.css. */
+
+@keyframes fade-up { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes scale-in { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes slide-down { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+@keyframes pulse-ring {
+	0% { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 55%, transparent); }
+	70% { box-shadow: 0 0 0 8px transparent; }
+	100% { box-shadow: 0 0 0 0 transparent; }
+}
+@keyframes shimmer { to { background-position: -200% 0; } }
+@keyframes pop { 0% { transform: scale(0); } 60% { transform: scale(1.15); } 100% { transform: scale(1); } }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes burst {
+	0% { opacity: 1; transform: translate(0, 0) rotate(0); }
+	100% { opacity: 0; transform: translate(var(--x), var(--y)) rotate(var(--r)); }
+}
+
+/* Entrance. Stagger with style="--i: n". */
+.enter { animation: fade-up 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 70ms); }
+.pop-in { animation: scale-in 0.25s ease-out both; }
+.banner { animation: slide-down 0.25s ease-out both; }
+
+/* Skip link */
+.skip {
+	position: absolute; left: 12px; top: -60px; z-index: 100; padding: 10px 16px;
+	background: var(--primary); color: var(--on-primary); border-radius: var(--r-control); font-weight: 700;
+	&:focus { top: 12px; }
+}
+.main:focus { outline: none; }
+
+/* Focus */
+.input {
+	outline: 2px solid transparent;
+	transition: border-color 0.15s, box-shadow 0.15s;
+	&:focus-visible { border-color: var(--primary); box-shadow: 0 0 0 3px var(--glow); }
+	&[aria-invalid='true']:focus-visible { border-color: var(--danger); box-shadow: 0 0 0 3px var(--danger-tint); }
+}
+.btn { transition: background 0.15s, border-color 0.15s, transform 0.15s, box-shadow 0.2s, color 0.15s; }
+.btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.choice { transition: border-color 0.15s, background 0.15s; }
+
+/* Status badge */
+.badge { transition: background 0.3s, color 0.3s; }
+.badge.bad .dot { animation: pulse-ring 1.6s ease-out infinite; }
+.badge.ok .dot { transition: background 0.3s; }
+
+/* Loading skeleton: <div class="skeleton" style="height: 1.2em; width: 12ch"></div> */
+.skeleton {
+	display: block; border-radius: var(--r-control); color: transparent; user-select: none;
+	background: linear-gradient(90deg, var(--alt) 25%, var(--elevated) 50%, var(--alt) 75%);
+	background-size: 200% 100%; animation: shimmer 1.4s linear infinite;
+	& * { visibility: hidden; }
+}
+
+/* Landing steps and shop cards */
+.step-card { transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s; }
+.shop-card { transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s; }
+@media (hover: hover) {
+	.step-card:hover { transform: translateY(-4px); border-color: var(--border-gold); box-shadow: 0 10px 30px var(--glow); }
+	.step-card:hover .step { animation: pulse-ring 1s ease-out; }
+	.shop-card:hover { transform: translateY(-2px); }
+}
+
+/* Copy feedback */
+.btn.copy.copied { border-color: var(--success); color: var(--success); background: var(--success-tint); }
+.btn.copy .tick { animation: pop 0.3s ease-out both; }
+
+/* Success celebration */
+.celebrate { position: relative; overflow: hidden; animation: scale-in 0.35s ease-out both; }
+.celebrate h2:focus { outline: none; }
+.celebrate .check {
+	display: grid; place-items: center; width: 56px; height: 56px; animation: pop 0.45s ease-out both;
+	& svg { width: 100%; height: 100%; fill: none; stroke: var(--success); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+	& circle { fill: var(--success-tint); stroke-width: 2; }
+	& path { stroke-dasharray: 40; stroke-dashoffset: 40; animation: draw 0.4s 0.25s ease-out forwards; }
+}
+.celebrate .burst {
+	position: absolute; left: 28px; top: 52px; width: 0; height: 0; pointer-events: none;
+	& i { position: absolute; width: 8px; height: 12px; border-radius: 2px; background: var(--c); animation: burst 0.9s ease-out both; animation-delay: var(--d); }
+}
+.celebrate .manage .btn.primary { animation: fade-up 0.4s 0.35s ease-out both; }
+
+@media (prefers-reduced-motion: reduce) {
+	*, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+	.celebrate .check path { stroke-dashoffset: 0; }
+	.celebrate .burst { display: none; }
+}

@@ -11,10 +11,10 @@
 <svelte:head><title>Portal · Get your shop online</title></svelte:head>
 
 <section class="hero">
-	<SyncBadge />
-	<h1>Your counter, <em>now online.</em></h1>
-	<p>Create a storefront for your shop and connect it to the point of sale you already use.</p>
-	<div class="row">
+	<div class="enter" style="--i: 0"><SyncBadge /></div>
+	<h1 class="enter" style="--i: 1">Your counter, <em>now online.</em></h1>
+	<p class="enter" style="--i: 2">Create a storefront for your shop and connect it to the point of sale you already use.</p>
+	<div class="row enter" style="--i: 3">
 		<a class="btn primary" href="/create-storefront">Create storefront</a>
 		<a class="btn" href="/dashboard">Already have a shop?</a>
 	</div>
@@ -22,7 +22,7 @@
 
 <section class="grid">
 	{#each steps as step, index (step.title)}
-		<article class="card">
+		<article class="card step-card enter" style="--i: {index + 4}">
 			<span class="step">{index + 1}</span>
 			<h3>{step.title}</h3>
 			<p class="muted">{step.text}</p>

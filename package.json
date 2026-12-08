@@ -15,16 +15,24 @@
 		"test:watch": "vitest",
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
-		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch"
+		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
+		"dev:mock": "tsx dev/mock-sync/server.ts",
+		"dev:full": "bash scripts/dev-full.sh",
+		"test:e2e": "playwright test",
+		"test:all": "npm run check && npm run test && npm run test:e2e"
 	},
 	"devDependencies": {
-		"@sveltejs/adapter-auto": "^8.0.1",
+		"@axe-core/playwright": "^4.14.1",
+		"@playwright/test": "^1.65.2",
+		"@sveltejs/adapter-node": "^6.0.7",
 		"@sveltejs/kit": "^3.2.0",
 		"@sveltejs/vite-plugin-svelte": "^7.3.1",
 		"@testing-library/svelte": "^5.4.2",
+		"@types/node": "^26.6.11",
 		"jsdom": "^31.0.1",
 		"svelte": "^5.57.3",
 		"svelte-check": "^4.7.8",
+		"tsx": "^4.23.15",
 		"typescript": "^6.0.3",
 		"vite": "^8.3.8",
 		"vitest": "^5.1.2"

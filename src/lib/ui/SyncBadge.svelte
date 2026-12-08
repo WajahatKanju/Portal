@@ -3,19 +3,28 @@
 	import { isSyncHealthy } from '../shop/gateway';
 
 	let healthy = $state<boolean | null>(null);
+	let checkedAt = $state<Date | null>(null);
 
 	const label = $derived(
 		healthy === null ? 'Checking sync server' : healthy ? 'Sync server connected' : 'Sync server disconnected'
 	);
+	const tooltip = $derived(
+		checkedAt
+			? `Last checked ${checkedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+			: 'Checking…'
+	);
 
 	onMount(() => {
-		const check = async () => (healthy = await isSyncHealthy());
+		const check = async () => {
+			healthy = await isSyncHealthy();
+			checkedAt = new Date();
+		};
 		check();
 		const timer = setInterval(check, 30_000);
 		return () => clearInterval(timer);
 	});
 </script>
 
-<span class="badge" class:ok={healthy === true} class:bad={healthy === false} role="status">
+<span class="badge" class:ok={healthy === true} class:bad={healthy === false} role="status" title={tooltip}>
 	<i class="dot"></i>{label}
 </span>
