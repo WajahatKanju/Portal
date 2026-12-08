@@ -1,0 +1,18 @@
+version: '3.8'
+
+services:
+  portal:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      - PUBLIC_SYNC_URL=${PUBLIC_SYNC_URL:-http://sync:8081}
+    depends_on:
+      - sync
+
+  sync:
+    image: pos-sync:latest
+    ports:
+      - "8081:8081"
+    environment:
+      - SYNC_ADDR=:8081
