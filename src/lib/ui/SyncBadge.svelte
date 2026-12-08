@@ -1,12 +1,21 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { isSyncHealthy } from '../shop/gateway';
+	import { isLocalHost } from '../dev/local';
 
 	let healthy = $state<boolean | null>(null);
 	let checkedAt = $state<Date | null>(null);
 
+	const onLocalhost = typeof location !== 'undefined' && isLocalHost(location.hostname);
+
 	const label = $derived(
-		healthy === null ? 'Checking sync server' : healthy ? 'Sync server connected' : 'Sync server disconnected'
+		healthy === null
+			? 'Checking sync server'
+			: healthy
+				? 'Sync server connected'
+				: onLocalhost
+					? 'Sync server down — run: npm run dev:mock'
+					: 'Sync server disconnected'
 	);
 	const tooltip = $derived(
 		checkedAt

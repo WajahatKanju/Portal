@@ -34,7 +34,7 @@ describe('SyncBadge', () => {
 		render(SyncBadge);
 		await flush();
 		const badge = screen.getByRole('status');
-		expect(badge.textContent).toContain('Sync server disconnected');
+		expect(badge.textContent).toContain('run: npm run dev:mock');
 		expect(badge.classList.contains('bad')).toBe(true);
 
 		health.mockResolvedValue(true);

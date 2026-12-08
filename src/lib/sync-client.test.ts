@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
 import { syncClient, type CreateShopRequest } from '#lib/sync-client';
 
 const BASE = import.meta.env.PUBLIC_SYNC_URL || 'http://localhost:8081';
@@ -40,7 +40,7 @@ describe('syncClient', () => {
     });
 
     expect(globalThis.fetch).toHaveBeenCalledTimes(1);
-    const [url, init] = (globalThis.fetch as unknown as vi.Mock).mock.calls[0];
+    const [url, init] = (globalThis.fetch as unknown as Mock).mock.calls[0];
     expect(url).toBe(`${BASE}/v1/shops`);
     expect(init.method).toBe('POST');
     expect(JSON.parse(init.body as string)).toEqual({
@@ -66,7 +66,7 @@ describe('syncClient', () => {
       domain: 'www.myshop.com',
     });
 
-    const [, init] = (globalThis.fetch as unknown as vi.Mock).mock.calls[0];
+    const [, init] = (globalThis.fetch as unknown as Mock).mock.calls[0];
     expect(JSON.parse(init.body as string)).toEqual({
       name: 'My Shop',
       domain_type: 'custom',
@@ -85,7 +85,7 @@ describe('syncClient', () => {
     const res = await syncClient.getShopStatus('shop-123');
 
     expect(globalThis.fetch).toHaveBeenCalledTimes(1);
-    const [url] = (globalThis.fetch as unknown as vi.Mock).mock.calls[0];
+    const [url] = (globalThis.fetch as unknown as Mock).mock.calls[0];
     expect(url).toBe(`${BASE}/v1/shops/shop-123`);
     expect(res.linked).toBe(true);
   });

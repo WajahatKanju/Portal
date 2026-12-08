@@ -8,7 +8,7 @@
 		"#lib/*": "./src/lib/*"
 	},
 	"scripts": {
-		"dev": "vite dev",
+		"dev": "bash scripts/dev-full.sh",
 		"build": "vite build",
 		"preview": "vite preview",
 		"test": "vitest run",
