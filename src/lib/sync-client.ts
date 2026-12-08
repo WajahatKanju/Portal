@@ -35,9 +35,10 @@ class SyncClient {
 			...options,
 		});
 		if (!res.ok) {
-			throw new Error(`Sync API error: ${res.status} ${res.statusText}`);
+			const body = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+			throw new Error(`Sync API error: ${res.status} ${res.statusText} — ${body.error?.message ?? 'unknown'}`);
 		}
-		return (await res.json()) as T;
+		return ((await res.json()) as { data: T }).data;
 	}
 
 	async createShop(body: CreateShopRequest): Promise<CreateShopResponse> {
