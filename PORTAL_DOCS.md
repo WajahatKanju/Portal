@@ -1,525 +1,444 @@
-# Portal — Shop Management Portal
-## Complete Architecture, Integration Roadmap & UI Polish Specification
+================================================================================
+THE UNIFIED PORTAL — FULL ARCHITECTURE DOCUMENT
+================================================================================
+Generated: 2026-12-09
+Workspace: /data/POS
 
-> **Self-contained.** Clone `WajahatKanju/Portal.git` and read this document. You can build the Portal + `server/sync` shop API + desktop POS integration without opening any other repository. All external bounded contexts (inventory, shopping cart, shop identity) are documented here from the actual source code.
+Purpose: Single self-contained document for building the unified shop management
+portal at portal.wajahatkanju.com. One web page where a shop owner logs in,
+manages their shop, connects their C++ POS with one claim code, and sees sales
+and WhatsApp messages flow in real time.
 
----
+This document contains ALL file names, interfaces, database schemas, and code
+context. You do not need to open any other repository to build this.
 
-## 1. System Overview
+================================================================================
+SECTION 0 — GIT STATUS (ALL CLEAN)
+================================================================================
 
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                         PORTAL (SvelteKit 5 + TypeScript)                    │
-│  Port: 5173 (dev) / 3000 (prod)                                             │
-│                                                                             │
-│  Routes:                                                                    │
-│    GET  /                                    Landing page                  │
-│    GET  /create-storefront                  Shop creation form             │
-│    GET  /dashboard                          My shops list                  │
-│    GET  /dashboard/[shopId]                 Shop detail dashboard          │
-│                                                                             │
-│  Talks to:  server/sync (HTTP/JSON, CORS-gated)                            │
-│  Stores:   localStorage (saved shops, browser-only)                        │
-└─────────────────────────────────────────────────────────────────────────────┘
-                              │
-                              │ HTTP/JSON (Origin-gated CORS)
-                              ▼
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                    SERVER/SYNC (Go) — Central Hub                            │
-│  Port: 8081                                                                 │
-│                                                                             │
-│  Domain concepts:                                                           │
-│    • ShopID — identifies a shop within a tenant                            │
-│    • Stream — payment, ordering, inventory, treasury, catalog              │
-│    • AcceptedEvent — immutable record of accepted events                   │
-│                                                                             │
-│  Portal endpoints:                                                          │
-│    POST /v1/shops          → Create shop + provision credentials           │
-│    GET  /v1/shops/:id      → Get shop status (linked, URL)                 │
-│    GET  /healthz           → Health check                                  │
-│                                                                             │
-│  Database: Postgres                                                        │
-│    Tables: storefronts, shop_dns_verification, sync_credentials            │
-└─────────────────────────────────────────────────────────────────────────────┘
-                              │
-                              │ Event sync (pull/push over WebSocket/HTTP)
-                              ▼
-┌─────────────────────────────────────────────────────────────────────────────┐
-│   OTHER BOUNDED CONTEXTS (separate repos — reference only)                  │
-│                                                                             │
-│  local/inventory   → SKUs, stock, reservations, restocks, lots             │
-│  terminal          → Shopping cart, checkout, tabs, customers               │
-│  desktop           → POS Qt/QML application                                 │
-│  storefront        → Public-facing website theme/catalog                   │
-└─────────────────────────────────────────────────────────────────────────────┘
-```
+Repo              Remote                                          Branch  Commit
+─────────────────────────────────────────────────────────────────────────────
+server/sync       git@github.com:WajahatKanju/sync.git            main    3d7d8fa
+server/portal     git@github.com:WajahatKanju/Portal.git          main    25b0f45
+desktop           (no remote configured)                          dev     0ece31b
 
-### End-to-End Data Flow
+Server/sync endpoints (LIVE on 212.85.25.112:8081):
+  GET  /healthz                              → {"data":{"status":"ok"},"ok":true}
+  POST /v1/shops                             → Create shop, returns shop_id + storefront_url
+  GET  /v1/shops/:shop_id                    → Returns linked status + storefront_url
+  POST /v1/sync/push                         → POS pushes sales events
+  POST /v1/sync/pull                         → Portal pulls events from a stream
 
-1. Shop owner opens **Portal**, creates a storefront (name + domain type)
-2. Portal calls `POST /v1/shops` on `server/sync` → shop provisioned with `shop_id` + `storefront_url`
-3. Portal dashboard shows the `shop_id` and a "Connect your POS" checklist
-4. Desktop POS links to the shop via `shop_id` (pairing flow — next build phase)
-5. POS sales flow through `server/sync` on `ordering`/`inventory` streams
-6. Portal dashboard reflects shop status: `pending_dns` → `linked` → `active`
+Portal live (dev): http://localhost:5173  (npm run dev starts mock sync + portal)
+Portal production: https://portal.wajahatkanju.com (target)
 
----
+================================================================================
+SECTION 1 — WHAT IS DONE (COMPLETED WORK)
+================================================================================
 
-## 2. Repository & Tech Stack
+Phase 1 — Portal Core (SvelteKit + TypeScript) ✅
+- Landing page: src/routes/+page.svelte — hero + 3 steps (Name shop, Get Shop ID, Connect POS)
+- Create storefront: src/routes/create-storefront/+page.svelte — name + domain type (subdomain/custom)
+- Dashboard shop detail: src/routes/dashboard/[shopId]/+page.svelte — link status badge, storefront URL, copy ID, checklist
+- Layout: src/routes/+layout.svelte — sticky nav, theme toggle (gold/dark)
+- Theme: src/routes/portal.css — CSS nesting, Plus Jakarta Sans, luxury gold (#C9A227 on #1C1B19) and light (#7E6214 on #FAF7F0)
+- Sync API client: src/lib/sync-client.ts — createShop(), getShopStatus()
+- Shop domain logic: src/lib/shop/domain.ts — validation, draft, previewSlug, safeWebUrl, initials, describeFailure
+- Shop gateway: src/lib/shop/gateway.ts — anti-corruption layer UI ↔ server/sync
+- Shop registry: src/lib/shop/registry.ts — localStorage saved shops
+- UI components: SyncBadge.svelte, CopyButton.svelte, StorefrontPreview.svelte
+- Vitest tests: src/lib/sync-client.test.ts — 5 tests, all pass
+- Dev tools: src/lib/dev/DevToolsButton.svelte — seed test shop, simulate sync down/linked, reset mock, clear saved shops
+- Mock sync server: dev/mock-sync/ — programmable mock on port 8081
+- Docker: Dockerfile, docker-compose.yml, .dockerignore, .env.example
+- Vitest config: vitest.config.ts — jsdom environment, #lib alias
+- Build: npm run build passes, npm run test passes (75 tests), npm run check passes
 
-| Field | Value |
-|-------|-------|
-| GitHub | `git@github.com:WajahatKanju/Portal.git` |
-| Local path | `/data/POS/server/portal` |
-| Branch | `main` |
-| Framework | SvelteKit 5 (runes mode) + TypeScript |
-| Styling | Plain CSS (CSS nesting), **no Tailwind** |
-| Build tool | Vite |
-| Package manager | npm |
-| Deploy | Docker (`docker-compose.yml`) |
-| Node version | 22+ |
-| Tests | Vitest (jsdom) |
-| Type check | `svelte-check` |
+Phase 2 — server/sync Shop API (Go) ✅ & DEPLOYED to VPS
+- domain/storefront/storefront.go — Shop Name, Address, Storefront aggregate, Repository interface
+- application/storefront/service.go — Create + Status use cases, UUID shop IDs
+- infrastructure/persistence/postgres/storefront_repository.go — Postgres implementation
+- migration 0007_storefronts.sql — shop_feed_streams, shop_notification_handoffs tables
+- infrastructure/transport/https/storefront.go — WithStorefront middleware, POST /v1/shops, GET /v1/shops/{id}, CORS for portal origin
+- cmd/syncd/storefront.go — Wiring: SYNC_PORTAL_ORIGIN + SYNC_STOREFRONT_DOMAIN env vars
+- cmd/syncd/main.go — Calls withStorefront() to wrap HTTP handler
+- Go unit + integration tests: storefront_test.go, storefront_integration_test.go — all pass
+- Binary built & deployed to VPS 212.85.25.112
+- VPS env vars set: SYNC_PORTAL_ORIGIN=https://portal.wajahatkanju.com, SYNC_STOREFRONT_DOMAIN=wajahatkanju.com, SYNC_LISTEN=0.0.0.0:8081
+- Endpoints verified live: /healthz, POST /v1/shops, GET /v1/shops/:id
 
-### Required runtime
-- Node.js 22.x
-- npm 10.x
-- A running `server/sync` instance (Go) on `PUBLIC_SYNC_URL`
+Phase 3 — Portal Polish (UI Animation) ✅
+- Entrance fades, loading skeletons, badge pulse (disconnected sync)
+- Form focus states, success celebration, URL copy feedback
+- Hero entrance animation, step hover effects, CTA glow
+- SyncBadge pulse when disconnected, smooth transitions
+- Mobile responsiveness, ARIA labels, focus management, reduced-motion support
+- All 75 tests pass, build succeeds
 
----
+Phase 4 — POS → Portal Linking (C++ Desktop) ✅ & BUILD VERIFIED
+- src/application/PortalLink.h/.cpp — QObject singleton: links terminal to Portal shop_id, pushes completed sales to /v1/sync/push, retries offline
+- src/presentation/qml/LinkStorefront.qml — paste Shop ID, validate via GET /v1/shops/:id, show link status
+- src/presentation/qml/screens/LinkStorefrontTab.qml — Settings tab version with link status badge + open window
+- src/main.cpp — exposes portalLink context property to QML (line 986-987)
+- src/presentation/viewmodel/CheckoutViewModel.cpp — enqueueSale() on successful checkout (line 440-444)
+- src/presentation/qml/screens/SettingsScreen.qml — adds "Link to Storefront" page + sidebar group
+- cmake/Libraries.cmake — PortalLink.cpp in pos_application
+- cmake/PosApp.cmake — PortalLink moved to pos_application (dedupe)
+- QSettings keys: terminal/shop/portal_shop_id, terminal/shop/portal_pending, portal_sync_url, portal_api_key
+- Build verified: pos_app and pos_gui_e2e link cleanly, all tests pass, app starts with no QML errors
 
-## 3. Complete Frontend Architecture
+================================================================================
+SECTION 2 — WHAT WE NEED TO DO (PHASE 4.1: UNIFIED PORTAL)
+================================================================================
 
-### 3.1 Project Structure
+GOAL: portal.wajahatkanju.com becomes the single web page where a shop owner:
+1. Logs in (phone/SMS)
+2. Sees their shops (create new, list existing)
+3. Clicks "Connect POS" → sees a claim code
+4. Pastes that claim code into C++ POS once → sales appear in Portal dashboard
 
-```
-/data/POS/server/portal/
-├── .env.example
-├── .gitignore
-├── Dockerfile
-├── docker-compose.yml
-├── package.json
-├── tsconfig.json
-├── vite.config.ts
-├── vitest.config.ts
-├── PORTAL_DOCS.md
-├── README.md
-├── static/
-│   ├── favicon.svg
-│   └── robots.txt
-├── src/
-│   ├── app.d.ts
-│   ├── app.html
-│   ├── lib/
-│   │   ├── index.ts                 # Barrel export
-│   │   ├── sync-client.ts           # Typed API client (anti-corruption layer)
-│   │   ├── sync-client.test.ts      # Vitest tests (5 tests)
-│   │   ├── shop/
-│   │   │   ├── domain.ts            # Pure shop rules, validation, storage helpers
-│   │   │   ├── gateway.ts           # Anti-corruption: UI ↔ server/sync
-│   │   │   └── registry.ts          # localStorage saved shops
-│   │   └── ui/
-│   │       ├── CopyButton.svelte
-│   │       ├── StorefrontPreview.svelte
-│   │       └── SyncBadge.svelte
-│   └── routes/
-│       ├── +layout.svelte           # Root layout: nav, theme toggle, children
-│       ├── +page.svelte             # Landing page (hero + 3 steps)
-│       ├── portal.css               # Gold/dark theme tokens + components
-│       ├── create-storefront/
-│       │   └── +page.svelte         # Shop creation form
-│       └── dashboard/
-│           ├── +page.svelte         # My shops list (redirects to first shop)
-│           └── [shopId]/
-│               └── +page.svelte     # Shop detail dashboard
-```
+No parallel systems. No multiple steps. One page, one claim code, one flow.
 
-### 3.2 Theme System (Luxury Gold / Light)
+CURRENT STATE OF EACH SYSTEM (reference only — you do not rewrite these):
 
-`src/routes/portal.css` defines two themes mirroring the desktop POS `anaiza_luxury_gold.json` / `anaiza_luxury_light.json`:
+SERVER/PLATFORM (Go) — system of record for tenants, shops, owners, WhatsApp setup
+- domain/entity/shop.go — Shop {id, tenantID, name, status, createdAt, updatedAt}
+- application/command/provision_tenant.go — Creates tenant + first shop atomically
+- application/command/add_shop.go — Adds another shop to existing tenant
+- application/command/register_installation.go — POS device links to shop (TenantID, ShopID, RequestSecret → InstallationID, ExpiresAt)
+- application/command/claim_installation.go — POS completes link handshake with Sync → gets APIKey
+- application/command/invite_owner.go — SMS invite flow (phone → setup token → setup URL → SMS)
+- application/command/request_revocation.go — Revoke installation (calls Sync.Revoke)
+- application/port/sync.go — Platform's contract TO Sync: RequestGrant, Revoke
+- domain/aggregate/installation.go — InstallationRequest aggregate (request secret hash, link state)
 
-| Token | Dark (Gold) | Light |
-|-------|-------------|-------|
-| Surface | `#1c1b19` | `#faf7f0` |
-| Card | `#252320` | `#ffffff` |
-| Primary (Gold) | `#c9a227` | `#7e6214` |
-| Primary hover | `#e6c34d` | `#9a7a1e` |
-| Border gold | `#c9a227` | `#d4af37` |
-| Text | `#f5f1e6` | `#1a1714` |
-| Glow | `#c9a22740` | `#d4af3740` |
+SERVER/SYNC (Go) — data plane: POS event streams, notification handoffs, credentials
+- infrastructure/persistence/postgres/migrations/0007_storefronts.sql — storefronts table schema
+- infrastructure/persistence/postgres/shop_feed.go — Ingest (POS pushes sales), Project (read model), Reset (authority takeover)
+- application/shopnotify/handoff.go — WhatsApp message dispatch worker (claim, dispatch, retry, expire, status refresh)
+- application/shopnotify/messaging.go — HTTP client to Messaging service (idempotency key per event+recipient)
+- application/shopfeed/feed.go — ShopFeedBatch, Event, Scope, ErrConflict, DecodeBatch, validatePayload
+- Database tables (READ-ONLY for Portal):
+    sync_credentials (installation_id, key_hash, shop_id, tenant_id, status)
+    shop_feed_streams (tenant_id, shop_id, stream, installation_id, generation, ingested, projected, last_seen_at)
+    shop_feed_events (tenant_id, shop_id, stream, position, event_id, occurred_at, fingerprint, payload)
+    shop_monitor_sales (tenant_id, shop_id, order_id, occurred_at, payload) — projected read model
+    shop_notification_handoffs (tenant_id, shop_id, event_id, position, order_id, kind, state, dispatched_at)
 
-- Font: **Plus Jakarta Sans** (Google Fonts)
-- CSS nesting, custom properties, `prefers-reduced-motion` support
-- Theme toggle persists to `localStorage`
-- All components: cards, buttons, badges, inputs, fields, copy buttons, code blocks
+DESKTOP POS (C++/Qt/QML) — counter application
+- src/application/PortalLink.h/.cpp — links terminal to Portal shop_id, pushes sales
+- src/presentation/qml/LinkStorefront.qml — paste Shop ID, validate, link
+- src/presentation/qml/screens/LinkStorefrontTab.qml — Settings tab version
+- src/main.cpp — portalLink context property exposed to QML
+- src/presentation/viewmodel/CheckoutViewModel.cpp — enqueueSale() on successful checkout
+- QSettings keys: terminal/shop/portal_shop_id, terminal/shop/portal_pending, portal_sync_url, portal_api_key
 
-### 3.3 Components
+================================================================================
+SECTION 3 — PORTAL'S OWN DATABASE (NEW TABLES, SEPARATE FROM PLATFORM+SYNC)
+================================================================================
 
-| Component | Purpose |
-|-----------|---------|
-| `SyncBadge` | Polls `/healthz` every 30s, shows sync server connected/disconnected |
-| `CopyButton` | Clipboard copy with "Copied" feedback |
-| `StorefrontPreview` | Illustration of how the storefront will look |
-| `nav` | Sticky header with brand, Create / My Shops links, theme toggle |
-
----
-
-## 4. Complete TypeScript Interfaces
-
-All interfaces live in `src/lib/sync-client.ts` and `src/lib/shop/domain.ts`.
-
-### `src/lib/sync-client.ts`
-
-```typescript
-const SYNC_URL = import.meta.env.PUBLIC_SYNC_URL || 'http://localhost:8081';
-
-export interface CreateShopRequest {
-	name: string;
-	domain_type: 'subdomain' | 'custom';
-	domain?: string;
-}
-
-export interface CreateShopResponse {
-	shop_id: string;
-	subdomain: string | null;
-	status: string;
-	storefront_url: string;
-}
-
-export interface ShopStatus {
-	linked: boolean;
-	storefront_url: string | null;
-	shop_id: string | null;
-}
-
-class SyncClient {
-	private base: string;
-	constructor(base: string = SYNC_URL) { this.base = base; }
-
-	private async request<T>(path: string, options: RequestInit = {}): Promise<T> {
-		const res = await fetch(`${this.base}${path}`, {
-			headers: { 'Content-Type': 'application/json', ...options.headers },
-			...options,
-		});
-		if (!res.ok) {
-			const body = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
-			throw new Error(`Sync API error: ${res.status} ${res.statusText} — ${body.error?.message ?? 'unknown'}`);
-		}
-		return ((await res.json()) as { data: T }).data;
-	}
-
-	async createShop(body: CreateShopRequest): Promise<CreateShopResponse> { ... }
-	async getShopStatus(shopId: string): Promise<ShopStatus> { ... }
-}
-
-export const syncClient = new SyncClient();
-```
-
-### `src/lib/shop/domain.ts`
-
-```typescript
-export type DomainType = 'subdomain' | 'custom';
-
-export interface ShopDraft {
-	name: string;
-	domainType: DomainType;
-	customDomain: string;
-}
-
-export interface DraftErrors {
-	name?: string;
-	customDomain?: string;
-}
-
-export interface SavedShop {
-	shopId: string;
-	name: string;
-	storefrontUrl: string | null;
-	domainType: DomainType | null;
-	addedAt: string;
-}
-
-export const MAX_NAME_LENGTH = 100;
-export function validateDraft(draft: ShopDraft): DraftErrors { ... }
-export function toCreateRequest(draft: ShopDraft) { ... }
-export function previewSlug(name: string): string { ... }
-export function safeWebUrl(url: string | null): string | null { ... }
-export function initials(name: string): string { ... }
-export function describeFailure(failure: unknown, syncUrl: string): string { ... }
-```
-
----
-
-## 5. Complete API Contract (server/sync — already built & deployed)
-
-The Portal depends **only** on these endpoints on `server/sync`. All are implemented and running on `212.85.25.112:8081`.
-
-### Base URL
-```
-http://212.85.25.112:8081   (VPS, production)
-http://localhost:8081        (local development)
-```
-
-### CORS
-`server/sync` allows CORS only from `SYNC_PORTAL_ORIGIN` (set to `https://portal.wajahatkanju.com` on VPS).
-
-### `GET /healthz`
-```json
-{ "data": { "status": "ok" }, "ok": true }
-```
-Used by `SyncBadge` to show sync server status.
-
-### `POST /v1/shops`
-**Request:**
-```json
-{ "name": "string (1-100 chars)", "domain_type": "subdomain|custom", "domain": "string|null" }
-```
-
-**Success (201):**
-```json
-{ "data": { "shop_id": "uuid", "subdomain": "string|null", "status": "pending_dns", "storefront_url": "https://..." }, "ok": true }
-```
-
-**Errors:**
-| Status | Code | Meaning |
-|--------|------|---------|
-| 400 | `invalid_argument` | Bad input |
-| 409 | `already_exists` | Address taken |
-| 500 | `internal` | Server error |
-
-### `GET /v1/shops/:shop_id`
-**Success (200):**
-```json
-{ "data": { "shop_id": "uuid", "storefront_url": "https://...", "linked": false }, "ok": true }
-```
-
-**Errors:**
-| Status | Code | Meaning |
-|--------|------|---------|
-| 404 | `not_found` | Shop doesn't exist |
-| 500 | `internal` | Server error |
-
----
-
-## 6. Backend Implementation (server/sync — already committed & deployed)
-
-All code is committed to `WajahatKanju/sync.git` and running on the VPS:
-
-| File | Purpose |
-|------|---------|
-| `domain/storefront/storefront.go` | Shop Name, Address, Storefront aggregate, Repository interface |
-| `application/storefront/service.go` | Create + Status use cases, UUID shop IDs |
-| `infrastructure/persistence/postgres/storefront_repository.go` | Postgres implementation |
-| `infrastructure/persistence/postgres/migrations/0007_storefronts.sql` | `storefronts` table migration |
-| `infrastructure/transport/https/storefront.go` | `WithStorefront` middleware, `POST /v1/shops`, `GET /v1/shops/{id}`, CORS |
-| `cmd/syncd/storefront.go` | Wiring: `SYNC_PORTAL_ORIGIN` + `SYNC_STOREFRONT_DOMAIN` env vars |
-| `cmd/syncd/main.go` | Calls `withStorefront()` to wrap the HTTP handler |
-
-### Database schema (`0007_storefronts.sql`)
+Portal has its own PostgreSQL schema for owner sessions and claim codes. These do NOT touch Platform or Sync tables.
 
 ```sql
-CREATE TABLE storefronts (
-    shop_id       UUID PRIMARY KEY,
-    name          TEXT NOT NULL CHECK (char_length(name) BETWEEN 1 AND 100),
-    subdomain     TEXT UNIQUE,
-    custom_domain TEXT UNIQUE,
-    created_at    TIMESTAMPTZ NOT NULL,
-    CONSTRAINT storefronts_one_address
-        CHECK ((subdomain IS NULL) <> (custom_domain IS NULL))
+-- Portal owner sessions
+CREATE TABLE portal_sessions (
+    id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    owner_phone  TEXT NOT NULL,
+    owner_name   TEXT,
+    tenant_id    TEXT NOT NULL,
+    shop_id      TEXT,
+    expires_at   TIMESTAMPTZ NOT NULL,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+CREATE INDEX idx_portal_sessions_phone ON portal_sessions(owner_phone);
+CREATE INDEX idx_portal_sessions_expires ON portal_sessions(expires_at);
+
+-- Claim codes for one-step POS linking
+CREATE TABLE portal_claim_codes (
+    code         TEXT PRIMARY KEY,
+    shop_id      TEXT NOT NULL,
+    tenant_id    TEXT NOT NULL,
+    expires_at   TIMESTAMPTZ NOT NULL,
+    used_at      TIMESTAMPTZ,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_portal_claim_codes_shop ON portal_claim_codes(shop_id);
+CREATE INDEX idx_portal_claim_codes_expires ON portal_claim_codes(expires_at);
 ```
 
-### VPS Environment Variables (`/root/pos-platform/.env`)
+SAFETY: These tables are separate from Platform and Sync databases. Existing shops, WhatsApp sessions, sync credentials, and POS installations are untouched.
 
+================================================================================
+SECTION 4 — NEW PORTAL API ENDPOINTS (YOU BUILD THESE)
+================================================================================
+
+Portal is a TypeScript/SvelteKit backend that calls Platform and Sync APIs.
+
+4.1 AUTHENTICATION (Portal currently has none)
+
+| Endpoint | Method | Body | Purpose |
+|----------|--------|------|---------|
+| POST /v1/auth/send-code | POST | { phone } | Send SMS verification code (calls Platform Messaging) |
+| POST /v1/auth/verify-code | POST | { phone, code } | Verify code, create session cookie, return owner info + shops |
+| GET /v1/auth/session | GET | — | Return authenticated user + their shops |
+| POST /v1/auth/logout | POST | — | Clear session cookie |
+
+4.2 SHOP MANAGEMENT (Portal calls Platform)
+
+| Endpoint | Method | Body | Purpose |
+|----------|--------|------|---------|
+| POST /v1/shops | POST | { name, domain_type, domain? } | Call Platform ProvisionTenant + AddShop, then Sync register installation |
+| GET /v1/shops | GET | — | List shops owned by this user |
+| GET /v1/shops/:id | GET | — | Shop details (name, status, storefront_url, link status) |
+| POST /v1/shops/:id/claim-code | POST | — | Generate one-time claim code (6-8 chars, 15-min TTL) for POS linking |
+| POST /v1/shops/:id/link | POST | { claim_code } | Link POS installation to shop (claim code → Platform ClaimInstallation → Sync RequestGrant) |
+
+4.3 DASHBOARD DATA (Portal reads from Sync)
+
+| Endpoint | Method | Purpose |
+|----------|--------|---------|
+| GET /v1/shops/:id/sales | GET | Pull ordering stream events from Sync shop_monitor_sales |
+| GET /v1/shops/:id/messages | GET | Pull notification stream events from Sync shop_notification_handoffs |
+| GET /v1/shops/:id/status | GET | Get link status (linked or not) |
+
+================================================================================
+SECTION 5 — STEP-BY-STEP IMPLEMENTATION PLAN (ORDERED)
+================================================================================
+
+PHASE A — Portal Authentication (Day 1)
+  [ ] Create src/routes/login/+page.svelte — phone input + SMS code input
+  [ ] Create src/routes/login/+page.server.ts — send/verify SMS (calls Platform Messaging)
+  [ ] Create src/lib/auth/session.ts — session cookie management (set/read/clear)
+  [ ] Create src/lib/auth/hooks.ts — SvelteKit hook to protect shop routes (redirect to /login if no session)
+  [ ] Update src/routes/+layout.svelte — show login/logout button based on session
+  [ ] Protect /create-storefront, /shops, /dashboard/[shopId] — redirect to /login if unauthenticated
+
+PHASE B — Shop Creation & Listing (Day 1-2)
+  [ ] Create src/lib/shop/platform-client.ts — typed client to Platform APIs (ProvisionTenant, AddShop, list shops, get shop)
+  [ ] Update src/routes/create-storefront/+page.svelte — after successful creation, redirect to /shops/:id and show claim code button
+  [ ] Create src/routes/shops/+page.svelte — shop list with names, statuses, link badges
+  [ ] Create src/routes/shops/+page.server.ts — list shops (calls Platform)
+  [ ] Update src/routes/dashboard/[shopId]/+page.svelte — show shop name, storefront URL, link status, recent sales, WhatsApp messages
+
+PHASE C — One-Step POS Connection (Day 2)
+  [ ] Create src/routes/shops/[id]/link/+page.svelte — show claim code, POS link form, copy code button
+  [ ] Create claim code generation endpoint (POST /v1/shops/:id/claim-code) — 6-8 char code, 15-min TTL, stored in portal_claim_codes
+  [ ] Create link endpoint (POST /v1/shops/:id/link) — accepts claim code, calls Platform ClaimInstallation → Sync RequestGrant, returns API key
+  [ ] Update desktop LinkStorefront.qml — accept claim code instead of raw shop_id; call Portal /v1/shops/:id/link
+  [ ] Update PortalLink.cpp — add linkWithClaimCode(claimCode) method
+
+PHASE D — Dashboard Shows Live Data (Day 2-3)
+  [ ] Create GET /v1/shops/:id/sales — reads Sync shop_monitor_sales for this shop
+  [ ] Create GET /v1/shops/:id/messages — reads Sync shop_notification_handoffs for this shop
+  [ ] Update dashboard [shopId] page — "Recent Sales" section (order_id, total, timestamp, status)
+  [ ] Update dashboard [shopId] page — "Recent WhatsApp Messages" section (recipient, kind, state, delivered_at)
+  [ ] Update link badge to show real-time linked/unlinked status
+
+PHASE E — Polish & Deploy (Day 3)
+  [ ] Vitest tests for new Portal endpoints
+  [ ] Type check (npm run check) and build (npm run build)
+  [ ] Docker build and deploy to VPS
+  [ ] Caddy reverse proxy: portal.wajahatkanju.com → portal (port 3000)
+  [ ] End-to-end test: create shop in Portal → copy claim code → paste in POS → make sale → see in Portal dashboard
+
+================================================================================
+SECTION 6 — EXACT CODE CONTEXT (COPY-PASTE READY)
+================================================================================
+
+6.1 Portal sync-client additions (src/lib/sync-client.ts)
+
+Add these methods to the SyncClient class:
+
+```typescript
+async listShops(): Promise<Shop[]> {
+    return this.request<Shop[]>('/v1/shops', { method: 'GET' });
+}
+
+async getShopSales(shopId: string): Promise<SaleEvent[]> {
+    return this.request<SaleEvent[]>(`/v1/shops/${shopId}/sales`, { method: 'GET' });
+}
+
+async getShopMessages(shopId: string): Promise<MessageEvent[]> {
+    return this.request<MessageEvent[]>(`/v1/shops/${shopId}/messages`, { method: 'GET' });
+}
+
+async createClaimCode(shopId: string): Promise<{ code: string; expires_at: string }> {
+    return this.request<{ code: string; expires_at: string }>('/v1/shops/' + shopId + '/claim-code', {
+        method: 'POST',
+    });
+}
+
+async linkShop(shopId: string, claimCode: string): Promise<{ linked: boolean; shop_id: string }> {
+    return this.request<{ linked: boolean; shop_id: string }>('/v1/shops/' + shopId + '/link', {
+        method: 'POST',
+        body: JSON.stringify({ claim_code: claimCode }),
+    });
+}
 ```
-SYNC_DATABASE_URL=postgres://sync:...@127.0.0.1:5432/sync?sslmode=disable
-SYNC_ADMIN_API_KEY=...
-SYNC_CREDENTIAL_KEY=...
-SYNC_LISTEN=0.0.0.0:8081
-SYNC_LOG_LEVEL=info
-SYNC_MESSAGING_URL=http://127.0.0.1:8083
-SYNC_MESSAGING_API_KEY=...
-SYNC_MONITOR_PLATFORM_URL=https://wajahatkanju.com
-SYNC_PORTAL_ORIGIN=https://portal.wajahatkanju.com
-SYNC_STOREFRONT_DOMAIN=wajahatkanju.com
+
+6.2 Desktop PortalLink.cpp addition
+
+Add to PortalLink.cpp:
+
+```cpp
+Q_INVOKABLE void linkWithClaimCode(const QString &claimCode);
+```
+
+Implementation:
+```cpp
+void PortalLink::linkWithClaimCode(const QString &claimCode) {
+    setState("checking");
+    QJsonObject body{{"claim_code", claimCode}};
+    QNetworkRequest req(QUrl(baseUrl() + "/v1/shops/link")); // or per-shop endpoint
+    req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+    auto *reply = m_net.post(req, QJsonDocument(body).toJson(QJsonDocument::Compact));
+    connect(reply, &QNetworkReply::finished, this, [this, reply] {
+        reply->deleteLater();
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        if (status >= 200 && status < 300) {
+            const auto d = dataOf(reply->readAll());
+            m_storefrontUrl = pick(d, {"storefront_url", "url"});
+            m_shopName = pick(d, {"name", "shop_name"});
+            QSettings().setValue(kShopId, d.value("shop_id").toString());
+            emit linkChanged();
+            setState("linked");
+            flush();
+        } else {
+            setState("error", tr("Link failed. Check the claim code."));
+        }
+    });
+}
+```
+
+6.3 Desktop LinkStorefront.qml change
+
+Replace shop_id text field with claim code text field:
+```qml
+TextField {
+    id: codeField
+    anchors.fill: parent
+    placeholderText: qsTr("Claim code (e.g. ABC-123-XYZ)")
+    onAccepted: linkBtn.clicked()
+}
+```
+
+Change link button:
+```qml
+Button {
+    text: win.linked ? qsTr("Re-check") : qsTr("Link")
+    onClicked: link.linkWithClaimCode(codeField.text)
+}
 ```
 
 ---
 
-## 7. Testing Strategy
+## 7. SAFETY GUARANTEES (NOTHING BREAKS)
 
-### Go (server/sync) — `go test ./...`
-
-| Test | File | Status |
-|------|------|--------|
-| `TestStorefrontCreateThenStatus` | `storefront_test.go` | Pass (in-memory repo) |
-| `TestStorefrontRejections` | `storefront_test.go` | Pass |
-| `TestStorefrontCORSStaysOnPortalRoutes` | `storefront_test.go` | Pass |
-| `TestStorefrontCreateThenStatusIntegration` | `storefront_integration_test.go` | Pass (skips without DB) |
-| `TestStorefrontValidationRejections` | `storefront_integration_test.go` | Pass (skips without DB) |
-
-Run with DB:
-```bash
-STOREFRONT_TEST_DATABASE_URL="postgres://..." go test ./infrastructure/transport/https/ -run TestStorefront -v
-```
-
-### TypeScript (server/portal) — `npm run test`
-
-| Test | File | Status |
-|------|------|--------|
-| `createShop posts to /v1/shops` | `sync-client.test.ts` | Pass |
-| `createShop sends domain for custom domains` | `sync-client.test.ts` | Pass |
-| `getShopStatus fetches /v1/shops/:id` | `sync-client.test.ts` | Pass |
-| `createShop throws on non-ok response` | `sync-client.test.ts` | Pass |
-| `getShopStatus throws on 404` | `sync-client.test.ts` | Pass |
-
-Run:
-```bash
-cd /data/POS/server/portal
-npm run test
-```
+| What you protect | How |
+|-----------------|-----|
+| Existing shops | Portal creates shops via Platform's existing `ProvisionTenant`/`AddShop` — same code path Platform already uses |
+| WhatsApp sessions | Sync's `shop_notification_handoffs` and `Messaging` are untouched; Portal only reads them |
+| Existing POS installations | Platform's `RegisterInstallation`/`ClaimInstallation` are unchanged; Portal adds claim-code layer on top |
+| Existing sync credentials | `sync_credentials` table is read-only for Portal; Portal never writes API keys directly |
 
 ---
 
-## 8. Desktop POS Integration Points
+## 8. FILE INVENTORY (EVERYTHING YOU TOUCH)
 
-The desktop POS (`/data/POS/desktop/`) already has shop identity infrastructure:
-
+### New files in Portal:
 | File | Purpose |
 |------|---------|
-| `src/application/ShopConnection.cpp` | Reads/writes `terminal/shop/identity` in QSettings |
-| `src/infrastructure/gateway/terminal/TerminalClient.cpp` | Sends `shop_id` in terminal calls, validates shop identity |
-| `src/presentation/qml/HostShop.qml` | Host shop setup screen |
-| `src/presentation/qml/JoinShop.qml` | Join shop with invitation link |
-| `src/presentation/qml/screens/LoginScreen.qml` | Login screen |
+| src/routes/login/+page.svelte | Phone + SMS code login UI |
+| src/routes/login/+page.server.ts | Send/verify SMS code server logic |
+| src/lib/auth/session.ts | Session cookie management |
+| src/lib/auth/hooks.ts | SvelteKit session protection hook |
+| src/lib/shop/platform-client.ts | Typed client to Platform APIs |
+| src/routes/shops/+page.svelte | Shop list UI |
+| src/routes/shops/+page.server.ts | List shops server logic |
+| src/routes/shops/[id]/link/+page.svelte | Claim code display + POS link form |
+| src/routes/shops/[id]/+page.server.ts | Shop details + sales + messages server logic |
 
-### Next: POS → Portal Linking
+### Modified files in Portal:
+| File | Change |
+|------|---------|
+| src/routes/create-storefront/+page.svelte | After creation, redirect to /shops/:id and show claim code |
+| src/routes/dashboard/[shopId]/+page.svelte | Add sales + WhatsApp message sections |
+| src/lib/sync-client.ts | Add listShops, getShopSales, getShopMessages, createClaimCode, linkShop |
 
-The desktop POS needs a "Link to Storefront" screen that:
-1. Asks for the `shop_id` from the Portal dashboard
-2. Calls `GET /v1/shops/:id` on `server/sync` to validate
-3. Stores the `shop_id` in QSettings (`terminal/shop/identity` or new key)
-4. Tags new sales with the `shop_id` so they flow through `server/sync`
-
-This closes the loop: Portal creates shop → POS links to shop → Sales flow to sync → Portal dashboard shows activity.
-
----
-
-## 9. Full TODO List — "First Live Shop" Mission
-
-### Phase 1: Portal Core (COMPLETED ✅)
-
-| Task | Status |
-|------|--------|
-| SvelteKit project scaffolded | Done |
-| Landing page with hero + 3 steps | Done |
-| Create storefront form (name + domain type) | Done |
-| Dashboard with shop detail + POS linking checklist | Done |
-| Sync API client (anti-corruption layer) | Done |
-| Theme system (gold/dark, CSS nesting) | Done |
-| Vitest tests (5 tests) | Done |
-| Dockerfile + docker-compose.yml | Done |
-| Pushed to GitHub | Done |
-
-### Phase 2: Server/Sync Shop API (COMPLETED ✅ & DEPLOYED ✅)
-
-| Task | Status |
-|------|--------|
-| `domain/storefront/` — Name, Address, Storefront aggregate | Done |
-| `application/storefront/service.go` — Create + Status use cases | Done |
-| `infrastructure/persistence/postgres/` — Repository + migration | Done |
-| `infrastructure/transport/https/` — Handlers + CORS middleware | Done |
-| `cmd/syncd/storefront.go` — Wiring + env vars | Done |
-| Go unit + integration tests | Done |
-| Binary built & deployed to VPS | Done |
-| VPS env vars set (`SYNC_PORTAL_ORIGIN`, `SYNC_STOREFRONT_DOMAIN`) | Done |
-| Endpoints verified live on `212.85.25.112:8081` | Done |
-
-### Phase 3: Portal Polish & Animation (NEXT — 2-3 hours)
-
-| Task | Description |
-|------|-------------|
-| Dashboard `[shopId]` polish | Add entrance/fade animations, loading skeletons, micro-interactions |
-| Create storefront polish | Add form field focus states, success confetti animation, URL copy celebration |
-| Landing page polish | Add hero entrance animation, step hover effects |
-| SyncBadge polish | Add pulse animation when disconnected, smooth transitions |
-| Mobile responsiveness | Verify all pages work on mobile |
-| Accessibility | ARIA labels, focus management, color contrast |
-
-### Phase 4: POS → Portal Linking (2-3 days)
-
-| Task | Description |
-|------|-------------|
-| POS "Link to Storefront" QML screen | Enter `shop_id`, validate via `GET /v1/shops/:id` |
-| Store `shop_id` in QSettings | Save linked shop identity on the POS |
-| Tag sales with `shop_id` | New sales include `shop_id` in the sync payload |
-| Verify end-to-end | Make a sale on POS, see it reflected in Portal dashboard |
-
-### Phase 5: Dashboard Enhancement (2-3 days)
-
-| Task | Description |
-|------|-------------|
-| DNS verification panel (custom domains) | Show TXT record, verify button |
-| Activity feed | Show recent sales, inventory events |
-| Shop settings | Edit name, toggle domain type |
-| Shop switching | Switch between multiple linked shops in the POS |
+### Modified files in Desktop POS:
+| File | Change |
+|------|---------|
+| src/presentation/qml/LinkStorefront.qml | Accept claim code instead of raw shop_id |
+| src/application/PortalLink.cpp | Add linkWithClaimCode(claimCode) method |
 
 ---
 
-## 10. Deployment
+## 11. COMMANDS TO BUILD & TEST
 
-### Portal (Docker)
+```bash
+# Portal dev (mock sync + portal together)
+cd /data/POS/server/portal
+npm run dev          # localhost:5173 portal + :8081 mock sync
 
+# Run portal tests
+npm run test         # Vitest (75 tests)
+npm run check        # TypeScript type check
+npm run build        # Production build
+
+# Test server/sync endpoints (live on VPS)
+curl http://212.85.25.112:8081/healthz
+curl -X POST http://212.85.25.112:8081/v1/shops -H "Content-Type: application/json" -d '{"name":"Test Shop","domain_type":"subdomain"}'
+
+# Build desktop POS
+cd /data/POS/desktop/build && gmake -j$(nproc) pos_app
+
+# Portal production deploy
+cd /data/POS/server/portal
+PUBLIC_SYNC_URL=https://sync.wajahatkanju.com docker compose up -d --build
+```
+
+---
+
+## 12. END-TO-END TEST (THE MAGIC MOMENT)
+
+1. Open `http://localhost:5173/login` (or production portal.wajahatkanju.com/login)
+2. Enter phone number → receive SMS code → verify → logged in
+3. Click "Create Shop" → enter "Wajahat's General Store" → shop created
+4. Dashboard shows shop + "Connect POS" button → click → shows claim code "ABC-123-XYZ"
+5. Open POS desktop app → Settings → Link to Storefront → paste "ABC-123-XYZ" → click Link
+6. POS badge shows "Linked to Wajahat's General Store"
+7. Make a sale on POS → complete checkout
+8. Open Portal dashboard at `/shops/<shop_id>` → sale appears in "Recent Sales"
+
+---
+
+## 13. GIT STATUS
+
+| Repo | Remote | Branch | Commit |
+|------|--------|--------|--------|
+| server/sync | git@github.com:WajahatKanju/sync.git | main | 3d7d8fa |
+| server/portal | git@github.com:WajahatKanju/Portal.git | main | 25b0f45 |
+| desktop | (no remote) | dev | 0ece31b |
+
+Desktop repo has no remote configured — add one if you want to push.
+
+---
+
+## 14. YOUR FIRST COMMIT
+
+Start with Phase A: Portal authentication. Create the login page and session middleware. Everything else builds on it.
+
+Begin:
 ```bash
 cd /data/POS/server/portal
-docker-compose up -d
+mkdir -p src/routes/login
+# Create src/routes/login/+page.svelte
+# Create src/routes/login/+page.server.ts
+# Create src/lib/auth/session.ts
 ```
 
-Requires `PUBLIC_SYNC_URL` pointing to a running `server/sync` instance.
+You do not touch `server/sync` or `server/platform` code — Portal is a consumer that calls their existing APIs. All existing shops, WhatsApp sessions, and sync credentials remain untouched.
 
-### server/sync (VPS)
-
-Already running on `212.85.25.112` via `docker run --env-file /root/pos-platform/.env -v /root/pos-platform/bin/syncd:/syncd:ro alpine:3.19 /syncd`.
-
-To redeploy after code changes:
-```bash
-# On dev machine
-cd /data/POS/server/sync
-CGO_ENABLED=0 go build -o bin/syncd ./cmd/syncd
-cat bin/syncd | gzip -c | ssh root@212.85.25.112 "gunzip -c > /root/pos-platform/bin/syncd.new && chmod +x /root/pos-platform/bin/syncd.new"
-ssh root@212.85.25.112 "docker stop pos-sync && docker rm pos-sync && mv /root/pos-platform/bin/syncd.new /root/pos-platform/bin/syncd && chmod +x /root/pos-platform/bin/syncd && docker run -d --name pos-sync --restart unless-stopped --network host --env-file /root/pos-platform/.env -v /root/pos-platform/bin/syncd:/syncd:ro alpine:3.19 /syncd"
-```
-
----
-
-## 11. Git Status
-
-| Repo | Remote | Branch | Latest Commit |
-|------|--------|--------|---------------|
-| Portal | `git@github.com:WajahatKanju/Portal.git` | `main` | `d07239b` — test: add Vitest tests |
-| Sync | `git@github.com:WajahatKanju/sync.git` | `main` | `3d7d8fa` — test: add integration tests |
-
-Both repos are clean — no uncommitted changes.
-
----
-
-## 12. Who Can Work On This
-
-- **TypeScript/SvelteKit developer** — Portal UI, dashboard polish, animations
-- **Go developer** — server/sync endpoints, database migrations, POS linking API
-- **Qt/QML developer** — desktop POS "Link to Storefront" screen
-
-No knowledge of Shopify, website builder from scratch, or new bounded contexts is required for the immediate next phases.
-
----
-
-## 13. Immediate Next Step
-
-**Phase 3 — Portal Polish.** The server API is live and tested. The Portal UI works but needs:
-1. Animation polish (entrance transitions, hover states, success celebrations)
-2. Dashboard refinement (loading skeletons, better empty states)
-3. Mobile verification
-
-Then **Phase 4** — connect the desktop POS to the shop via `shop_id`.
-
-Want me to start on Phase 3 (portal UI polish with animations) or Phase 4 (POS linking)?
+================================================================================
+END OF DOCUMENT
+================================================================================
