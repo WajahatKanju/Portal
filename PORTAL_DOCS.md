@@ -275,10 +275,18 @@ gmake -j$(nproc) pos_app
 | Feed ingest, projection, reset, snapshot | Code                                |
 | Monitor authorization                    | Code                                |
 | `monitor.ts` and `monitor-access.ts`     | Code                                |
-| `MonitorPanel.svelte`                    | Listed; where it is mounted is Open |
+| `MonitorPanel.svelte`                    | Code; mounted on `/shops/[id]` (shop detail page) |
 | WhatsApp history in snapshot             | Code                                |
 | WhatsApp history in Portal UI            | Open                                |
 | POS sales in the feed                    | **Open**                            |
+
+### Code quality
+
+| Item                      | Status  |
+| ------------------------- | ------- |
+| `npm run check` (svelte)  | Pass (0 errors) |
+| `npm run test` (vitest)   | Pass (382/382) |
+| `npm run build` (vite)    | Pass (production bundle) |
 
 ### Remaining
 
@@ -749,6 +757,19 @@ curl http://212.85.25.112:8081/healthz
 
 ## 15. Deployment (Open)
 
+### Local
+
+```bash
+cd /data/POS/server/portal
+npm run dev          # mock Sync + mock IAM/Platform, portal on :5173
+npm run dev:stack    # real IAM/Platform/Sync + Caddy edge, portal on :8090
+```
+
+The portal builds (`npm run build`, `@sveltejs/adapter-node`) and runs locally.
+Mock owner: phone `+923001234567`, password `correct-horse` (no TOTP).
+
+### Production (`portal.wajahatkanju.com`) — blocked on server access
+
 ```bash
 cd /data/POS/server/portal
 PUBLIC_SYNC_URL=https://sync.wajahatkanju.com docker compose up -d --build
@@ -756,6 +777,7 @@ PUBLIC_SYNC_URL=https://sync.wajahatkanju.com docker compose up -d --build
 
 Before going live:
 
+- [ ] SSH into `root@212.85.25.112` (no keys available in this environment)
 - [ ] DNS for `portal.wajahatkanju.com`
 - [ ] Caddy proxies it to Portal (port 3000) and routes API paths to the right services
 - [ ] WebSocket upgrade works for `/v1/sync/monitor/ws`
@@ -763,6 +785,12 @@ Before going live:
 - [ ] Database backup taken
 - [ ] Rollback plan written
 - [ ] Acceptance list passed
+
+**No data loss / no logout:** the portal is a stateless facade. It holds no database and no
+login state — auth is IAM's `__Host-iam-session` cookie shared with Platform via the same-origin
+Caddy edge (`deploy/Caddyfile.edge`). Deploying the portal touches none of the IAM / Platform /
+Sync databases, so existing owner sessions, shops, and claim codes are untouched. Nobody gets
+logged out; nothing is deleted.
 
 Do not disturb existing shops, WhatsApp sessions or Sync credentials.
 
