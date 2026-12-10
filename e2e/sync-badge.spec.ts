@@ -12,7 +12,7 @@ test('badge goes disconnected (pulsing) when sync dies, and recovers', async ({ 
 
 	await setSyncUp(request, false);
 	await page.clock.fastForward(31_000);
-	await expect(badge).toHaveText(/Sync server disconnected/);
+	await expect(badge).toHaveText(/Sync server down/);
 	await expect(badge).toHaveClass(/bad/);
 
 	await setSyncUp(request, true);

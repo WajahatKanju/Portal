@@ -1,10 +1,14 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { resetMock, seedTestShop } from './helpers';
+import { resetMock } from './helpers';
+import { signIn } from './auth';
 
-const pages = ['/', '/create-storefront', '/dashboard'];
+const pages = ['/', '/create-storefront', '/shops'];
 
-test.beforeEach(({ request }) => resetMock(request));
+test.beforeEach(async ({ page, request }) => {
+	await resetMock(request);
+	await signIn(page);
+});
 
 for (const path of pages) {
 	test(`no horizontal scroll at this viewport: ${path}`, async ({ page }) => {
@@ -16,6 +20,7 @@ for (const path of pages) {
 
 	for (const theme of ['dark', 'light']) {
 		test(`axe WCAG A/AA: ${path} (${theme})`, async ({ page }) => {
+			await page.emulateMedia({ reducedMotion: 'reduce' });
 			await page.addInitScript((t) => localStorage.setItem('portal.theme', t), theme);
 			await page.goto(path);
 			await page.waitForLoadState('networkidle');
@@ -28,10 +33,10 @@ for (const path of pages) {
 	}
 }
 
-test('dashboard lists a seeded shop and passes axe', async ({ page, request }) => {
-	await seedTestShop(page, request);
-	await page.goto('/dashboard');
-	await expect(page.getByText('Test Shop')).toBeVisible();
+test('My Shops lists the business shops and passes axe', async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await page.goto('/shops');
+	await expect(page.getByRole('article').first()).toBeVisible();
 	const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).exclude('.dev-tools').analyze();
 	expect(results.violations).toEqual([]);
 });

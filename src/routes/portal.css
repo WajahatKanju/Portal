@@ -141,3 +141,17 @@ a { color: var(--primary); }
 	.choices { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* ── nav account: who + sign out (phaseA step3 part2) ── */
+.nav .who {
+	margin-inline: 8px 4px; max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+	font-size: 0.82rem; color: var(--muted);
+}
+.nav .btn + .btn { margin-left: 4px; }
+.nav-error {
+	margin: 0; padding: 8px max(16px, calc((100% - 1100px) / 2));
+	font-size: 0.85rem; color: var(--danger); background: var(--danger-tint);
+}
+@media (max-width: 520px) {
+	.nav .who { display: none; }
+}

@@ -1,17 +1,27 @@
 <script lang="ts">
 	import { onMount, type Component, type Snippet } from 'svelte';
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { isLocalHost } from '../lib/dev/local';
+	import { createIamClient } from '../lib/iam/client';
 	import './portal.css';
 	import './motion.css';
+	import GoldCursor from '../lib/ui/GoldCursor.svelte';
 
-	let { children }: { children: Snippet } = $props();
+	type NavOwner = { name: string | null } | null;
+
+	let { children, data }: { children: Snippet; data: { owner: NavOwner } } = $props();
 	let theme = $state<'dark' | 'light'>('dark');
 	let DevTools = $state.raw<Component | null>(null);
+	let signingOut = $state(false);
+	let signOutFailed = $state(false);
+
+	const owner = $derived(data.owner);
+	const who = $derived(owner?.name?.trim() || 'My account');
 
 	const links = [
 		{ href: '/create-storefront', label: 'Create' },
-		{ href: '/dashboard', label: 'My Shops' }
+		{ href: '/shops', label: 'My Shops' }
 	];
 
 	function applyTheme(next: 'dark' | 'light') {
@@ -22,6 +32,19 @@
 		} catch {
 			// Preference lasts for this visit only.
 		}
+	}
+
+	async function logout() {
+		if (signingOut) return;
+		signingOut = true;
+		signOutFailed = false;
+		const result = await createIamClient().logout();
+		signingOut = false;
+		if (!result.ok) {
+			signOutFailed = true;
+			return;
+		}
+		await goto('/login', { invalidateAll: true });
 	}
 
 	onMount(() => {
@@ -41,11 +64,16 @@
 
 <nav class="nav" aria-label="Main">
 	<a class="brand" href="/"><b>◆</b> Portal</a>
-	{#each links as link (link.href)}
-		<a class="link" href={link.href} aria-current={page.url.pathname.startsWith(link.href) ? 'page' : undefined}>
-			{link.label}
-		</a>
-	{/each}
+	{#if owner}
+		{#each links as link (link.href)}
+			<a class="link" href={link.href} aria-current={page.url.pathname.startsWith(link.href) ? 'page' : undefined}>
+				{link.label}
+			</a>
+		{/each}
+		<span class="who">{who}</span>
+	{:else}
+		<a class="link" href="/login" aria-current={page.url.pathname === '/login' ? 'page' : undefined}>Sign in</a>
+	{/if}
 	<button
 		type="button"
 		class="btn small"
@@ -54,8 +82,17 @@
 	>
 		{theme === 'dark' ? 'Light' : 'Dark'}
 	</button>
+	{#if owner}
+		<button type="button" class="btn small" onclick={logout} disabled={signingOut}>
+			{signingOut ? 'Signing out…' : 'Sign out'}
+		</button>
+	{/if}
 </nav>
+{#if signOutFailed}
+	<p class="nav-error" role="alert">Couldn't sign out. Check your connection and try again.</p>
+{/if}
 
 <main class="main" id="main" tabindex="-1">{@render children()}</main>
 
 {#if DevTools}<DevTools />{/if}
+<GoldCursor />

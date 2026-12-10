@@ -111,6 +111,6 @@ describe('dashboard page', () => {
 		await fireEvent.click(screen.getByRole('button', { name: 'Remove from this browser' }));
 		await fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
 		expect(listShops()).toEqual([]);
-		expect(nav.goto).toHaveBeenCalledWith('/dashboard');
+		expect(nav.goto).toHaveBeenCalledWith('/shops');
 	});
 });

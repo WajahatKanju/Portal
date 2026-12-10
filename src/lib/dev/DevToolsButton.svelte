@@ -74,7 +74,7 @@
 	function clearBrowser() {
 		for (const shop of listShops()) removeShop(shop.shopId);
 		message = 'Saved shops cleared';
-		void goto('/dashboard', { invalidateAll: true });
+		void goto('/shops', { invalidateAll: true });
 	}
 </script>
 

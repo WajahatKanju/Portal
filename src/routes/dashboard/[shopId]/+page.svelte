@@ -100,7 +100,7 @@
 
 	async function confirmRemove() {
 		removeShop(shopId);
-		await goto('/dashboard');
+		await goto('/shops');
 	}
 </script>
 

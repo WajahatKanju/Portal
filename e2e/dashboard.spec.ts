@@ -1,10 +1,14 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { SEED_ID, resetMock, seedTestShop, setLinked } from './helpers';
+import { signIn } from './auth';
 
 const url = `/dashboard/${SEED_ID}`;
 
-test.beforeEach(({ request }) => resetMock(request));
+test.beforeEach(async ({ page, request }) => {
+	await resetMock(request);
+	await signIn(page);
+});
 
 test('shows the shop, waits for the POS, then flips to linked on refresh', async ({ page, request }) => {
 	await seedTestShop(page, request);
@@ -31,14 +35,19 @@ test('auto-refreshes every 15 seconds without a click', async ({ page, request }
 	await expect(page.getByRole('status').filter({ hasText: 'POS linked' })).toBeVisible();
 });
 
-test('shows skeletons while the status request is slow, then real content', async ({ page, request }) => {
+test('shows skeletons while the status request is pending, then real content', async ({ page, request }) => {
 	await seedTestShop(page, request);
+	let release!: () => void;
+	const held = new Promise<void>((resolve) => (release = resolve));
 	await page.route('**/v1/shops/*', async (route) => {
-		await new Promise((r) => setTimeout(r, 800));
+		await held;
 		await route.continue();
 	});
+
 	await page.goto(url);
 	await expect(page.locator('.skeleton').first()).toBeVisible();
+
+	release();
 	await expect(page.getByRole('status').filter({ hasText: 'Waiting for POS' })).toBeVisible();
 	await expect(page.locator('.skeleton')).toHaveCount(0);
 });
@@ -62,7 +71,7 @@ test('rename is inline, survives a reload, and Escape cancels', async ({ page, r
 	await expect(page.getByRole('heading', { name: 'Renamed Shop' })).toBeVisible();
 });
 
-test('remove asks first, cancel keeps the shop, confirm returns to an empty list', async ({ page, request }) => {
+test('remove asks first, cancel keeps the shop, confirm returns to My Shops', async ({ page, request }) => {
 	await seedTestShop(page, request);
 	await page.goto(url);
 
@@ -74,8 +83,8 @@ test('remove asks first, cancel keeps the shop, confirm returns to an empty list
 
 	await page.getByRole('button', { name: 'Remove from this browser' }).click();
 	await page.getByRole('button', { name: 'Remove', exact: true }).click();
-	await expect(page).toHaveURL(/\/dashboard$/);
-	await expect(page.getByText('No shops here yet')).toBeVisible();
+	await expect(page).toHaveURL(/\/shops$/);
+	await expect(page.getByRole('heading', { name: 'My shops' })).toBeVisible();
 });
 
 test('an unknown shop id shows a clear error', async ({ page }) => {

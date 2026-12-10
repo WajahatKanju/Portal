@@ -1,0 +1,78 @@
+# The edge for the unified portal: Platform's deploy/Caddyfile.iam with ONE change.
+# The final catch-all used to be `respond 404`; it now hands everything else to the portal.
+# So the portal is served from the same origin as IAM, which is what lets it use IAM's
+# host-only __Host-iam-session cookie. Keep every other line in step with Platform's file.
+#
+#   local : npm run dev:edge   (POS_EDGE_SITE=http://localhost:8080, portal = vite on :5173)
+#   prod  : POS_EDGE_SITE=portal.wajahatkanju.com, POS_PORTAL_UPSTREAM=127.0.0.1:3000
+{$POS_EDGE_SITE} {
+	bind {$POS_EDGE_BIND:0.0.0.0}
+	@iam path /pos /pos/ /setup /sign-in /assets/owner.js /assets/owner-shops.js /assets/owner.css /v1/sign-in /v1/setup/start /v1/setup/complete /v1/setup/redeem /v1/sessions/current /v1/sessions/logout /v1/mfa/totp/start /v1/mfa/totp/confirm /v1/account/email/start /v1/account/email/confirm /v1/account/recovery-code /v1/account/recovery/start /v1/account/recovery/complete /v1/account/recovery/phone/start /v1/account/recovery/phone/complete
+	@register {
+		method POST
+		path /v1/installations /pos/v1/register /v1/onboarding/register
+	}
+	@public_platform_read {
+		method GET
+		path /readyz /pos/v1/tenant-by-phone
+	}
+	@claim {
+		method POST
+		path_regexp claim ^/v1/installations/[a-fA-F0-9-]{36}/claim$
+	}
+	@redeem_claim_code {
+		method POST
+		path /v1/installations/redeem-claim-code
+	}
+	@sync path /v1/sync/* /monitor /monitor.js /healthz
+	@platform path /v1/tenants /v1/tenants/* /v1/installations/* /v1/operations/* /v1/shops/*/monitor-access /v1/shops/*/installation-claim-codes /v1/shops/*/installations
+
+	route {
+		request_header -X-Principal-*
+		handle @iam {
+			reverse_proxy {$POS_IAM_UPSTREAM:127.0.0.1:8084}
+		}
+		handle @register {
+			reverse_proxy {$POS_PLATFORM_UPSTREAM:127.0.0.1:8085} {
+				header_up -Authorization
+				header_up -Cookie
+			}
+		}
+		handle @redeem_claim_code {
+			reverse_proxy {$POS_PLATFORM_UPSTREAM:127.0.0.1:8085} {
+				header_up -Authorization
+				header_up -Cookie
+			}
+		}
+		handle @public_platform_read {
+			reverse_proxy {$POS_PLATFORM_UPSTREAM:127.0.0.1:8085} {
+				header_up -Authorization
+				header_up -Cookie
+			}
+		}
+		handle @claim {
+			reverse_proxy {$POS_PLATFORM_UPSTREAM:127.0.0.1:8085} {
+				header_up -Authorization
+				header_up -Cookie
+			}
+		}
+		handle @sync {
+			reverse_proxy {$POS_SYNC_UPSTREAM:127.0.0.1:8081}
+		}
+		handle @platform {
+			route {
+				forward_auth {$POS_IAM_UPSTREAM:127.0.0.1:8084} {
+					uri /v1/sessions/verify
+					copy_headers X-Principal-Identity X-Principal-Tenant X-Principal-Roles X-Principal-Platform X-Principal-Assurance
+				}
+				reverse_proxy {$POS_PLATFORM_UPSTREAM:127.0.0.1:8085} {
+					header_up -Authorization
+					header_up -Cookie
+				}
+			}
+		}
+		handle {
+			reverse_proxy {$POS_PORTAL_UPSTREAM:127.0.0.1:3000}
+		}
+	}
+}

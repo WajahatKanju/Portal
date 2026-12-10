@@ -1,0 +1,123 @@
+/* Login UI only. Reuses tokens from portal.css and keyframes from motion.css. */
+
+@keyframes shake {
+	0%, 100% { transform: translateX(0); }
+	20% { transform: translateX(-7px); }
+	40% { transform: translateX(6px); }
+	60% { transform: translateX(-4px); }
+	80% { transform: translateX(3px); }
+}
+
+.login-wrap { width: min(100%, 440px); margin: 0 auto; }
+
+.login-card {
+	padding: 28px; gap: 0;
+	animation: scale-in 0.35s ease-out both;
+	& h2:focus { outline: none; }
+}
+
+.login-step {
+	display: grid; gap: 20px;
+	animation: fade-up 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+	& header { display: grid; gap: 6px; }
+}
+
+.login-form { display: grid; gap: 16px; }
+
+.input.otp {
+	min-height: 58px; padding-left: 0.5em; text-align: center;
+	font: 600 1.6rem/1 ui-monospace, monospace; letter-spacing: 0.5em;
+	&::placeholder { letter-spacing: 0.3em; opacity: 0.35; }
+	&.shake { animation: shake 0.4s ease-in-out; }
+}
+
+.notice {
+	padding: 10px 14px; border-radius: var(--r-control);
+	background: var(--success-tint); color: var(--success); font-weight: 600; font-size: 0.9rem;
+	animation: slide-down 0.25s ease-out both;
+}
+
+.link-btn {
+	padding: 0; border: 0; background: none; cursor: pointer;
+	font: inherit; font-weight: 600; color: var(--primary); text-decoration: underline;
+	&:hover:not(:disabled) { color: var(--primary-hover); }
+	&:disabled { color: var(--muted); cursor: default; text-decoration: none; }
+	&:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; border-radius: 4px; }
+}
+
+/* ── phone field: country chip + live formatting (phaseA step3 part1) ── */
+.phone-field {
+	display: flex; align-items: stretch;
+	& .cc {
+		display: inline-flex; align-items: center; gap: 6px; padding: 0 12px;
+		font-weight: 600; font-size: 0.95rem; white-space: nowrap;
+		color: var(--text-2); background: var(--alt);
+		border: 1px solid var(--border); border-right: 0;
+		border-radius: var(--r-control) 0 0 var(--r-control);
+		transition: color 0.2s ease, border-color 0.2s ease, opacity 0.2s ease;
+		&.assumed { opacity: 0.6; }
+		& .flag { font-size: 1.2rem; line-height: 1; font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; }
+		& .dial { font-variant-numeric: tabular-nums; }
+	}
+	& .input {
+		flex: 1; min-width: 0; font-variant-numeric: tabular-nums; letter-spacing: 0.02em;
+		border-radius: 0 var(--r-control) var(--r-control) 0;
+	}
+	&:focus-within .cc { border-color: var(--primary); }
+	&[data-valid='true'] .cc { color: var(--success); border-color: var(--success); }
+	&[data-invalid='true'] .cc { border-color: var(--danger); }
+}
+
+.hint .ok { color: var(--success); font-weight: 700; margin-right: 4px; }
+
+@media (prefers-reduced-motion: reduce) {
+	.phone-field .cc { transition: none; }
+}
+
+/* ── country picker: make the chip look and behave like a dropdown (phaseA step3 part3) ── */
+.phone-field .cc {
+	position: relative; padding: 0; cursor: pointer;
+	&:hover { background: var(--primary-tint); color: var(--primary); }
+	&:focus-within { outline: 2px solid var(--primary); outline-offset: 2px; position: relative; z-index: 1; }
+	& .cc-face { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px 0 12px; }
+	& .chev { font-size: 0.7rem; opacity: 0.75; }
+	/* The real <select> sits invisibly on top: native list, keyboard and screen-reader support for free. */
+	& .cc-select {
+		position: absolute; inset: 0; width: 100%; height: 100%; margin: 0;
+		opacity: 0; cursor: pointer; font-size: 16px;
+	}
+}
+
+/* ── IAM sign-in: password field, authenticator code, preview (iam step2) ── */
+.pw-field {
+	display: flex; align-items: stretch;
+	& .input { flex: 1; min-width: 0; border-radius: var(--r-control) 0 0 var(--r-control); }
+	& .pw-toggle {
+		padding: 0 14px; font-weight: 600; font-size: 0.85rem; cursor: pointer;
+		color: var(--text-2); background: var(--alt);
+		border: 1px solid var(--border); border-left: 0; border-radius: 0 var(--r-control) var(--r-control) 0;
+		&:hover { color: var(--primary); }
+		&:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+	}
+}
+
+.input.totp {
+	min-height: 54px; padding-left: 0.4em; text-align: center;
+	font: 600 1.4rem/1 ui-monospace, monospace; letter-spacing: 0.4em;
+	&::placeholder { letter-spacing: 0.3em; opacity: 0.35; }
+	&.shake { animation: shake 0.4s ease-in-out; }
+}
+.input.shake { animation: shake 0.4s ease-in-out; }
+
+.login-problem { width: min(100%, 440px); margin: 0 auto 12px; }
+
+.session-probe {
+	display: grid; gap: 14px;
+	& dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; }
+	& dt { color: var(--muted); }
+	& dd { margin: 0; overflow-wrap: anywhere; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.input.shake, .input.totp.shake { animation: none; }
+}

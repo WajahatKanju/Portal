@@ -1,3 +1,4 @@
+import { signIn } from './auth';
 import { expect, test } from '@playwright/test';
 import { SEED_ID, resetMock } from './helpers';
 
@@ -14,6 +15,7 @@ test('dev button seeds a test shop and lands on its dashboard, no manual steps',
 });
 
 test('dev button can clear everything again', async ({ page }) => {
+	await signIn(page);
 	await page.goto('/');
 	await page.getByRole('button', { name: 'Dev tools' }).click();
 	await page.getByRole('button', { name: /Seed test shop/ }).click();
@@ -21,6 +23,7 @@ test('dev button can clear everything again', async ({ page }) => {
 
 	await page.getByRole('button', { name: 'Dev tools' }).click();
 	await page.getByRole('button', { name: 'Clear saved shops' }).click();
-	await expect(page).toHaveURL(/\/dashboard$/);
-	await expect(page.getByText('No shops here yet')).toBeVisible();
+	await expect(page).toHaveURL(/\/shops$/);
+	await expect(page.getByRole('heading', { name: 'My shops' })).toBeVisible();
+	expect(await page.evaluate(() => localStorage.getItem('portal.shops.v1'))).toBe('[]');
 });

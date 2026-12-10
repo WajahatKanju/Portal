@@ -3,7 +3,9 @@
 declare global {
 	namespace App {
 		// interface Error {}
-		// interface Locals {}
+		interface Locals {
+			owner: import('./lib/auth/types').Owner | null;
+		}
 		// interface PageData {}
 		// interface PageState {}
 		// interface Platform {}

@@ -16,7 +16,7 @@
 	<p class="enter" style="--i: 2">Create a storefront for your shop and connect it to the point of sale you already use.</p>
 	<div class="row enter" style="--i: 3">
 		<a class="btn primary" href="/create-storefront">Create storefront</a>
-		<a class="btn" href="/dashboard">Already have a shop?</a>
+		<a class="btn" href="/shops">Already have a shop?</a>
 	</div>
 </section>
 
