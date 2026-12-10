@@ -19,7 +19,7 @@ SECTION 0 — GIT STATUS (ALL CLEAN)
 Repo              Remote                                          Branch  Commit
 ─────────────────────────────────────────────────────────────────────────────
 server/sync       git@github.com:WajahatKanju/sync.git            main    3d7d8fa
-server/portal     git@github.com:WajahatKanju/Portal.git          main    a8544a5
+server/portal     git@github.com:WajahatKanju/Portal.git          main    c4f66c3
 desktop           (no remote)                                     dev     0ece31b
 
 Server/sync endpoints (LIVE on 212.85.25.112:8081):
@@ -36,7 +36,7 @@ Portal production: https://portal.wajahatkanju.com (target)
 SECTION 1 — WHAT IS DONE (COMPLETED WORK)
 ================================================================================
 
-Phase 0 — Portal Authentication ✅ (BUILT, committed, tests pass)
+Phase 0 — Portal Authentication ✅ (BUILT, committed, 170 tests pass)
 Portal does NOT manage its own passwords/SMS. It delegates all authentication
 to IAM through the edge (Caddy), which fronts IAM + Platform + Sync.
 
@@ -67,34 +67,28 @@ Auth files (all committed, all tests pass):
 - E2E tests: e2e/auth.ts, e2e/route-protection.spec.ts
 - E2E tests: e2e/create-storefront.spec.ts, e2e/dashboard.spec.ts
 - Auth smoke script: scripts/auth-smoke.sh — curl-based auth flow test
-- Dev scripts: scripts/dev-full.sh, scripts/dev-edge.sh, scripts/dev-real.sh
+- Dev scripts: scripts/dev-full.sh, scripts/dev-edge.sh, scripts/dev-real.sh,
+  scripts/dev-stack.sh (starts IAM + messaging + platform + sync + edge + portal)
 - Deploy: deploy/Caddyfile.edge — edge in front of IAM + Platform + Sync + Portal
 
-Phase 2 — Portal Shop Creation & Listing (Phase B) — NOT YET BUILT
-This is what you build next.
+Phase 2 — Portal Shop Creation & Listing (Phase B) — PARTIALLY BUILT
+Shop listing via Platform is built. Shop creation via Portal is NOT yet wired
+(Portal's create-storefront still uses the old sync-client directly).
 
-Phase 3 — Portal Polish (UI Animation) ✅
-- Entrance fades, loading skeletons, badge pulse (disconnected sync)
-- Form focus states, success celebration, URL copy feedback
-- Hero entrance animation, step hover effects, CTA glow
-- SyncBadge pulse when disconnected, smooth transitions
-- Mobile responsiveness, ARIA labels, focus management, reduced-motion support
-- All 75 tests pass, build succeeds
-
-Phase 4 — POS → Portal Linking (C++ Desktop) ✅ & BUILD VERIFIED
-- src/application/PortalLink.h/.cpp — QObject singleton: links terminal to Portal shop_id, pushes completed sales to /v1/sync/push, retries offline
-- src/presentation/qml/LinkStorefront.qml — paste Shop ID, validate via GET /v1/shops/:id, show link status
-- src/presentation/qml/screens/LinkStorefrontTab.qml — Settings tab version
-- src/main.cpp — exposes portalLink context property to QML (line 986-987)
-- src/presentation/viewmodel/CheckoutViewModel.cpp — enqueueSale() on successful checkout (line 440-444)
-- src/presentation/qml/screens/SettingsScreen.qml — adds "Link to Storefront" page + sidebar group
-- cmake/Libraries.cmake — PortalLink.cpp in pos_application
-- cmake/PosApp.cmake — PortalLink moved to pos_application (dedupe)
-- QSettings keys: terminal/shop/portal_shop_id, terminal/shop/portal_pending, portal_sync_url, portal_api_key
-- Build verified: pos_app and pos_gui_e2e link cleanly, all tests pass, app starts with no QML errors
+Shop files (all committed, all tests pass):
+- src/routes/shops/+page.svelte — Shop list UI (name, status badge, main shop)
+- src/routes/shops/+page.server.ts — Calls Platform tenant() via edge, returns shop list
+- src/routes/shops/[id]/+page.svelte — Shop detail: claim code generation, copy button
+- src/routes/shops/[id]/+page.server.ts — Loads shop from Platform, issues claim code via
+  Platform's /v1/shops/:id/installation-claim-codes endpoint
+- src/lib/shop/list.ts — loadShopList() — calls Platform tenant(), sorts shops (main first)
+- src/lib/shop/claim.ts — issueClaimCode() — POST to Platform's claim-code endpoint
+- src/lib/shop/domain.ts — Pure shop rules (validation, draft, previewSlug, initials)
+- src/lib/shop/claim.test.ts — Claim code tests
+- src/lib/shop/list.test.ts — Shop list tests
 
 ================================================================================
-SECTION 2 — PHASE B: SHOP CREATION & LISTING (WHAT YOU BUILD NEXT)
+SECTION 2 — PHASE B: SHOP CREATION & LISTING (IN PROGRESS)
 ================================================================================
 
 GOAL: After logging in, the owner can:
@@ -103,18 +97,33 @@ GOAL: After logging in, the owner can:
 3. Click a shop to open its dashboard (link status, sales, WhatsApp messages)
 
 PORTAL DOES NOT OWN SHOP DATA. It calls Platform through the edge:
-- POST /v1/shops → Platform creates tenant + shop
-- GET /v1/shops → Portal lists shops owned by this owner
-- GET /v1/shops/:id → Shop details from Platform
-
-Portal reads sync status from Sync:
-- GET /v1/shops/:id → linked status + storefront_url (from sync)
+- POST /v1/shops → Platform creates tenant + shop (NOT yet wired in Portal)
+- GET /v1/shops → Portal lists shops owned by this owner (BUILT via Platform client)
+- GET /v1/shops/:id → Shop details from Platform (BUILT)
 
 DATA FLOW:
 ```
 Browser (Portal) → Edge (Caddy) → Platform (create/list shops)
 Browser (Portal) → Edge (Caddy) → Sync (read shop status, sales, messages)
 ```
+
+Shop listing is BUILT:
+- GET /shops → loadShopList() → Platform tenant() → returns shops with badges
+- Shop cards show: monogram, name, status badge (active/warn), shop ID
+- Click shop → /shops/:id
+
+Shop detail page is BUILT:
+- GET /shops/:id → loadShopList() finds the shop, shows name + storefront URL
+- POST /shops/:id/link (action) → issueClaimCode() → Platform claim-code endpoint
+- Shows claim code, Copy button, expires-at time
+- "Get claim code" button triggers the action
+
+NOT YET BUILT in Phase B:
+- POST /v1/shops in Portal (create shop via Platform) — create-storefront still
+  uses old sync-client directly, not Platform
+- Shop detail page doesn't show sales/messages yet
+- Portal's /v1/shops endpoint doesn't exist yet (Portal reads directly from
+  Platform via createPlatformClient)
 
 ================================================================================
 SECTION 3 — EXACT CODE CONTEXT (COPY-PASTE READY)
@@ -124,7 +133,8 @@ SECTION 3 — EXACT CODE CONTEXT (COPY-PASTE READY)
 
 src/routes/create-storefront/+page.svelte
   - Currently creates a shop via sync-client.createShop() and shows success card
-  - Change: after successful creation, redirect to /shops/:shop_id instead of showing inline success
+  - Change: after successful creation, redirect to /shops/:shop_id instead of
+    showing inline success. Use Platform client instead of sync-client.
   - Keep the name + domain_type form as-is
 
 src/routes/dashboard/[shopId]/+page.svelte
@@ -135,36 +145,21 @@ src/routes/dashboard/[shopId]/+page.svelte
 
 src/lib/sync-client.ts
   - Already exists with createShop() and getShopStatus()
-  - Add: listShops(), getShopSales(shopId), getShopMessages(shopId), createClaimCode(shopId), linkShop(shopId, claimCode)
+  - Add: listShops(), getShopSales(shopId), getShopMessages(shopId),
+    createClaimCode(shopId), linkShop(shopId, claimCode)
 
 3.2 NEW FILES YOU CREATE IN PORTAL
 
 src/lib/shop/platform-client.ts
-  - Typed HTTP client to Platform APIs through the edge
-  - Methods: listShops(cookie), getShop(tenantId, shopId, cookie), createShop(name, domainType, domain, cookie)
+  - EXISTS: createPlatformClient() — typed client to Platform APIs through edge
+  - Methods: tenant(tenantId) → returns TenantInfo { tenantId, displayName, status,
+    mainShopId, shops: TenantShop[] }
   - Uses createIamClient() session cookie for auth (forwarded via cookies)
 
-src/routes/shops/+page.svelte
-  - Shop list page: table of shops (name, status, link status, storefront URL)
-  - "Create new shop" button → /create-storefront
-  - Click shop name → /shops/:id
-
-src/routes/shops/+page.server.ts
-  - Server endpoint: GET /shops
-  - Calls Platform via createPlatformClient() with the request's cookie
-  - Returns list of shops for this owner
-
-src/routes/shops/[id]/+page.server.ts
-  - Server endpoint: GET /shops/:id
-  - Calls Platform Platform client.tenant() for shop details
-  - Calls Sync shop status for linked status
-  - Returns combined data
-
-src/routes/shops/[id]/link/+page.svelte
-  - Claim code display page
-  - "Copy claim code" button
-  - "Link POS" form (paste claim code from POS)
-  - Shows link status
+src/routes/shops/+page.svelte — EXISTS
+src/routes/shops/+page.server.ts — EXISTS (calls loadShopList)
+src/routes/shops/[id]/+page.svelte — EXISTS (claim code UI)
+src/routes/shops/[id]/+page.server.ts — EXISTS (loads shop, issues claim code)
 
 3.3 EXISTING DESKTOP FILES YOU MODIFY
 
@@ -190,7 +185,8 @@ POST /v1/shops
 GET /v1/shops
   Request: none
   Auth: Cookie header forwarded from browser session
-  Response: { data: { shops: [ { id, name, status, storefront_url, linked } ], ok: true }
+  Response: { data: { shops: [ { id, name, status, storefront_url, linked } ],
+    ok: true }
 
 GET /v1/shops/:shop_id
   Request: none
@@ -210,11 +206,13 @@ GET /v1/shops/:shop_id
 
 GET /v1/shops/:shop_id/sales
   Request: none
-  Response: { data: { sales: [ { order_id, total_minor, currency, occurred_at } ] }, ok: true }
+  Response: { data: { sales: [ { order_id, total_minor, currency, occurred_at } ] },
+    ok: true }
 
 GET /v1/shops/:shop_id/messages
   Request: none
-  Response: { data: { messages: [ { order_id, kind, state, dispatched_at } ] }, ok: true }
+  Response: { data: { messages: [ { order_id, kind, state, dispatched_at } ] },
+    ok: true }
 
 ================================================================================
 SECTION 5 — PORTAL'S OWN DATABASE (SEPARATE FROM PLATFORM+SYNC)
@@ -244,45 +242,49 @@ caches the shop list temporarily for display.
 SECTION 6 — STEP-BY-STEP IMPLEMENTATION PLAN (ORDERED)
 ================================================================================
 
-PHASE B — Shop Creation & Listing (Day 1-2)
+PHASE A — Portal Authentication ✅ (COMPLETE)
+  [x] src/lib/auth/ — phone step, password step, TOTP, session, guards
+  [x] src/lib/iam/ — IAM client, Platform client, runtime, config
+  [x] src/hooks.server.ts — attachOwner, guardRequest, markPrivate
+  [x] src/routes/login/+page.svelte — IamLoginFlow
+  [x] src/routes/+layout.svelte — owner nav, sign out
+  [x] src/routes/+layout.server.ts — navOwner from Platform
+  [x] dev/mock-iam/ — mock IAM + Platform edge on port 8082
+  [x] e2e/route-protection.spec.ts — login redirects, protected pages, sign out
+  [x] e2e/auth.ts — signIn helper for Playwright
+  [x] .env.example — EDGE_URL, PUBLIC_SYNC_URL
+  [x] scripts/dev-full.sh, dev-edge.sh, dev-real.sh, dev-stack.sh
+  [ ] WIRE PlatformAuthProvider — currently uses mock-iam; needs real IAM endpoint
+        for production (POST /v1/sign-in via edge)
 
-Step B1 — Platform client (src/lib/shop/platform-client.ts)
-  Create typed client that calls Platform through the edge:
-  - listShops(cookie) → GET /v1/shops (wait, Platform doesn't have list shops yet)
-  
-  Actually: Platform has ProvisionTenant + AddShop but no list shops yet.
-  Portal can store created shops in its own DB (portal_shops table) OR
-  Platform needs a list endpoint.
-  
-  Simplest approach: Portal stores created shops in its own DB table:
-  portal_shops (shop_id, tenant_id, name, storefront_url, created_at)
-  Portal's GET /v1/shops reads from its own DB.
-  
-  Wait — Platform's ProvisionTenant creates tenant + shop. Portal needs to know
-  what shops belong to this owner. Options:
-  a) Portal stores shop references in its own DB when user creates via Portal
-  b) Platform adds list shops endpoint
-  
-  For Phase B, use option (a): Portal creates shop → Portal stores in its own DB
-  → Portal lists from its own DB. Later, Platform can add list endpoint.
+PHASE B — Shop Creation & Listing (Day 1-2) — IN PROGRESS
+  [x] src/lib/shop/list.ts — loadShopList() via Platform tenant()
+  [x] src/lib/shop/claim.ts — issueClaimCode() via Platform claim-code endpoint
+  [x] src/routes/shops/+page.svelte — shop list UI
+  [x] src/routes/shops/+page.server.ts — list shops server logic
+  [x] src/routes/shops/[id]/+page.svelte — shop detail + claim code UI
+  [x] src/routes/shops/[id]/+page.server.ts — shop details + claim code action
+  [ ] src/routes/create-storefront/+page.svelte — redirect to /shops/:id after create
+  [ ] Create shop via Platform ProvisionTenant from Portal (POST /v1/shops)
 
-Step B2 — Shop list page (src/routes/shops/+page.svelte + +page.server.ts)
-  - GET /shops → reads from Portal's own portal_shops table
-  - Shows: shop name, status, storefront URL, link badge
-  - Click shop → /shops/:id
+PHASE C — One-Step POS Connection (Day 2)
+  [ ] src/routes/shops/[id]/link/+page.svelte — claim code + POS link form
+  [ ] Update desktop LinkStorefront.qml — accept claim code, call Portal link endpoint
+  [ ] Update PortalLink.cpp — add linkWithClaimCode(claimCode)
 
-Step B3 — Shop detail page (src/routes/shops/[id]/+page.server.ts + +page.svelte)
-  - GET /shops/:id → combines Platform shop details + Sync link status
-  - Shows: storefront URL, link badge, recent sales, recent WhatsApp messages
+PHASE D — Dashboard Shows Live Data (Day 2-3)
+  [ ] Create GET /v1/shops/:id/sales — reads Sync shop_monitor_sales
+  [ ] Create GET /v1/shops/:id/messages — reads Sync shop_notification_handoffs
+  [ ] Update dashboard [shopId] page — "Recent Sales" + "Recent WhatsApp Messages"
 
-Step B4 — Update create-storefront flow
-  - After successful shop creation → redirect to /shops/:shop_id
-  - Show claim code button on dashboard
-
-Step B5 — Claim code page (src/routes/shops/[id]/link/+page.svelte)
-  - Generate claim code (POST /v1/shops/:id/claim-code)
-  - Display code
-  - POS link form (paste claim code from POS)
+PHASE E — Polish & Deploy (Day 3)
+  [ ] Vitest tests for new Portal endpoints
+  [ ] Type check (npm run check) and build (npm run build)
+  [ ] E2E tests (npm run test:e2e)
+  [ ] Docker build and deploy to VPS
+  [ ] Caddy reverse proxy: portal.wajahatkanju.com → portal (port 3000)
+  [ ] End-to-end test: create shop in Portal → copy claim code → paste in POS →
+      make sale → see in Portal dashboard
 
 ================================================================================
 SECTION 7 — SAFETY GUARANTEES (NOTHING BREAKS)
@@ -293,8 +295,7 @@ SECTION 7 — SAFETY GUARANTEES (NOTHING BREAKS)
 | Existing shops | Portal creates shops via Platform's existing ProvisionTenant/AddShop |
 | WhatsApp sessions | Sync's shop_notification_handoffs untouched; Portal only reads |
 | Existing POS installations | Platform's RegisterInstallation/ClaimInstallation unchanged |
-| Existing sync credentials | sync_credentials read-only for Portal |
-| Existing shop data | Portal only reads from Sync, never writes directly |
+| Existing sync credentials | sync_credentials read-only for Portal; Portal never writes API keys directly |
 
 ================================================================================
 SECTION 8 — FILE INVENTORY (EVERYTHING YOU TOUCH)
@@ -303,12 +304,21 @@ SECTION 8 — FILE INVENTORY (EVERYTHING YOU TOUCH)
 ### New files in Portal:
 | File | Purpose |
 |------|---------|
-| src/lib/shop/platform-client.ts | Typed client to Platform APIs through edge |
-| src/routes/shops/+page.svelte | Shop list UI |
-| src/routes/shops/+page.server.ts | List shops server logic |
-| src/routes/shops/[id]/+page.svelte | Shop detail dashboard UI |
-| src/routes/shops/[id]/+page.server.ts | Shop details + sales + messages server logic |
-| src/routes/shops/[id]/link/+page.svelte | Claim code display + POS link form |
+| src/routes/login/+page.svelte | Login page (IamLoginFlow) — EXISTS |
+| src/lib/iam/client.ts | IAM client (tenantByPhone, signIn, session, logout) — EXISTS |
+| src/lib/iam/platform.ts | Platform client (tenant) — EXISTS |
+| src/lib/iam/runtime.ts | getEdgeUrl() — EXISTS |
+| src/lib/iam/config.ts | edgeUrl() — EXISTS |
+| src/lib/iam/nav.ts | navOwner() — EXISTS |
+| src/lib/auth/hooks.ts | attachOwner, guardRequest, markPrivate — EXISTS |
+| src/hooks.server.ts | SvelteKit handle hook — EXISTS |
+| src/lib/shop/platform-client.ts | Typed client to Platform APIs — EXISTS (createPlatformClient) |
+| src/routes/shops/+page.svelte | Shop list UI — EXISTS |
+| src/routes/shops/+page.server.ts | List shops server logic — EXISTS |
+| src/routes/shops/[id]/+page.svelte | Shop detail dashboard UI — EXISTS |
+| src/routes/shops/[id]/+page.server.ts | Shop details + claim code logic — EXISTS |
+| src/lib/shop/list.ts | loadShopList() — EXISTS |
+| src/lib/shop/claim.ts | issueClaimCode() — EXISTS |
 
 ### Modified files in Portal:
 | File | Change |
@@ -332,9 +342,13 @@ SECTION 8 — FILE INVENTORY (EVERYTHING YOU TOUCH)
 cd /data/POS/server/portal
 npm run dev          # localhost:5173 portal + :8081 mock sync + :8082 mock IAM
 
+# Full real stack (IAM 8084, messaging 8083, platform 8085, sync 8081,
+# edge 8090, portal 5173)
+npm run dev:stack    # bash scripts/dev-stack.sh
+
 # Run portal tests
-npm run test         # Vitest
-npm run check        # TypeScript type check
+npm run test         # Vitest (170 tests)
+npm run check        # TypeScript type check (0 errors)
 npm run build        # Production build
 npm run test:e2e     # Playwright E2E tests
 
@@ -356,8 +370,10 @@ bash scripts/auth-smoke.sh
 
 ## 10. END-TO-END TEST (THE MAGIC MOMENT)
 
-1. Open `http://localhost:5173/login`
+1. Open `http://localhost:5173/login` (or `http://localhost:8090/login` via edge)
 2. Enter phone `+923001234567`, password `correct-horse` → logged in
+   (mock owners: +923001234567 / correct-horse / no TOTP;
+    +923451234567 / correct-horse / TOTP 123456)
 3. Click "Create Shop" → enter "Wajahat's General Store" → shop created
 4. Dashboard shows shop + "Connect POS" button → click → shows claim code "ABC-123-XYZ"
 5. Open POS desktop app → Settings → Link to Storefront → paste "ABC-123-XYZ" → click Link
@@ -372,7 +388,7 @@ bash scripts/auth-smoke.sh
 | Repo | Remote | Branch | Commit |
 |------|--------|--------|--------|
 | server/sync | git@github.com:WajahatKanju/sync.git | main | 3d7d8fa |
-| server/portal | git@github.com:WajahatKanju/Portal.git | main | a8544a5 |
+| server/portal | git@github.com:WajahatKanju/Portal.git | main | c4f66c3 |
 | desktop | (no remote) | dev | 0ece31b |
 
 Desktop repo has no remote configured — add one if you want to push.
