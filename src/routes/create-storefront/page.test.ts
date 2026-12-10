@@ -12,7 +12,7 @@ vi.mock('$app/forms', () => ({
 import Page from './+page.svelte';
 
 const KEY = '3f6c1c52-8a3e-4c9e-9a53-6d2b1a0f7e11';
-const data = { owner: null, idempotencyKey: KEY };
+const data = { owner: null, idempotencyKey: KEY, mfa: true };
 const mount = (form: unknown = null) => render(Page, { props: { data, form: form as never } });
 
 const nameField = () => screen.getByLabelText(/Shop or organisation name/) as HTMLInputElement;
@@ -42,15 +42,6 @@ describe('create storefront page', () => {
 		expect(screen.getByText('11/100')).toBeTruthy();
 	});
 
-	it('shows the domain field only for a custom domain, and previews the normalized host', async () => {
-		mount();
-		expect(screen.queryByLabelText(/Your domain/)).toBeNull();
-		await fireEvent.click(screen.getByLabelText(/Custom domain/));
-		const domain = await screen.findByLabelText(/Your domain/);
-		await fireEvent.input(domain, { target: { value: ' WWW.Shop.com ' } });
-		expect(preview().textContent).toContain('www.shop.com');
-	});
-
 	it('shows validation errors, focuses the first one and does not submit', async () => {
 		mount();
 		const cancel = vi.fn();
@@ -59,17 +50,6 @@ describe('create storefront page', () => {
 		expect(await screen.findByText('Enter your shop name.')).toBeTruthy();
 		expect(nameField().getAttribute('aria-invalid')).toBe('true');
 		await vi.waitFor(() => expect(document.activeElement).toBe(nameField()));
-	});
-
-	it('validates the custom domain before submitting', async () => {
-		mount();
-		await fireEvent.input(nameField(), { target: { value: 'A' } });
-		await fireEvent.click(screen.getByLabelText(/Custom domain/));
-		await fireEvent.input(await screen.findByLabelText(/Your domain/), { target: { value: 'https://bad' } });
-		const cancel = vi.fn();
-		startSubmit(cancel);
-		expect(cancel).toHaveBeenCalled();
-		expect(await screen.findByText(/Enter a domain like/)).toBeTruthy();
 	});
 
 	it('locks the button while creating and unlocks it when the server answers', async () => {

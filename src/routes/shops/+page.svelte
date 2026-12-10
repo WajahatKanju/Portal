@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { appPath } from '../../lib/paths';
 	import { filterShops } from '../../lib/shop/filter';
 	import { initials } from '../../lib/shop/domain';
 	import type { PageData } from './$types';
@@ -28,12 +29,12 @@
 		{#if data.businessName}<p class="muted">{data.businessName}</p>{/if}
 		{#if total > 0}<p class="hint">{total} {total === 1 ? 'shop' : 'shops'}</p>{/if}
 	</div>
-	{#if !data.failure}<a class="btn primary" href="/create-storefront">New storefront</a>{/if}
+	{#if !data.failure}<a class="btn primary" href={appPath('/create-storefront')}>New storefront</a>{/if}
 </header>
 
 {#if data.failure}
 	<p class="banner" role="alert">{data.failure}</p>
-	<div class="row"><a class="btn" href="/shops" data-sveltekit-reload>Try again</a></div>
+	<div class="row"><a class="btn" href={appPath('/shops')} data-sveltekit-reload>Try again</a></div>
 {:else if total === 0}
 	<section class="card empty enter" style="--i: 1">
 		<span class="empty-mark" aria-hidden="true">✦</span>
@@ -63,7 +64,7 @@
 			>
 				<div class="row">
 					<b class="monogram">{initials(shop.name)}</b>
-					<a class="title" href={`/shops/${shop.id}`}><strong>{shop.name}</strong></a>
+					<a class="title" href={appPath(`/shops/${shop.id}`)}><strong>{shop.name}</strong></a>
 				</div>
 				<div class="row">
 					<span class="badge" class:ok={shop.status === 'active'} class:warn={shop.status !== 'active'}>

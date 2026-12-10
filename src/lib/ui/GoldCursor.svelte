@@ -57,6 +57,7 @@
 		let snapped: Element | null = null;
 		let snapRadius = 8;
 		let textHeight = 24;
+		let targetTimer = 0;
 
 		// Awake core state
 		const pointer = { x: px, y: py };
@@ -166,7 +167,7 @@
 			const moveAngle = speed > 0.4 ? Math.atan2(vy, vx) : Math.atan2(lagY, lagX);
 
 			if (light) {
-				const breath = resting && mode === 'default' ? 1 + Math.sin(now * 0.004) * 0.14 : 1;
+				const breath = 1;
 				const boost = mode === 'action' ? 1.25 : mode === 'text' ? 0.75 : 1;
 				const lightScale = (down ? 1.18 : 1) * breath * boost;
 				const lightOpacity =
@@ -175,7 +176,7 @@
 						: mode === 'text'
 							? 0.45
 							: resting
-								? 0.82 + Math.sin(now * 0.004) * 0.14
+								? 0.82
 								: Math.min(0.95, 0.65 + speed * 0.01);
 
 				light.style.opacity = `${lightOpacity}`;
@@ -192,7 +193,7 @@
 			}
 
 			if (core) {
-				const pulse = resting && mode === 'default' ? 1 + Math.sin(now * 0.0055) * 0.22 : 1;
+				const pulse = 1;
 				const coreScale = (down ? 0.72 : 1) * pulse;
 				core.style.transform = `translate3d(${pointer.x - 4}px, ${pointer.y - 4}px, 0) scale(${coreScale})`;
 			}
@@ -234,9 +235,14 @@
 			}
 
 			const target = event.target as Element | null;
+			// Debounce target changes so straddling a link/text edge doesn't
+			// flip the cursor mode back and forth on every pixel.
 			if (target !== lastTarget) {
 				lastTarget = target;
-				refreshTargetState(target);
+				clearTimeout(targetTimer);
+				targetTimer = window.setTimeout(() => {
+					if (target === lastTarget) refreshTargetState(target);
+				}, 80);
 			}
 
 			shown = true;
@@ -412,9 +418,12 @@
 		transition: opacity 0.2s ease, background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
 	}
 
-	/* When still, the lazy halo gently breathes so it feels awake and present */
+	/* When still, the lazy halo stays steady so the cursor is not blinking. */
 	.halo.awake-idle {
-		animation: halo-awake 2.4s ease-in-out infinite;
+		opacity: 0.82;
+		box-shadow:
+			0 0 14px -4px color-mix(in srgb, var(--primary) 25%, transparent),
+			inset 0 0 8px -4px color-mix(in srgb, var(--primary) 15%, transparent);
 	}
 
 	/* Snapped interactive elements */
@@ -434,21 +443,6 @@
 		background: var(--primary);
 		box-shadow: 0 0 14px color-mix(in srgb, var(--primary) 65%, transparent);
 		animation: caret 1.1s ease-in-out infinite;
-	}
-
-	@keyframes halo-awake {
-		0%, 100% {
-			opacity: 0.55;
-			box-shadow:
-				0 0 14px -4px color-mix(in srgb, var(--primary) 25%, transparent),
-				inset 0 0 8px -4px color-mix(in srgb, var(--primary) 15%, transparent);
-		}
-		50% {
-			opacity: 0.95;
-			box-shadow:
-				0 0 28px 0px color-mix(in srgb, var(--primary) 48%, transparent),
-				inset 0 0 16px -2px color-mix(in srgb, var(--primary) 35%, transparent);
-		}
 	}
 
 	@keyframes caret {

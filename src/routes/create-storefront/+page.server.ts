@@ -5,7 +5,11 @@ import { validateDraft, type ShopDraft } from '../../lib/shop/domain';
 import type { Actions, PageServerLoad } from './$types';
 
 /** One key per page view: a double-click or a retry after a timeout reuses it; a fresh page gets a fresh one. */
-export const load: PageServerLoad = async () => ({ idempotencyKey: newIdempotencyKey() });
+export const load: PageServerLoad = async ({ locals }) => ({
+	idempotencyKey: newIdempotencyKey(),
+	// Creating a shop is an owner action Platform only allows with MFA.
+	mfa: locals?.owner?.assurance === 'mfa'
+});
 
 const field = (form: FormData, name: string): string => {
 	const value = form.get(name);
@@ -38,7 +42,13 @@ export const actions: Actions = {
 			return fail(400, { message: 'This page expired. Reload it and try again.', errors: {}, values });
 		}
 
-		const result = await createShopViaPlatform(values, key, request.headers.get('cookie') ?? '', getEdgeUrl());
+		const result = await createShopViaPlatform(
+			values,
+			locals.owner.tenantId,
+			key,
+			request.headers.get('cookie') ?? '',
+			getEdgeUrl()
+		);
 		if (!result.ok) return fail(result.status, { message: result.message, errors: {}, values });
 
 		redirect(303, `/shops/${encodeURIComponent(result.shop.shopId)}`);

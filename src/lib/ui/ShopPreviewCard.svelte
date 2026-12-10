@@ -4,9 +4,9 @@
 	let {
 		name,
 		slug,
-		custom,
-		host
-	}: { name: string; slug: string; custom: boolean; host: string } = $props();
+		custom = false,
+		host = ''
+	}: { name: string; slug: string; custom?: boolean; host?: string } = $props();
 
 	const shown = $derived(name.trim());
 	const mono = $derived(shown ? initials(shown) : '·');

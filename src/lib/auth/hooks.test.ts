@@ -2,7 +2,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { attachOwner, guardRequest, markPrivate, readOwner } from './hooks';
 
-const owner = { tenantId: 't-1', assurance: 'mfa' };
+const owner = {
+	tenantId: 't-1',
+	assurance: 'mfa',
+	emailVerificationRequired: false,
+	accountRecoveryEnabled: false
+};
 const event = (path: string, who: typeof owner | null) => ({
 	url: new URL(`http://portal.test${path}`),
 	locals: { owner: who }

@@ -10,7 +10,14 @@ export async function readOwner(cookie: string, edge: string, fetchFn?: typeof f
 		console.warn(`[auth] could not read the IAM session (${result.failure.code})`);
 		return null;
 	}
-	return result.value ? { tenantId: result.value.tenantId, assurance: result.value.assurance } : null;
+	return result.value
+		? {
+				tenantId: result.value.tenantId,
+				assurance: result.value.assurance,
+				emailVerificationRequired: result.value.emailVerificationRequired,
+				accountRecoveryEnabled: result.value.accountRecoveryEnabled
+			}
+		: null;
 }
 
 /** Puts the signed-in owner (or null) on event.locals for every request. */

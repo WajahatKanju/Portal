@@ -4,7 +4,15 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('$app/forms', () => ({ enhance: () => ({ destroy() {} }) }));
 import Page from './+page.svelte';
 
-const data = { owner: null, failure: null, monitor: { state: 'needs_mfa' } as const, shop: { id: 's1', name: 'Main Branch', status: 'active', main: true } };
+const data = {
+	owner: null,
+	failure: null,
+	monitor: { state: 'needs_mfa' } as const,
+	shop: { id: 's1', name: 'Main Branch', status: 'active', main: true },
+	installations: [] as { id: string; status: string; key: string }[],
+	installationsFailure: null,
+	installationsAvailable: true
+};
 
 describe('shop page', () => {
 	it('offers a claim code', () => {

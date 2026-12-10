@@ -41,6 +41,7 @@ export interface IamSession {
 	tenantId: string;
 	assurance: string;
 	emailVerificationRequired: boolean;
+	accountRecoveryEnabled: boolean;
 }
 
 export interface IamClient {
@@ -148,7 +149,8 @@ export function createIamClient(options: IamClientOptions = {}): IamClient {
 				value: {
 					tenantId,
 					assurance: str(json.assurance),
-					emailVerificationRequired: json.email_verification_required === true
+					emailVerificationRequired: json.email_verification_required === true,
+					accountRecoveryEnabled: json.account_recovery_enabled === true
 				}
 			};
 		},

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import type { AuthApi } from '../../auth/client';
 	import { maskPhone, normalizePhone } from '../../auth/phone';
 	import PhoneStep from '../../auth/ui/PhoneStep.svelte';
@@ -8,10 +8,11 @@
 
 	let {
 		iam = createIamClient(),
-		onsuccess
-	}: { iam?: IamClient; onsuccess: (signed: SignedIn) => void } = $props();
+		onsuccess,
+		initialPhone = ''
+	}: { iam?: IamClient; onsuccess: (signed: SignedIn) => void; initialPhone?: string } = $props();
 
-	let phone = $state('');
+	let phone = $state(untrack(() => initialPhone));
 	let password = $state('');
 	let totp = $state('');
 	let needTotp = $state(false);
@@ -135,8 +136,9 @@
 				</p>
 			{/if}
 		</PhoneStep>
-		<div class="row">
-			<a class="link-btn" href="/pos" data-sveltekit-reload>Forgot password?</a>
+		<div class="row spread">
+			<a class="link-btn" href="/recover">Forgot password?</a>
+			<a class="link-btn" href="/register">Create an account</a>
 		</div>
 	</section>
 </div>

@@ -77,9 +77,9 @@ describe('create-storefront create action', () => {
 		expect(thrown).toMatchObject({ status: 303, location: '/shops/s-9' });
 
 		const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
-		expect(url).toBe('http://edge/v1/shops');
+		expect(url).toBe('http://edge/v1/tenants/t1/shops');
 		expect(init.headers).toMatchObject({ Cookie: 'session=1', 'Idempotency-Key': KEY });
-		expect(JSON.parse(String(init.body))).toEqual({ name: 'Corner Shop', domain_type: 'subdomain' });
+		expect(JSON.parse(String(init.body))).toEqual({ name: 'Corner Shop' });
 	});
 
 	it('returns errors and the typed values when the draft is invalid, without calling Platform', async () => {

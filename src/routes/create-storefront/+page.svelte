@@ -1,15 +1,7 @@
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
 	import { enhance } from '$app/forms';
-	import {
-		MAX_NAME_LENGTH,
-		normalizeHost,
-		previewSlug,
-		validateDraft,
-		type DomainType,
-		type DraftErrors,
-		type ShopDraft
-	} from '../../lib/shop/domain';
+	import { MAX_NAME_LENGTH, previewSlug, validateDraft, type DraftErrors, type ShopDraft } from '../../lib/shop/domain';
 	import ShopPreviewCard from '../../lib/ui/ShopPreviewCard.svelte';
 	import type { ActionData, PageData } from './$types';
 
@@ -18,8 +10,10 @@
 	// Start from what the server sent back (no-JS fallback); after that the fields are the source of truth.
 	const initial = untrack(() => form?.values ?? null);
 	let name = $state(initial?.name ?? '');
-	let domainType = $state<DomainType>(initial?.domainType ?? 'subdomain');
-	let customDomain = $state(initial?.customDomain ?? '');
+	// Platform owns shops and accepts only a name. The address fields stay empty so the
+	// preview and validators keep working without offering an option the server ignores.
+	const domainType = 'subdomain' as const;
+	const customDomain = '';
 
 	let key = $state(untrack(() => data.idempotencyKey));
 	let attempted = $state(untrack(() => form != null));
@@ -35,7 +29,6 @@
 	const ratio = $derived(Math.min(length / MAX_NAME_LENGTH, 1));
 	const message = $derived(pending || dismissed ? null : (form?.message ?? null));
 	const slug = $derived(previewSlug(name));
-	const host = $derived(normalizeHost(customDomain));
 
 	const perks = [
 		'Your own storefront address',
@@ -83,6 +76,15 @@
 		<p class="muted">Two details and you're set. On the next screen you can connect your POS with a one-time code.</p>
 	</header>
 
+	{#if !data.mfa}
+		<section class="card enter" style="--i: 1">
+			<h3>Secure your account first</h3>
+			<p class="muted">Adding a shop needs an account protected by an authenticator app.</p>
+			<a class="btn primary" href="/account">Finish account setup</a>
+		</section>
+	{/if}
+
+	{#if data.mfa}
 	<div class="cs-grid">
 		<form
 			class="card cs-form enter"
@@ -134,50 +136,8 @@
 				{#if errors.name}<span class="error cs-rise" id="cs-name-error">{errors.name}</span>{/if}
 			</div>
 
-			<fieldset class="cs-address">
-				<legend>Address</legend>
-				<div class="cs-seg" data-active={domainType}>
-					<span class="cs-thumb" aria-hidden="true"></span>
-					<label class="cs-opt">
-						<input type="radio" name="domainType" value="subdomain" bind:group={domainType} onchange={edited} />
-						<span class="cs-opt-text">
-							<strong>Subdomain</strong>
-							<span class="hint">Ready without any DNS work</span>
-						</span>
-					</label>
-					<label class="cs-opt">
-						<input type="radio" name="domainType" value="custom" bind:group={domainType} onchange={edited} />
-						<span class="cs-opt-text">
-							<strong>Custom domain</strong>
-							<span class="hint">Use a domain you own</span>
-						</span>
-					</label>
-				</div>
-			</fieldset>
-
-			{#if domainType === 'custom'}
-				<div class="cs-field cs-rise">
-					<label for="cs-domain">Your domain</label>
-					<input
-						class="input"
-						id="cs-domain"
-						name="customDomain"
-						placeholder="www.myshop.com"
-						autocomplete="off"
-						autocapitalize="off"
-						spellcheck="false"
-						bind:value={customDomain}
-						oninput={edited}
-						aria-invalid={!!errors.customDomain}
-						aria-describedby={errors.customDomain ? 'cs-domain-error' : 'cs-domain-hint'}
-					/>
-					{#if errors.customDomain}
-						<span class="error cs-rise" id="cs-domain-error">{errors.customDomain}</span>
-					{:else}
-						<span class="hint" id="cs-domain-hint">Without https:// or a path.</span>
-					{/if}
-				</div>
-			{/if}
+			<input type="hidden" name="domainType" value="subdomain" />
+			<input type="hidden" name="customDomain" value="" />
 
 			<button class="btn primary cs-submit" disabled={pending}>
 				{#if pending}<i class="cs-spin" aria-hidden="true"></i>{/if}{pending ? 'Creating…' : 'Create storefront'}
@@ -185,7 +145,7 @@
 		</form>
 
 		<aside class="cs-side enter" style="--i: 2" aria-label="Preview and benefits">
-			<ShopPreviewCard {name} {slug} custom={domainType === 'custom'} {host} />
+			<ShopPreviewCard {name} {slug} />
 
 			<section class="card cs-perks">
 				<h3>What you get</h3>
@@ -200,6 +160,7 @@
 			</section>
 		</aside>
 	</div>
+	{/if}
 </div>
 
 <style>
@@ -298,8 +259,7 @@
 		display: grid;
 		gap: 6px;
 	}
-	.cs-field label,
-	.cs-address legend {
+	.cs-field label {
 		font-weight: 600;
 	}
 	.cs-labelrow {
@@ -333,68 +293,6 @@
 		stroke: var(--danger, #e5484d);
 	}
 
-	.cs-address {
-		border: 0;
-		margin: 0;
-		padding: 0;
-		min-width: 0;
-		display: grid;
-		gap: 8px;
-	}
-	.cs-address legend {
-		padding: 0;
-		margin-bottom: 8px;
-	}
-	.cs-seg {
-		position: relative;
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		padding: 4px;
-		border-radius: 14px;
-		border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
-	}
-	.cs-thumb {
-		position: absolute;
-		top: 4px;
-		bottom: 4px;
-		left: 4px;
-		width: calc(50% - 4px);
-		border-radius: 10px;
-		background: color-mix(in srgb, var(--primary, #c9a227) 16%, transparent);
-		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary, #c9a227) 55%, transparent);
-		transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.15);
-	}
-	.cs-seg[data-active='custom'] .cs-thumb {
-		transform: translateX(100%);
-	}
-	.cs-opt {
-		position: relative;
-		display: grid;
-		padding: 12px 14px;
-		border-radius: 10px;
-		cursor: pointer;
-	}
-	.cs-opt input {
-		position: absolute;
-		inset: 0;
-		width: 100%;
-		height: 100%;
-		margin: 0;
-		opacity: 0;
-		cursor: pointer;
-	}
-	.cs-opt:has(input:focus-visible) {
-		outline: 2px solid var(--primary, #c9a227);
-		outline-offset: 2px;
-	}
-	.cs-opt-text {
-		display: grid;
-		gap: 2px;
-	}
-	/* Full-strength text colour: the muted hint colour fails contrast in the light theme here. */
-	.cs-opt-text .hint {
-		color: inherit;
-	}
 	:global(:root[data-theme='light']) .cs-aurora i {
 		opacity: 0.07;
 	}

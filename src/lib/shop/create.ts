@@ -8,7 +8,10 @@
  *  - the draft is validated again here: the browser is never trusted;
  *  - the reply is read defensively: { shop_id } or { id }, flat or inside { data }.
  */
-import { toCreateRequest, validateDraft, type ShopDraft } from './domain';
+import { validateDraft, type ShopDraft } from './domain';
+
+/** Platform's shop endpoint accepts only the name (unknown fields are rejected). */
+const platformShopBody = (draft: ShopDraft) => ({ name: draft.name.trim() });
 
 export interface CreatedShop {
 	shopId: string;
@@ -65,6 +68,7 @@ function explainStatus(status: number, detail: string): { status: number; messag
 
 export async function createShopViaPlatform(
 	draft: ShopDraft,
+	tenantId: string,
 	idempotencyKey: string,
 	cookie: string,
 	edge: string,
@@ -73,6 +77,7 @@ export async function createShopViaPlatform(
 	const errors = validateDraft(draft);
 	const invalid = errors.name ?? errors.customDomain;
 	if (invalid) return { ok: false, status: 400, message: invalid };
+	if (!tenantId.trim()) return { ok: false, status: 401, message: 'Your session ended. Sign in again.' };
 	if (!isIdempotencyKey(idempotencyKey)) {
 		return { ok: false, status: 400, message: 'This page expired. Reload it and try again.' };
 	}
@@ -80,7 +85,9 @@ export async function createShopViaPlatform(
 	const base = edge.replace(/\/+$/, '');
 	let res: Response;
 	try {
-		res = await fetchFn(`${base}/v1/shops`, {
+		// Platform owns a tenant's shops. The tenant is taken from the verified session;
+		// the body carries only the shop name.
+		res = await fetchFn(`${base}/v1/tenants/${encodeURIComponent(tenantId)}/shops`, {
 			method: 'POST',
 			headers: {
 				Accept: 'application/json',
@@ -88,7 +95,7 @@ export async function createShopViaPlatform(
 				'Idempotency-Key': idempotencyKey,
 				Cookie: cookie
 			},
-			body: JSON.stringify(toCreateRequest(draft)),
+			body: JSON.stringify(platformShopBody(draft)),
 			signal: AbortSignal.timeout(CREATE_SHOP_TIMEOUT_MS)
 		});
 	} catch (failure) {

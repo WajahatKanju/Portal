@@ -95,7 +95,12 @@ describe('session', () => {
 		const { iam } = client(() => json(200, { tenant_id: 't-1', assurance: 'mfa', email_verification_required: true }));
 		expect(await iam.session()).toEqual({
 			ok: true,
-			value: { tenantId: 't-1', assurance: 'mfa', emailVerificationRequired: true }
+			value: {
+				tenantId: 't-1',
+				assurance: 'mfa',
+				emailVerificationRequired: true,
+				accountRecoveryEnabled: false
+			}
 		});
 	});
 	it('returns null, not a failure, when signed out', async () => {

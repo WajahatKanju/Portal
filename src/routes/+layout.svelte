@@ -4,6 +4,7 @@
 	import { page } from '$app/state';
 	import { isLocalHost } from '../lib/dev/local';
 	import { createIamClient } from '../lib/iam/client';
+	import { appPath } from '../lib/paths';
 	import './portal.css';
 	import './motion.css';
 	import './polish.css';
@@ -21,8 +22,9 @@
 	const who = $derived(owner?.name?.trim() || 'My account');
 
 	const links = [
-		{ href: '/create-storefront', label: 'Create' },
-		{ href: '/shops', label: 'My Shops' }
+		{ href: appPath('/shops'), label: 'My Shops' },
+		{ href: appPath('/create-storefront'), label: 'Create' },
+		{ href: appPath('/account'), label: 'Account' }
 	];
 
 	function applyTheme(next: 'dark' | 'light') {
@@ -45,7 +47,7 @@
 			signOutFailed = true;
 			return;
 		}
-		await goto('/login', { invalidateAll: true });
+		await goto(appPath('/login'), { invalidateAll: true });
 	}
 
 	onMount(() => {
@@ -64,7 +66,7 @@
 <a class="skip" href="#main">Skip to content</a>
 
 <nav class="nav" aria-label="Main">
-	<a class="brand" href="/"><b>◆</b> Portal</a>
+	<a class="brand" href={appPath('/')}><b>◆</b> Portal</a>
 	{#if owner}
 		{#each links as link (link.href)}
 			<a class="link" href={link.href} aria-current={page.url.pathname.startsWith(link.href) ? 'page' : undefined}>
@@ -73,7 +75,8 @@
 		{/each}
 		<span class="who">{who}</span>
 	{:else}
-		<a class="link" href="/login" aria-current={page.url.pathname === '/login' ? 'page' : undefined}>Sign in</a>
+		<a class="link" href={appPath('/login')} aria-current={page.url.pathname === appPath('/login') ? 'page' : undefined}>Sign in</a>
+		<a class="link" href={appPath('/register')} aria-current={page.url.pathname === appPath('/register') ? 'page' : undefined}>Create account</a>
 	{/if}
 	<button
 		type="button"
