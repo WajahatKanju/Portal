@@ -19,7 +19,7 @@ SECTION 0 — GIT STATUS (ALL CLEAN)
 Repo              Remote                                          Branch  Commit
 ─────────────────────────────────────────────────────────────────────────────
 server/sync       git@github.com:WajahatKanju/sync.git            main    3d7d8fa
-server/portal     git@github.com:WajahatKanju/Portal.git          main    028282f
+server/portal     git@github.com:WajahatKanju/Portal.git          main    da1d3a1
 desktop           (no remote)                                     dev     0ece31b
 
 Server/sync endpoints (LIVE on 212.85.25.112:8081):
@@ -71,8 +71,7 @@ Auth files (all committed, all tests pass):
   scripts/dev-stack.sh (starts IAM + messaging + platform + sync + edge + portal)
 - Deploy: deploy/Caddyfile.edge — edge in front of IAM + Platform + Sync + Portal
 
-Phase B — Portal Shop Creation & Listing ✅ (BUILT, committed)
-
+Phase B — Portal Shop Creation & Listing (IN PROGRESS)
 Shop listing via Platform is built:
 - src/routes/shops/+page.svelte — Shop list UI (monogram, name, status badge, main shop)
 - src/routes/shops/+page.server.ts — Calls Platform tenant() via edge, returns shop list
@@ -103,7 +102,7 @@ Phase 3 — Portal Polish (UI Animation) ✅
 - All tests pass, build succeeds
 
 Phase 4 — POS → Portal Linking (C++ Desktop) ✅ & BUILD VERIFIED
-- src/application/PortalLink.h/.cpp — QObject singleton: links terminal to Portal shop_id,
+- src/application/PortalLink.h/.cpp — QObject singleton: links terminal to shop_id,
   pushes completed sales to /v1/sync/push, retries offline
 - src/presentation/qml/LinkStorefront.qml — paste Shop ID, validate via GET /v1/shops/:id
 - src/presentation/qml/screens/LinkStorefrontTab.qml — Settings tab version
@@ -120,43 +119,41 @@ Phase 4 — POS → Portal Linking (C++ Desktop) ✅ & BUILD VERIFIED
   with no QML errors
 
 ================================================================================
-SECTION 2 — PHASE B: SHOP CREATION & LISTING (IN PROGRESS)
+SECTION 2 — WHAT IS NOT DONE (PHASE B-D REMAINING WORK)
 ================================================================================
 
-GOAL: After logging in, the owner can:
-1. See a list of their shops (name, status, link status, storefront URL)
-2. Create a new shop (name + domain type)
-3. Click a shop to open its dashboard (link status, sales, WhatsApp messages)
+PHASE B — Shop Creation via Platform (NOT YET DONE)
+Portal's create-storefront still calls sync-client.createShop() directly against
+Sync. It must call Platform's provision/creation through the edge instead.
 
-PORTAL DOES NOT OWN SHOP DATA. It calls Platform through the edge:
-- POST /v1/shops → Platform creates tenant + shop
-- GET /v1/shops → Portal lists shops owned by this owner
-- GET /v1/shops/:id → Shop details from Platform
+TODO:
+- src/routes/create-storefront/+page.svelte — after successful shop creation via
+  Platform, redirect to /shops/:shop_id
+- src/lib/shop/platform-client.ts — add createShop() method that calls
+  POST /v1/shops on Platform through the edge
+- Desktop LinkStorefront.qml — change from pasting raw shop_id to pasting claim code
+  and call Portal /v1/shops/:id/link
 
-DATA FLOW:
-```
-Browser (Portal) → Edge (Caddy) → Platform (create/list shops)
-Browser (Portal) → Edge (Caddy) → Sync (read shop status, sales, messages)
-```
+PHASE C — One-Step POS Connection (NOT YET DONE)
+  [ ] src/routes/shops/[id]/link/+page.svelte — claim code + POS link form
+  [ ] Update desktop LinkStorefront.qml — accept claim code instead of raw shop_id;
+        call Portal /v1/shops/:id/link
+  [ ] Update PortalLink.cpp — add linkWithClaimCode(claimCode) method
 
-Shop listing is BUILT:
-- GET /shops → loadShopList() → Platform tenant() → returns shops with badges
-- Shop cards show: monogram, name, status badge (active/warn), shop ID
-- Click shop → /shops/:id
+PHASE D — Dashboard Shows Live Data (NOT YET DONE)
+  [ ] Create GET /v1/shops/:id/sales — reads Sync shop_monitor_sales
+  [ ] Create GET /v1/shops/:id/messages — reads Sync shop_notification_handoffs
+  [ ] Update dashboard [shopId] page — "Recent Sales" + "Recent WhatsApp Messages"
+  [ ] Update link badge to show real-time linked/unlinked status
 
-Shop detail page is PARTIALLY BUILT:
-- GET /shops/:id → loadShopList() finds the shop, shows name + storefront URL
-- POST /shops/:id/link (action) → issueClaimCode() → Platform's
-  /v1/shops/:id/installation-claim-codes endpoint
-- Shows claim code, Copy button, expires-at time
-- "Get claim code" button triggers the action
-
-NOT YET BUILT in Phase B:
-- POST /v1/shops in Portal (create shop via Platform) — create-storefront still
-  uses old sync-client directly, not Platform
-- Shop detail page doesn't show sales/messages yet
-- Portal's /v1/shops endpoint doesn't exist yet (Portal reads directly from
-  Platform via createPlatformClient)
+PHASE E — Polish & Deploy
+  [ ] Vitest tests for new Portal endpoints
+  [ ] Type check (npm run check) and build (npm run build)
+  [ ] E2E tests (npm run test:e2e)
+  [ ] Docker build and deploy to VPS
+  [ ] Caddy reverse proxy: portal.wajahatkanju.com → portal (port 3000)
+  [ ] End-to-end test: create shop in Portal → copy claim code → paste in POS →
+      make sale → see in Portal dashboard
 
 ================================================================================
 SECTION 3 — EXACT CODE CONTEXT (COPY-PASTE READY)
@@ -287,8 +284,7 @@ PHASE A — Portal Authentication ✅ (COMPLETE)
   [x] e2e/auth.ts — signIn helper for Playwright
   [x] .env.example — EDGE_URL, PUBLIC_SYNC_URL
   [x] scripts/dev-full.sh, dev-edge.sh, dev-real.sh, dev-stack.sh
-  [ ] WIRE PlatformAuthProvider — currently uses mock-iam; needs real IAM endpoint
-        for production (POST /v1/sign-in via edge)
+  [x] scripts/auth-smoke.sh — curl-based auth flow test
 
 PHASE B — Shop Creation & Listing (Day 1-2) — IN PROGRESS
   [x] src/lib/shop/list.ts — loadShopList() via Platform tenant()
@@ -309,6 +305,7 @@ PHASE D — Dashboard Shows Live Data (Day 2-3)
   [ ] Create GET /v1/shops/:id/sales — reads Sync shop_monitor_sales
   [ ] Create GET /v1/shops/:id/messages — reads Sync shop_notification_handoffs
   [ ] Update dashboard [shopId] page — "Recent Sales" + "Recent WhatsApp Messages"
+  [ ] Update link badge to show real-time linked/unlinked status
 
 PHASE E — Polish & Deploy (Day 3)
   [ ] Vitest tests for new Portal endpoints
@@ -320,15 +317,36 @@ PHASE E — Polish & Deploy (Day 3)
       make sale → see in Portal dashboard
 
 ================================================================================
-SECTION 7 — SAFETY GUARANTEES (NOTHING BREAKS)
+SECTION 7 — SAGA: SINGLE ORCHESTRATED FLOW ACROSS IAM + PLATFORM + SYNC
 ================================================================================
 
-| What you protect | How |
-|-----------------|-----|
-| Existing shops | Portal creates shops via Platform's existing ProvisionTenant/AddShop |
-| WhatsApp sessions | Sync's shop_notification_handoffs untouched; Portal only reads |
-| Existing POS installations | Platform's RegisterInstallation/ClaimInstallation unchanged |
-| Existing sync credentials | sync_credentials read-only for Portal; Portal never writes API keys directly |
+The system must not be three independent services. It must be one saga:
+
+1. Shop owner signs in at portal.wajahatkanju.com (IAM authenticates via edge)
+2. Portal lists shops via Platform (edge forwards cookie)
+3. Portal creates shop via Platform ProvisionTenant (edge forwards cookie)
+4. Portal shows claim code via Platform claim-code endpoint
+5. POS pastes claim code → Portal /v1/shops/:id/link → Platform ClaimInstallation
+   → Sync RequestGrant → POS gets API key → POS is linked
+6. POS pushes sales via /v1/sync/push → Sync ingests → Shop feed events written
+7. Portal reads sales via GET /v1/shops/:id/sales from Sync shop_feed_events
+8. Portal reads WhatsApp messages via GET /v1/shops/:id/messages from Sync
+   shop_notification_handoffs
+9. Owner can reset PINs from Portal → Platform PIN reset endpoint (TODO)
+10. Owner can view WhatsApp notification status from Portal → Sync handoffs (TODO)
+
+The saga chain:
+```
+IAM (authenticate) → Platform (provision shop) → Sync (enroll device)
+   ↓              ↓                           ↓
+Portal ←─────────┴────────────────────────────┴── POS (push sales)
+```
+
+Each service owns its data:
+- IAM: owners, tenants, passwords, TOTP, sign-up, sign-in
+- Platform: shops, tenants, installations, claim codes, PIN management
+- Sync: event streams, notification handoffs, message jobs
+- Portal: the single UI that composes all three
 
 ================================================================================
 SECTION 8 — FILE INVENTORY (EVERYTHING YOU TOUCH)
@@ -421,7 +439,7 @@ bash scripts/auth-smoke.sh
 | Repo | Remote | Branch | Commit |
 |------|--------|--------|--------|
 | server/sync | git@github.com:WajahatKanju/sync.git | main | 3d7d8fa |
-| server/portal | git@github.com:WajahatKanju/Portal.git | main | 028282f |
+| server/portal | git@github.com:WajahatKanju/Portal.git | main | da1d3a1 |
 | desktop | (no remote) | dev | 0ece31b |
 
 Desktop repo has no remote configured — add one if you want to push.
@@ -430,18 +448,20 @@ Desktop repo has no remote configured — add one if you want to push.
 
 ## 12. YOUR FIRST COMMIT
 
-Start with Phase B: Shop creation and listing. Create the shop list page and server endpoint.
+Start with Phase B: Shop creation via Platform. Create the shop creation endpoint
+that Portal calls into Platform's ProvisionTenant.
 
 Begin:
 ```bash
 cd /data/POS/server/portal
-mkdir -p src/routes/shops
-# Create src/routes/shops/+page.svelte
-# Create src/routes/shops/+page.server.ts
-# Create src/lib/shop/platform-client.ts
+# Create src/lib/shop/platform-client.ts (add createShop method)
+# Create src/routes/shops/[id]/link/+page.svelte (claim code + POS link form)
+# Update src/routes/create-storefront/+page.svelte (redirect to /shops/:id after create)
 ```
 
-You do not touch `server/sync` or `server/platform` code — Portal is a consumer that calls their existing APIs. All existing shops, WhatsApp sessions, and sync credentials remain untouched.
+You do not touch `server/sync` or `server/platform` code — Portal is a consumer
+that calls their existing APIs. All existing shops, WhatsApp sessions, and sync
+credentials remain untouched.
 
 ================================================================================
 END OF DOCUMENT
