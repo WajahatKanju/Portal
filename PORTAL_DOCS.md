@@ -19,18 +19,21 @@ SECTION 0 — GIT STATUS (ALL CLEAN)
 Repo              Remote                                          Branch  Commit
 ─────────────────────────────────────────────────────────────────────────────
 server/sync       git@github.com:WajahatKanju/sync.git            main    3d7d8fa
-server/portal     git@github.com:WajahatKanju/Portal.git          main    da1d3a1
+server/platform   git@github.com:WajahatKanju/platform.git        dev     8db5a3c
+server/portal     git@github.com:WajahatKanju/Portal.git          main    5da8172
 desktop           (no remote)                                     dev     0ece31b
 
 Server/sync endpoints (LIVE on 212.85.25.112:8081):
   GET  /healthz                              → {"data":{"status":"ok"},"ok":true}
-  POST /v1/shops                             → Create shop, returns shop_id + storefront_url
-  GET  /v1/shops/:shop_id                    → Returns linked status + storefront_url
   POST /v1/sync/push                         → POS pushes sales events
-  POST /v1/sync/pull                         → Portal pulls events from a stream
 
-Portal live (dev): http://localhost:5173  (npm run dev starts mock sync + mock IAM + portal)
-Portal via edge:   http://localhost:8090   (npm run dev:stack starts IAM + Platform + Sync + Edge + Portal)
+Server/platform endpoints (LIVE via edge 8090):
+  POST /v1/shops                             → Create shop (owner session)
+  GET  /v1/tenants/:id                       → Tenant + shops list
+  POST /v1/shops/:id/installation-claim-codes → Issue POS claim code
+  POST /v1/installations/redeem-claim-code   → POS redeems claim code (no cookie)
+  POST /v1/sign-in                           → IAM sign in
+  GET  /pos/v1/tenant-by-phone?phone=        → Resolve phone → tenantId
 
 ================================================================================
 SECTION 1 — WHAT IS DONE (COMPLETED WORK)
@@ -120,10 +123,10 @@ SECTION 2 — WHAT IS NOT DONE (REMAINING WORK)
 ================================================================================
 
 PHASE C — One-Step POS Connection via Claim Code (NOT YET DONE)
-Portal's shop detail page (src/routes/shops/[id]/+page.svelte) already generates
-claim codes via Platform's claim-code endpoint. But the desktop POS still accepts
-a raw shop_id and validates against Sync directly. It must accept a claim code
-and call Portal /v1/shops/:id/link instead.
+Portal's shop detail page already generates claim codes via Platform's
+claim-code endpoint. But the desktop POS still accepts a raw shop_id and
+validates against Sync directly. It must accept a claim code and call Portal
+/v1/shops/:id/link instead.
 
 TODO:
   [ ] src/routes/shops/[id]/link/+page.svelte — claim code + POS link form
@@ -135,7 +138,6 @@ PHASE D — Dashboard Shows Live Data (NOT YET DONE)
 Shop detail page currently shows shop name + claim code. It does NOT show:
 - Recent sales (from Sync shop_monitor_sales)
 - Recent WhatsApp messages (from Sync shop_notification_handoffs)
-- Real-time link status updates
 
 TODO:
   [ ] Create Portal endpoint GET /v1/shops/:id/sales — reads Sync shop_monitor_sales
@@ -157,16 +159,8 @@ Portal should show WhatsApp message status per shop (from Sync shop_notification
 TODO:
   [ ] Update dashboard [shopId] page — "Recent WhatsApp Messages" section
 
-PHASE E3 — Saga Orchestration (NOT YET DONE)
-The four services (IAM, Platform, Sync, Portal) should be orchestrated as a saga:
-- IAM authenticates owner
-- Platform provisions shop + installation
-- Sync ingests POS sales
-- Portal composes everything into one UI
-
-TODO:
-  [ ] Document the saga chain explicitly
-  [ ] Ensure each service call is idempotent and recoverable
+PHASE E3 — Saga Orchestration (DOCUMENTED)
+  [ ] Document the saga chain explicitly (see Section 7)
 
 PHASE E4 — Production Deploy (NOT YET DONE)
   [ ] Docker build and deploy Portal to VPS
@@ -182,8 +176,9 @@ SECTION 3 — EXACT CODE CONTEXT (COPY-PASTE READY)
 
 src/routes/create-storefront/+page.svelte
   - Currently creates a shop via sync-client.createShop() directly against sync
-  - Change: after successful creation, redirect to /shops/:shop_id. Uses Platform
-    client createShopViaPlatform() — ALREADY wired in +page.server.ts
+  - Change: after successful creation, redirect to /shops/:shop_id instead of
+    showing inline success. Use Platform client instead of sync-client.
+  - Keep the name + domain_type form as-is
 
 src/routes/dashboard/[shopId]/+page.svelte
   - Currently shows shop name, storefront URL, link badge, auto-refresh
@@ -271,24 +266,8 @@ POST /v1/shops/:shop_id/reset-pin
 SECTION 5 — PORTAL'S OWN DATABASE (SEPARATE FROM PLATFORM+SYNC)
 ================================================================================
 
-Portal has its own PostgreSQL schema for claim codes. It does NOT touch Platform
-or Sync tables. Existing shops, WhatsApp sessions, sync credentials are untouched.
-
-```sql
--- Claim codes for one-step POS linking
-CREATE TABLE portal_claim_codes (
-    code         TEXT PRIMARY KEY,
-    shop_id      TEXT NOT NULL,
-    tenant_id    TEXT NOT NULL,
-    expires_at   TIMESTAMPTZ NOT NULL,
-    used_at      TIMESTAMPTZ,
-    created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX idx_portal_claim_codes_shop ON portal_claim_codes(shop_id);
-CREATE INDEX idx_portal_claim_codes_expires ON portal_claim_codes(expires_at);
-```
-
-Portal does NOT need its own shop table — shops live in Platform. Portal only
+Portal has NO claim code table. Claim codes live in Platform
+(portal/application/command/installation_claim_codes.go). Portal only
 caches the shop list temporarily for display.
 
 ================================================================================
