@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import CopyButton from '../../../lib/ui/CopyButton.svelte';
+	import CopyButton from '../../../../lib/ui/CopyButton.svelte';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();

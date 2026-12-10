@@ -47,50 +47,16 @@ class SyncClient {
 			body: JSON.stringify(body),
 		});
 	}
-
 	async getShopStatus(shopId: string): Promise<ShopStatus> {
 		return this.request<ShopStatus>(`/v1/shops/${shopId}`);
+	}
+
+	async linkShop(shopId: string, claimCode: string): Promise<{ linked: boolean; shop_id: string }> {
+		return this.request<{ linked: boolean; shop_id: string }>(
+			`/v1/shops/${encodeURIComponent(shopId)}/link`,
+			{ method: 'POST', body: JSON.stringify({ claim_code: claimCode }) }
+		);
 	}
 }
 
 export const syncClient = new SyncClient();
-
-async function linkShop(
-	shopId: string,
-	claimCode: string,
-	socketBase: string = SYNC_URL
-): Promise<{ linked: boolean; shop_id: string }> {
-	return this.request<{ linked: boolean; shop_id: string }>(
-		`/v1/shops/${encodeURIComponent(shopId)}/link`,
-		{ method: 'POST', body: JSON.stringify({ claim_code: claimCode }) }
-	);
-}
-
-async function linkShop(
-	shopId: string,
-	claimCode: string,
-	socketBase: string = SYNC_URL
-): Promise<{ linked: boolean; shop_id: string }> {
-	return this.request<{ linked: boolean; shop_id: string }>(
-		`/v1/shops/${encodeURIComponent(shopId)}/link`,
-		{ method: 'POST', body: JSON.stringify({ claim_code: claimCode }) }
-	);
-}
-async function linkShop(
-	shopId: string,
-	claimCode: string
-): Promise<{ linked: boolean; shop_id: string }> {
-	return this.request<{ linked: boolean; shop_id: string }>(
-		`/v1/shops/${encodeURIComponent(shopId)}/link`,
-		{ method: 'POST', body: JSON.stringify({ claim_code: claimCode }) }
-	);
-}
-async function linkShop(
-	shopId: string,
-	claimCode: string
-): Promise<{ linked: boolean; shop_id: string }> {
-	return this.request<{ linked: boolean; shop_id: string }>(
-		`/v1/shops/${encodeURIComponent(shopId)}/link`,
-		{ method: 'POST', body: JSON.stringify({ claim_code: claimCode }) }
-	);
-}

@@ -1,7 +1,7 @@
-import { fail, redirect } from '@sveltejs/kit';
-import { getEdgeUrl } from '../../../lib/iam/runtime';
-import { issueClaimCode } from '../../../lib/shop/claim';
-import { loadShopList } from '../../../lib/shop/list';
+import { fail, error, redirect } from '@sveltejs/kit';
+import { getEdgeUrl } from '../../../../lib/iam/runtime';
+import { issueClaimCode } from '../../../../lib/shop/claim';
+import { loadShopList } from '../../../../lib/shop/list';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, request, params }) => {
