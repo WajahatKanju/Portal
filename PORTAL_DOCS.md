@@ -18,10 +18,10 @@ SECTION 0 — GIT STATUS (ALL CLEAN)
 
 Repo              Remote                                          Branch  Commit
 ─────────────────────────────────────────────────────────────────────────────
-server/sync       git@github.com:WajahatKanju/sync.git            main    3d7d8fa
-server/platform   git@github.com:WajahatKanju/platform.git        dev     8db5a3c
-server/portal     git@github.com:WajahatKanju/Portal.git          main    137a999
-desktop           (no remote)                                     dev     67cf9e2
+server/sync       git@github.com:WajahatKanju/sync.git            main    75486d0
+server/platform   git@github.com:WajahatKanju/platform.git        dev     c78249a
+server/portal     git@github.com:WajahatKanju/Portal.git          main    38296fe
+desktop           (no remote)                                     dev     87da165
 
 Server/sync endpoints (LIVE on 212.85.25.112:8081):
   GET  /healthz                              → {"data":{"status":"ok"},"ok":true}
@@ -98,6 +98,11 @@ Shop creation via Platform ✅ (BUILT)
   Platform /v1/shops with idempotency key, redirects to /shops/:shop_id on success
 - src/lib/shop/create.ts — createShopViaPlatform() — full creation logic with retries
 
+Phase C — Portal Polish ✅ (BUILT)
+- src/routes/portal.css — Luxury gold/dark theme, CSS nesting, Plus Jakarta Sans
+- src/routes/motion.css — Animation keyframes (fade-up, scale-in, pulse-ring, pop)
+- src/routes/polish.css — Polish-specific styling
+
 Phase 3 — Portal Polish (UI Animation) ✅
 - Entrance fades, loading skeletons, badge pulse (disconnected sync)
 - Form focus states, success celebration, URL copy feedback
@@ -106,7 +111,7 @@ Phase 3 — Portal Polish (UI Animation) ✅
 - Mobile responsiveness, ARIA labels, focus management, reduced-motion support
 - All tests pass, build succeeds
 
-Phase 4 — POS → Portal Linking (C++ Desktop) ✅ & BUILD VERIFIED
+Phase 4 — POS → Portal Linking ✅ (BUILT & COMMITTED)
 - src/application/PortalLink.h — QObject declaration with linkWithClaimCode()
 - src/application/PortalLink.cpp — QObject singleton: links terminal to shop_id,
   pushes completed sales to /v1/sync/push, retries offline, linkWithClaimCode()
@@ -116,26 +121,16 @@ Phase 4 — POS → Portal Linking (C++ Desktop) ✅ & BUILD VERIFIED
 - src/presentation/qml/screens/LinkStorefrontTab.qml — Settings tab version
 - src/main.cpp — exposes portalLink context property to QML
 - src/presentation/viewmodel/CheckoutViewModel.cpp — enqueueSale() on successful checkout
-  (line 440-444)
 - src/presentation/qml/screens/SettingsScreen.qml — adds "Link to Storefront" page +
   sidebar group
-- src/presentation/qml/screens/Android/SettingsScreenAndroid.qml — consent panel
-- src/presentation/qml/components/settings/CloudLinkPanel.qml — consent panel
 - cmake/Libraries.cmake — PortalLink.cpp in pos_application
-- cmake/PosApp.cmake — PortalLink moved to pos_application (dedupe)
 - QSettings keys: terminal/shop/portal_shop_id, terminal/shop/portal_pending,
   portal_sync_url, portal_api_key
-- Build verified: pos_app and pos_gui_e2e link cleanly, all tests pass, app starts
-  with no QML errors
+- Build verified: pos_app and pos_gui_e2e link cleanly, all tests pass
 
 ================================================================================
 SECTION 2 — WHAT IS NOT DONE (REMAINING WORK)
 ================================================================================
-
-PHASE C — One-Step POS Connection via Claim Code ✅ (BUILT)
-- Desktop LinkStorefront.qml accepts claim code
-- Portal link page generates claim code via Platform
-- POS calls Portal /v1/shops/:id/link via PortalLink.cpp linkWithClaimCode()
 
 PHASE D — Dashboard Shows Live Data (NOT YET DONE)
 Shop detail page currently shows shop name + claim code. It does NOT show:
@@ -178,12 +173,13 @@ SECTION 3 — EXACT CODE CONTEXT (COPY-PASTE READY)
 3.1 EXISTING FILES YOU WILL TOUCH (do not rewrite, just modify)
 
 src/routes/create-storefront/+page.svelte
-  - Already wired: createShopViaPlatform() POSTs to Platform /v1/shops with
-    idempotency key, redirects to /shops/:shop_id on success
+  - Already wired: createShopViaPlatform() POSTs to Platform /v1/shops
+    with idempotency key, redirects to /shops/:shop_id on success
 
 src/routes/dashboard/[shopId]/+page.svelte
   - Currently shows shop name, storefront URL, link badge, auto-refresh
-  - Change: add "Recent Sales" and "Recent WhatsApp Messages" sections
+  - Change: add "Recent Sales" section
+  - Add "Recent WhatsApp Messages" section
 
 src/lib/sync-client.ts
   - Already has linkShop() as class method
@@ -263,6 +259,11 @@ GET /v1/shops/:shop_id/messages
   Response: { data: { messages: [ { order_id, kind, state, dispatched_at } ] },
     ok: true }
 
+POST /v1/shops/:shop_id/reset-pin
+  Request: { }
+  Auth: Cookie header forwarded from browser session
+  Response: { data: { reset: true }, ok: true }
+
 ================================================================================
 SECTION 5 — PORTAL'S OWN DATABASE (SEPARATE FROM PLATFORM+SYNC)
 ================================================================================
@@ -303,7 +304,7 @@ PHASE C — One-Step POS Connection ✅ (BUILT)
   [x] src/routes/shops/[id]/link/+page.svelte — claim code + POS link form
   [x] src/routes/shops/[id]/link/+page.server.ts — claim code action
   [x] Desktop LinkStorefront.qml — accept claim code, call Portal link endpoint
-  [x] PortalLink.cpp — add linkWithClaimCode(claimCode) method
+  [x] PortalLink.cpp — linkWithClaimCode() method
   [x] PortalLink.h — linkWithClaimCode() declared
 
 PHASE D — Dashboard Shows Live Data (Day 2-3)
@@ -403,7 +404,7 @@ SECTION 8 — FILE INVENTORY (EVERYTHING YOU TOUCH)
 | src/application/PortalLink.cpp | linkWithClaimCode() method |
 | src/application/PortalLink.h | linkWithClaimCode() declared |
 | src/application/PortalClaim.h | Claim data model header |
-| src/presentation/qml/LinkStorefront.qml | Claim code input + call linkWithClaimCode |
+| src/presentation/qml/LinkStorefront.qml | Accept claim code instead of raw shop_id |
 | src/presentation/qml/screens/LinkStorefrontTab.qml | Settings tab version |
 
 ---
@@ -460,10 +461,10 @@ bash scripts/auth-smoke.sh
 
 | Repo | Remote | Branch | Commit |
 |------|--------|--------|--------|
-| server/sync | git@github.com:WajahatKanju/sync.git | main | 3d7d8fa |
-| server/platform | git@github.com:WajahatKanju/platform.git | dev | 8db5a3c |
-| server/portal | git@github.com:WajahatKanju/Portal.git | main | 137a999 |
-| desktop | (no remote) | dev | 67cf9e2 |
+| server/sync | git@github.com:WajahatKanju/sync.git | main | 75486d0 |
+| server/platform | git@github.com:WajahatKanju/platform.git | dev | c78249a |
+| server/portal | git@github.com:WajahatKanju/Portal.git | main | 38296fe |
+| desktop | (no remote) | dev | 87da165 |
 
 All repos are clean — no uncommitted changes.
 
