@@ -20,7 +20,7 @@ Repo              Remote                                          Branch  Commit
 ─────────────────────────────────────────────────────────────────────────────
 server/sync       git@github.com:WajahatKanju/sync.git            main    75486d0
 server/platform   git@github.com:WajahatKanju/platform.git        dev     c78249a
-server/portal     git@github.com:WajahatKanju/Portal.git          main    38296fe
+server/portal     git@github.com:WajahatKanju/Portal.git          main    661667a
 desktop           (no remote)                                     dev     87da165
 
 Server/sync endpoints (LIVE on 212.85.25.112:8081):
@@ -48,7 +48,7 @@ Phase 0 — Portal Authentication ✅ (BUILT, committed, 170 tests pass)
 Portal does NOT manage its own passwords/SMS. It delegates all authentication
 to IAM through the edge (Caddy), which fronts IAM + Platform + Sync.
 
-Auth files (all committed, all tests pass):
+Files (all committed, all tests pass):
 - src/routes/login/+page.svelte — Login page (IamLoginFlow component)
 - src/lib/iam/ui/IamLoginFlow.svelte — Phone step → password step → optional TOTP
 - src/lib/auth/ui/PhoneStep.svelte — E.164 phone entry with country picker
@@ -103,14 +103,6 @@ Phase C — Portal Polish ✅ (BUILT)
 - src/routes/motion.css — Animation keyframes (fade-up, scale-in, pulse-ring, pop)
 - src/routes/polish.css — Polish-specific styling
 
-Phase 3 — Portal Polish (UI Animation) ✅
-- Entrance fades, loading skeletons, badge pulse (disconnected sync)
-- Form focus states, success celebration, URL copy feedback
-- Hero entrance animation, step hover effects, CTA glow
-- SyncBadge pulse when disconnected, smooth transitions
-- Mobile responsiveness, ARIA labels, focus management, reduced-motion support
-- All tests pass, build succeeds
-
 Phase 4 — POS → Portal Linking ✅ (BUILT & COMMITTED)
 - src/application/PortalLink.h — QObject declaration with linkWithClaimCode()
 - src/application/PortalLink.cpp — QObject singleton: links terminal to shop_id,
@@ -134,13 +126,13 @@ SECTION 2 — WHAT IS NOT DONE (REMAINING WORK)
 
 PHASE D — Dashboard Shows Live Data (NOT YET DONE)
 Shop detail page currently shows shop name + claim code. It does NOT show:
-- Recent sales (from Sync shop_monitor_sales)
+- Recent sales (from Sync shop_feed_events / shop_monitor_sales)
 - Recent WhatsApp messages (from Sync shop_notification_handoffs)
 
 TODO:
-  [ ] Create Portal endpoint GET /v1/shops/:id/sales — reads Sync shop_monitor_sales
+  [ ] Create Portal endpoint GET /v1/shops/:id/sales — reads Sync shop_feed_events
   [ ] Create Portal endpoint GET /v1/shops/:id/messages — reads Sync shop_notification_handoffs
-  [ ] Update src/routes/shops/[id]/+page.svelte — add sales + messages sections
+  [ ] Update src/routes/shops/[id]/+page.svelte — add "Recent Sales" + "Recent WhatsApp Messages" sections
   [ ] Update link badge to show real-time linked/unlinked status
 
 PHASE E — PIN Reset from Portal (NOT YET DONE)
@@ -463,7 +455,7 @@ bash scripts/auth-smoke.sh
 |------|--------|--------|--------|
 | server/sync | git@github.com:WajahatKanju/sync.git | main | 75486d0 |
 | server/platform | git@github.com:WajahatKanju/platform.git | dev | c78249a |
-| server/portal | git@github.com:WajahatKanju/Portal.git | main | 38296fe |
+| server/portal | git@github.com:WajahatKanju/Portal.git | main | 661667a |
 | desktop | (no remote) | dev | 87da165 |
 
 All repos are clean — no uncommitted changes.
