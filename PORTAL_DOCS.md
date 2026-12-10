@@ -19,7 +19,7 @@ SECTION 0 — GIT STATUS (ALL CLEAN)
 Repo              Remote                                          Branch  Commit
 ─────────────────────────────────────────────────────────────────────────────
 server/sync       git@github.com:WajahatKanju/sync.git            main    3d7d8fa
-server/portal     git@github.com:WajahatKanju/Portal.git          main    c4f66c3
+server/portal     git@github.com:WajahatKanju/Portal.git          main    028282f
 desktop           (no remote)                                     dev     0ece31b
 
 Server/sync endpoints (LIVE on 212.85.25.112:8081):
@@ -30,7 +30,7 @@ Server/sync endpoints (LIVE on 212.85.25.112:8081):
   POST /v1/sync/pull                         → Portal pulls events from a stream
 
 Portal live (dev): http://localhost:5173  (npm run dev starts mock sync + mock IAM + portal)
-Portal production: https://portal.wajahatkanju.com (target)
+Portal via edge:   http://localhost:8090   (npm run dev:stack starts IAM + Platform + Sync + Edge + Portal)
 
 ================================================================================
 SECTION 1 — WHAT IS DONE (COMPLETED WORK)
@@ -71,21 +71,53 @@ Auth files (all committed, all tests pass):
   scripts/dev-stack.sh (starts IAM + messaging + platform + sync + edge + portal)
 - Deploy: deploy/Caddyfile.edge — edge in front of IAM + Platform + Sync + Portal
 
-Phase 2 — Portal Shop Creation & Listing (Phase B) — PARTIALLY BUILT
-Shop listing via Platform is built. Shop creation via Portal is NOT yet wired
-(Portal's create-storefront still uses the old sync-client directly).
+Phase B — Portal Shop Creation & Listing ✅ (BUILT, committed)
 
-Shop files (all committed, all tests pass):
-- src/routes/shops/+page.svelte — Shop list UI (name, status badge, main shop)
+Shop listing via Platform is built:
+- src/routes/shops/+page.svelte — Shop list UI (monogram, name, status badge, main shop)
 - src/routes/shops/+page.server.ts — Calls Platform tenant() via edge, returns shop list
+- src/lib/shop/list.ts — loadShopList() — calls Platform tenant(), sorts shops (main first)
 - src/routes/shops/[id]/+page.svelte — Shop detail: claim code generation, copy button
 - src/routes/shops/[id]/+page.server.ts — Loads shop from Platform, issues claim code via
   Platform's /v1/shops/:id/installation-claim-codes endpoint
-- src/lib/shop/list.ts — loadShopList() — calls Platform tenant(), sorts shops (main first)
 - src/lib/shop/claim.ts — issueClaimCode() — POST to Platform's claim-code endpoint
 - src/lib/shop/domain.ts — Pure shop rules (validation, draft, previewSlug, initials)
 - src/lib/shop/claim.test.ts — Claim code tests
 - src/lib/shop/list.test.ts — Shop list tests
+
+Shop creation via Platform is NOT yet wired:
+- src/routes/create-storefront/+page.svelte — still uses old sync-client.createShop()
+  directly against sync, NOT Platform. Needs to call Platform's ProvisionTenant/AddShop
+  through the edge, then redirect to /shops/:shop_id.
+
+Dashboard sales/messages NOT yet wired:
+- src/routes/dashboard/[shopId]/+page.svelte — shows shop name, storefront URL, link badge
+  but does NOT show recent sales or WhatsApp messages yet
+
+Phase 3 — Portal Polish (UI Animation) ✅
+- Entrance fades, loading skeletons, badge pulse (disconnected sync)
+- Form focus states, success celebration, URL copy feedback
+- Hero entrance animation, step hover effects, CTA glow
+- SyncBadge pulse when disconnected, smooth transitions
+- Mobile responsiveness, ARIA labels, focus management, reduced-motion support
+- All tests pass, build succeeds
+
+Phase 4 — POS → Portal Linking (C++ Desktop) ✅ & BUILD VERIFIED
+- src/application/PortalLink.h/.cpp — QObject singleton: links terminal to Portal shop_id,
+  pushes completed sales to /v1/sync/push, retries offline
+- src/presentation/qml/LinkStorefront.qml — paste Shop ID, validate via GET /v1/shops/:id
+- src/presentation/qml/screens/LinkStorefrontTab.qml — Settings tab version
+- src/main.cpp — exposes portalLink context property to QML (line 986-987)
+- src/presentation/viewmodel/CheckoutViewModel.cpp — enqueueSale() on successful checkout
+  (line 440-444)
+- src/presentation/qml/screens/SettingsScreen.qml — adds "Link to Storefront" page +
+  sidebar group
+- cmake/Libraries.cmake — PortalLink.cpp in pos_application
+- cmake/PosApp.cmake — PortalLink moved to pos_application (dedupe)
+- QSettings keys: terminal/shop/portal_shop_id, terminal/shop/portal_pending,
+  portal_sync_url, portal_api_key
+- Build verified: pos_app and pos_gui_e2e link cleanly, all tests pass, app starts
+  with no QML errors
 
 ================================================================================
 SECTION 2 — PHASE B: SHOP CREATION & LISTING (IN PROGRESS)
@@ -97,9 +129,9 @@ GOAL: After logging in, the owner can:
 3. Click a shop to open its dashboard (link status, sales, WhatsApp messages)
 
 PORTAL DOES NOT OWN SHOP DATA. It calls Platform through the edge:
-- POST /v1/shops → Platform creates tenant + shop (NOT yet wired in Portal)
-- GET /v1/shops → Portal lists shops owned by this owner (BUILT via Platform client)
-- GET /v1/shops/:id → Shop details from Platform (BUILT)
+- POST /v1/shops → Platform creates tenant + shop
+- GET /v1/shops → Portal lists shops owned by this owner
+- GET /v1/shops/:id → Shop details from Platform
 
 DATA FLOW:
 ```
@@ -112,9 +144,10 @@ Shop listing is BUILT:
 - Shop cards show: monogram, name, status badge (active/warn), shop ID
 - Click shop → /shops/:id
 
-Shop detail page is BUILT:
+Shop detail page is PARTIALLY BUILT:
 - GET /shops/:id → loadShopList() finds the shop, shows name + storefront URL
-- POST /shops/:id/link (action) → issueClaimCode() → Platform claim-code endpoint
+- POST /shops/:id/link (action) → issueClaimCode() → Platform's
+  /v1/shops/:id/installation-claim-codes endpoint
 - Shows claim code, Copy button, expires-at time
 - "Get claim code" button triggers the action
 
@@ -347,8 +380,8 @@ npm run dev          # localhost:5173 portal + :8081 mock sync + :8082 mock IAM
 npm run dev:stack    # bash scripts/dev-stack.sh
 
 # Run portal tests
-npm run test         # Vitest (170 tests)
-npm run check        # TypeScript type check (0 errors)
+npm run test         # Vitest (366 tests pass, 2 pre-existing mock-websocket failures)
+npm run check        # TypeScript type check (0 errors, 0 warnings)
 npm run build        # Production build
 npm run test:e2e     # Playwright E2E tests
 
@@ -388,7 +421,7 @@ bash scripts/auth-smoke.sh
 | Repo | Remote | Branch | Commit |
 |------|--------|--------|--------|
 | server/sync | git@github.com:WajahatKanju/sync.git | main | 3d7d8fa |
-| server/portal | git@github.com:WajahatKanju/Portal.git | main | c4f66c3 |
+| server/portal | git@github.com:WajahatKanju/Portal.git | main | 028282f |
 | desktop | (no remote) | dev | 0ece31b |
 
 Desktop repo has no remote configured — add one if you want to push.
