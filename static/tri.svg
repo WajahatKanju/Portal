@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#152028" />
+      <stop offset="100%" stop-color="#0a1015" />
+    </linearGradient>
+
+    <linearGradient id="tealGold" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#48e5c2" />
+      <stop offset="50%" stop-color="#86cdb0" />
+      <stop offset="100%" stop-color="#e5c158" />
+    </linearGradient>
+
+    <linearGradient id="goldFrame" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e5c158" />
+      <stop offset="50%" stop-color="#76d7c4" />
+      <stop offset="100%" stop-color="#e5c158" />
+    </linearGradient>
+
+    <linearGradient id="ghostFill" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1c343b" stop-opacity="0.78" />
+      <stop offset="100%" stop-color="#0f181e" stop-opacity="0.92" />
+    </linearGradient>
+
+    <radialGradient id="tealEyeGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#b8ffef" />
+      <stop offset="50%" stop-color="#48e5c2" />
+      <stop offset="100%" stop-color="#48e5c2" stop-opacity="0" />
+    </radialGradient>
+
+    <radialGradient id="goldEyeGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fff3c4" />
+      <stop offset="50%" stop-color="#e5c158" />
+      <stop offset="100%" stop-color="#e5c158" stop-opacity="0" />
+    </radialGradient>
+
+    <clipPath id="badgeClip">
+      <rect x="16" y="16" width="480" height="480" rx="108" />
+    </clipPath>
+  </defs>
+
+  
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="url(#bgGrad)" />
+
+  <g clip-path="url(#badgeClip)">
+    
+    <g stroke-linecap="round" stroke-linejoin="round" fill="none">
+      
+      <polygon points="16,330 88,214 162,330" fill="#112329" stroke="#3aa892" stroke-width="2.5" opacity="0.85" />
+      <polyline points="88,214 76,262 96,286 84,330" stroke="#48e5c2" stroke-width="2" opacity="0.7" />
+      <polyline points="16,292 54,292 70,274" stroke="#e5c158" stroke-width="2" opacity="0.75" />
+      <circle cx="70" cy="274" r="3.5" fill="#e5c158" />
+
+      <polygon points="16,358 64,304 140,358" fill="#0d1b20" stroke="#48e5c2" stroke-width="2" opacity="0.9" />
+      <line x1="16" y1="342" x2="124" y2="342" stroke="#3aa892" stroke-width="1.5" opacity="0.6" />
+
+      
+      <polygon points="342,345 424,178 496,345" fill="#112329" stroke="#e5c158" stroke-width="2.5" opacity="0.85" />
+      <polyline points="424,178 410,242 432,272 418,345" stroke="#48e5c2" stroke-width="2" opacity="0.75" />
+      <polyline points="496,262 456,262 442,246" stroke="#48e5c2" stroke-width="2" opacity="0.8" />
+      <circle cx="442" cy="246" r="3.5" fill="#48e5c2" />
+
+      <polygon points="362,366 446,294 496,366" fill="#0d1b20" stroke="#e5c158" stroke-width="2" opacity="0.95" />
+      <line x1="378" y1="352" x2="496" y2="352" stroke="#e5c158" stroke-width="1.5" opacity="0.65" />
+
+      
+      <polyline points="16,374 118,374 140,358" stroke="#3aa892" stroke-width="2" opacity="0.55" />
+      <polyline points="496,374 392,374 370,358" stroke="#e5c158" stroke-width="2" opacity="0.55" />
+    </g>
+
+    
+    <path d="M 136 226
+         C 136 142, 188 92, 256 92
+         C 324 92, 376 142, 376 226
+         L 376 402
+         C 376 414, 362 418, 354 408
+         C 344 396, 330 396, 320 408
+         C 310 420, 294 420, 284 408
+         C 272 394, 240 394, 228 408
+         C 218 420, 202 420, 192 408
+         C 182 396, 168 396, 158 408
+         C 150 418, 136 414, 136 402
+         Z" fill="url(#ghostFill)" stroke="url(#tealGold)" stroke-width="6.5" stroke-linejoin="round" />
+
+    
+    <path d="M 154 210 C 154 148, 198 106, 256 106 C 282 106, 305 115, 322 130 C 275 148, 215 190, 175 245 C 160 235, 154 222, 154 210 Z" fill="#ffffff" opacity="0.05" />
+
+    
+    <g fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      
+      <polyline points="212,102 212,135 192,155 192,182" stroke="#48e5c2" />
+      <circle cx="192" cy="182" r="4.5" fill="#48e5c2" stroke="none" />
+      <polyline points="168,148 168,175 180,188" stroke="#48e5c2" opacity="0.85" />
+
+      
+      <polyline points="300,102 300,135 320,155 320,182" stroke="#e5c158" />
+      <circle cx="320" cy="182" r="4.5" fill="#e5c158" stroke="none" />
+      <polyline points="344,148 344,175 332,188" stroke="#e5c158" opacity="0.85" />
+
+      
+      <polygon points="154,185 162,196 154,207 146,196" fill="#48e5c2" stroke="none" />
+      <polygon points="358,185 366,196 358,207 350,196" fill="#e5c158" stroke="none" />
+
+      
+      <polyline points="136,245 162,272 162,345 182,365 182,398" stroke="#48e5c2" />
+      <polyline points="196,398 196,358 224,330" stroke="#48e5c2" opacity="0.7" />
+      <circle cx="176" cy="378" r="4" fill="#48e5c2" stroke="none" />
+
+      <polyline points="376,245 350,272 350,345 330,365 330,398" stroke="#e5c158" />
+      <polyline points="316,398 316,358 288,330" stroke="#e5c158" opacity="0.7" />
+      <circle cx="336" cy="378" r="4" fill="#e5c158" stroke="none" />
+    </g>
+
+    
+    <g>
+      <circle cx="212" cy="242" r="44" fill="url(#tealEyeGlow)" opacity="0.45" />
+      <line x1="136" y1="242" x2="184" y2="242" stroke="#48e5c2" stroke-width="3" />
+      <circle cx="212" cy="242" r="27" fill="#0d191e" stroke="#48e5c2" stroke-width="4.5" />
+      <circle cx="212" cy="242" r="16" fill="#48e5c2" />
+      <circle cx="207" cy="237" r="5" fill="#d8fff5" />
+    </g>
+
+    
+    <g>
+      <circle cx="300" cy="242" r="44" fill="url(#goldEyeGlow)" opacity="0.45" />
+      <line x1="328" y1="242" x2="376" y2="242" stroke="#e5c158" stroke-width="3" />
+      <circle cx="300" cy="242" r="27" fill="#1a1710" stroke="#e5c158" stroke-width="4.5" />
+      <circle cx="300" cy="242" r="16" fill="#e5c158" />
+      <circle cx="295" cy="237" r="5" fill="#fff7d6" />
+    </g>
+  </g>
+
+  
+  <rect x="24" y="24" width="464" height="464" rx="100" fill="none" stroke="url(#goldFrame)" stroke-width="4" />
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="none" stroke="#1e2d38" stroke-width="3" />
+</svg>

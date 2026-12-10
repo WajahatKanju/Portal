@@ -1,1 +1,201 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#1C1B19"/><path d="M16 6l10 10-10 10L6 16z" fill="#C9A227"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1c1a16" />
+      <stop offset="50%" stop-color="#141310" />
+      <stop offset="100%" stop-color="#0d0c0a" />
+    </linearGradient>
+
+    
+    <linearGradient id="goldBody" x1="15%" y1="5%" x2="85%" y2="95%">
+      <stop offset="0%" stop-color="#f7dc7e" />
+      <stop offset="30%" stop-color="#e5bc4b" />
+      <stop offset="70%" stop-color="#c99628" />
+      <stop offset="100%" stop-color="#9e7116" />
+    </linearGradient>
+
+    
+    <linearGradient id="goldRim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fff0ad" />
+      <stop offset="45%" stop-color="#e2b43e" />
+      <stop offset="100%" stop-color="#8f6514" />
+    </linearGradient>
+
+    
+    <linearGradient id="circuitTrace" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fff4c2" stop-opacity="0.9" />
+      <stop offset="50%" stop-color="#f0c44d" stop-opacity="0.65" />
+      <stop offset="100%" stop-color="#9c6f14" stop-opacity="0.8" />
+    </linearGradient>
+
+    
+    <linearGradient id="frameGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6e5423" />
+      <stop offset="35%" stop-color="#d8aa38" />
+      <stop offset="50%" stop-color="#fae18c" />
+      <stop offset="65%" stop-color="#d8aa38" />
+      <stop offset="100%" stop-color="#4d3a18" />
+    </linearGradient>
+
+    
+    <radialGradient id="ambientGlow" cx="50%" cy="48%" r="42%">
+      <stop offset="0%" stop-color="#e5b842" stop-opacity="0.28" />
+      <stop offset="65%" stop-color="#c99628" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#141310" stop-opacity="0" />
+    </radialGradient>
+
+    
+    <radialGradient id="eyeSocket" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#0a0908" />
+      <stop offset="65%" stop-color="#181511" />
+      <stop offset="88%" stop-color="#453518" />
+      <stop offset="100%" stop-color="#d8aa38" />
+    </radialGradient>
+
+    
+    <filter id="goldDropShadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="6" stdDeviation="12" flood-color="#d8aa38" flood-opacity="0.28" />
+    </filter>
+
+    <clipPath id="badgeClip">
+      <rect x="8" y="8" width="496" height="496" rx="112" />
+    </clipPath>
+
+    <clipPath id="ghostClip">
+      <path d="M 134 228 C 134 138, 188 86, 256 86 C 324 86, 378 138, 378 228 L 378 408 C 378 419, 364 423, 356 413 C 346 401, 331 401, 321 413 C 311 425, 294 425, 284 413 C 272 399, 240 399, 228 413 C 218 425, 201 425, 191 413 C 181 401, 166 401, 156 413 C 148 423, 134 419, 134 408 Z" />
+    </clipPath>
+  </defs>
+
+  
+  <rect x="8" y="8" width="496" height="496" rx="112" fill="url(#bgGrad)" />
+
+  <g clip-path="url(#badgeClip)">
+    
+    <circle cx="256" cy="248" r="215" fill="url(#ambientGlow)" />
+
+    
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+      
+      <polygon points="-10,335 88,224 176,335" fill="#1a1814" stroke="#6b5426" stroke-width="2" opacity="0.7" />
+      <polyline points="88,224 76,268 96,292 84,335" stroke="#8c6d30" stroke-width="1.5" opacity="0.6" />
+      <polyline points="88,224 108,262 126,262 138,278" stroke="#a68238" stroke-width="1.5" opacity="0.65" />
+      <circle cx="138" cy="278" r="2.5" fill="#d8aa38" opacity="0.7" />
+
+      
+      <polygon points="-10,375 56,304 148,375" fill="#151411" stroke="#85682e" stroke-width="2" opacity="0.8" />
+      <polyline points="12,354 68,354 88,334 118,334" stroke="#a68238" stroke-width="1.5" opacity="0.55" />
+      <polyline points="42,395 76,395 96,375" stroke="#85682e" stroke-width="1.5" opacity="0.5" />
+      <circle cx="76" cy="395" r="2.5" fill="#d8aa38" opacity="0.6" />
+
+      
+      <polygon points="336,348 424,174 522,348" fill="#1a1814" stroke="#7d622b" stroke-width="2.2" opacity="0.75" />
+      <polyline points="424,174 410,234 432,268 416,348" stroke="#a68238" stroke-width="1.6" opacity="0.65" />
+      <polyline points="424,174 452,226 474,226 488,244" stroke="#d8aa38" stroke-width="1.5" opacity="0.65" />
+      <circle cx="410" cy="234" r="2.5" fill="#d8aa38" opacity="0.75" />
+
+      
+      <polygon points="354,378 446,288 522,378" fill="#151411" stroke="#8f7032" stroke-width="2" opacity="0.85" />
+      <polyline points="382,354 434,354 454,332 496,332" stroke="#b8903e" stroke-width="1.5" opacity="0.6" />
+      <polyline points="366,392 414,392 434,372" stroke="#85682e" stroke-width="1.5" opacity="0.5" />
+      <circle cx="414" cy="392" r="2.5" fill="#d8aa38" opacity="0.6" />
+    </g>
+
+    
+    <g filter="url(#goldDropShadow)">
+      <path d="M 134 228
+           C 134 138, 188 86, 256 86
+           C 324 86, 378 138, 378 228
+           L 378 408
+           C 378 419, 364 423, 356 413
+           C 346 401, 331 401, 321 413
+           C 311 425, 294 425, 284 413
+           C 272 399, 240 399, 228 413
+           C 218 425, 201 425, 191 413
+           C 181 401, 166 401, 156 413
+           C 148 423, 134 419, 134 408
+           Z" fill="url(#goldBody)" stroke="url(#goldRim)" stroke-width="3.5" stroke-linejoin="round" />
+    </g>
+
+    
+    <g clip-path="url(#ghostClip)">
+      
+      <path d="M 142 215 C 142 140, 192 92, 256 92 C 288 92, 314 102, 334 120 C 276 138, 212 184, 168 248 C 150 238, 142 226, 142 215 Z" fill="#fff8d6" opacity="0.24" />
+
+      
+      <polygon points="348,275 378,245 378,365 348,335" fill="#8f6310" opacity="0.28" />
+      <polygon points="134,250 164,280 164,345 134,375" fill="#fff0ad" opacity="0.16" />
+
+      
+      <g fill="none" stroke="url(#circuitTrace)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        
+        <polyline points="204,88 204,132 182,154 182,196" />
+        <circle cx="182" cy="196" r="4" fill="#fff2b2" stroke="none" />
+        <polyline points="222,92 222,124 238,140" opacity="0.7" />
+
+        
+        <polyline points="316,96 316,154 352,190 352,238" />
+        <polyline points="292,88 292,138 274,156" opacity="0.75" />
+        <circle cx="274" cy="156" r="3.5" fill="#fff2b2" stroke="none" />
+
+        
+        <polyline points="134,248 162,248 162,320 184,342 184,412" />
+        <polyline points="378,248 346,248 346,316 316,346" />
+        <circle cx="316" cy="346" r="4.5" fill="#fff2b2" stroke="none" />
+
+        
+        <line x1="198" y1="312" x2="198" y2="416" opacity="0.8" />
+        <line x1="212" y1="336" x2="212" y2="418" opacity="0.55" />
+        <line x1="286" y1="306" x2="286" y2="414" opacity="0.85" />
+        <line x1="334" y1="338" x2="334" y2="412" opacity="0.7" />
+      </g>
+
+      
+      <g fill="#fff6cc" opacity="0.65">
+        
+        <rect x="193" y="162" width="7" height="3" rx="1" />
+        <rect x="193" y="169" width="7" height="3" rx="1" />
+        <rect x="193" y="176" width="7" height="3" rx="1" />
+
+        
+        <rect x="301" y="116" width="8" height="3.2" rx="1" />
+        <rect x="301" y="124" width="8" height="3.2" rx="1" />
+        <rect x="301" y="132" width="8" height="3.2" rx="1" />
+        <rect x="301" y="140" width="8" height="3.2" rx="1" />
+
+        
+        <rect x="206" y="352" width="7" height="3" rx="1" />
+        <rect x="206" y="359" width="7" height="3" rx="1" />
+        <rect x="206" y="366" width="7" height="3" rx="1" />
+        <rect x="206" y="373" width="7" height="3" rx="1" />
+      </g>
+
+      
+      <path d="M 134 228 C 134 138, 188 86, 256 86 C 324 86, 378 138, 378 228 L 378 408 C 378 419, 364 423, 356 413 C 346 401, 331 401, 321 413 C 311 425, 294 425, 284 413 C 272 399, 240 399, 228 413 C 218 425, 201 425, 191 413 C 181 401, 166 401, 156 413 C 148 423, 134 419, 134 408 Z" fill="none" stroke="#754f0b" stroke-width="6" opacity="0.45" />
+    </g>
+
+    
+    <g>
+      <circle cx="208" cy="242" r="32" fill="#9c6e14" opacity="0.45" />
+      <circle cx="208" cy="242" r="28" fill="url(#eyeSocket)" stroke="#f7dc7e" stroke-width="2.5" />
+      <circle cx="208" cy="242" r="20" fill="none" stroke="#d8aa38" stroke-width="2.2" />
+      <circle cx="208" cy="242" r="13" fill="#0d0c0a" />
+      
+      <path d="M 196 232 A 15 15 0 0 1 214 228" fill="none" stroke="#fff3c4" stroke-width="2" stroke-linecap="round" opacity="0.65" />
+    </g>
+
+    
+    <g>
+      <circle cx="304" cy="242" r="32" fill="#9c6e14" opacity="0.45" />
+      <circle cx="304" cy="242" r="28" fill="url(#eyeSocket)" stroke="#f7dc7e" stroke-width="2.5" />
+      <circle cx="304" cy="242" r="20" fill="none" stroke="#d8aa38" stroke-width="2.2" />
+      <circle cx="304" cy="242" r="13" fill="#0d0c0a" />
+      
+      <path d="M 292 232 A 15 15 0 0 1 310 228" fill="none" stroke="#fff3c4" stroke-width="2" stroke-linecap="round" opacity="0.65" />
+    </g>
+  </g>
+
+  
+  <rect x="22" y="22" width="468" height="468" rx="98" fill="none" stroke="url(#frameGold)" stroke-width="2.5" />
+  <rect x="8" y="8" width="496" height="496" rx="112" fill="none" stroke="#29241b" stroke-width="2" />
+</svg>

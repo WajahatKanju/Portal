@@ -1,0 +1,30 @@
+/* Qaf polish: small, optional touches. To switch all of it off, remove the import in +layout.svelte. */
+::selection {
+	background: color-mix(in srgb, var(--primary) 35%, transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	html {
+		scroll-behavior: smooth;
+	}
+	.nav .brand b {
+		display: inline-block;
+		animation: brand-glow 4s ease-in-out infinite;
+	}
+	@keyframes brand-glow {
+		50% {
+			text-shadow: 0 0 12px color-mix(in srgb, var(--primary) 70%, transparent);
+			transform: rotate(45deg) scale(1.08);
+		}
+	}
+	.card {
+		transition: transform 0.28s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.28s;
+	}
+	.card:hover {
+		transform: translateY(-2px);
+		box-shadow: 0 14px 34px -16px color-mix(in srgb, var(--primary) 55%, transparent);
+	}
+	.btn:active:not(:disabled) {
+		transform: scale(0.97);
+	}
+}

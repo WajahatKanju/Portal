@@ -6,6 +6,7 @@
 	import { createIamClient } from '../lib/iam/client';
 	import './portal.css';
 	import './motion.css';
+	import './polish.css';
 	import GoldCursor from '../lib/ui/GoldCursor.svelte';
 
 	type NavOwner = { name: string | null } | null;
