@@ -1,482 +1,805 @@
-================================================================================
-THE UNIFIED PORTAL — FULL ARCHITECTURE DOCUMENT
-================================================================================
-Generated: 2026-12-10
-Workspace: /data/POS
-
-Purpose: Single self-contained document for building the unified shop management
-portal at portal.wajahatkanju.com. One web page where a shop owner logs in,
-manages their shop, connects their C++ POS with one claim code, and sees sales
-and WhatsApp messages flow in real time.
-
-This document contains ALL file names, interfaces, database schemas, and code
-context. You do not need to open any other repository to build this.
-
-================================================================================
-SECTION 0 — GIT STATUS (ALL CLEAN)
-================================================================================
-
-Repo              Remote                                          Branch  Commit
-─────────────────────────────────────────────────────────────────────────────
-server/sync       git@github.com:WajahatKanju/sync.git            main    75486d0
-server/platform   git@github.com:WajahatKanju/platform.git        dev     c78249a
-server/portal     git@github.com:WajahatKanju/Portal.git          main    661667a
-desktop           (no remote)                                     dev     87da165
-
-Server/sync endpoints (LIVE on 212.85.25.112:8081):
-  GET  /healthz                              → {"data":{"status":"ok"},"ok":true}
-  POST /v1/shops                             → Create shop, returns shop_id + storefront_url
-  GET  /v1/shops/:shop_id                    → Returns linked status + storefront_url
-  POST /v1/sync/push                         → POS pushes sales events
-
-Server/platform endpoints (LIVE via edge 8090):
-  POST /v1/shops                             → Create shop (owner session)
-  GET  /v1/tenants/:id                       → Tenant + shops list
-  POST /v1/shops/:id/installation-claim-codes → Issue POS claim code
-  POST /v1/installations/redeem-claim-code   → POS redeems claim code (no cookie)
-  POST /v1/sign-in                           → IAM sign in
-  GET  /pos/v1/tenant-by-phone?phone=        → Resolve phone → tenantId
-
-Portal live (dev): http://localhost:5173  (npm run dev starts mock sync + mock IAM + portal)
-Portal via edge:   http://localhost:8090   (npm run dev:stack starts IAM + Platform + Sync + Edge + Portal)
-
-================================================================================
-SECTION 1 — WHAT IS DONE (COMPLETED WORK)
-================================================================================
-
-Phase 0 — Portal Authentication ✅ (BUILT, committed, 170 tests pass)
-Portal does NOT manage its own passwords/SMS. It delegates all authentication
-to IAM through the edge (Caddy), which fronts IAM + Platform + Sync.
-
-Files (all committed, all tests pass):
-- src/routes/login/+page.svelte — Login page (IamLoginFlow component)
-- src/lib/iam/ui/IamLoginFlow.svelte — Phone step → password step → optional TOTP
-- src/lib/auth/ui/PhoneStep.svelte — E.164 phone entry with country picker
-- src/lib/iam/ui/PasswordStep.svelte — Password + authenticator code
-- src/lib/auth/ui/login.css — Luxury gold/dark theme, shake/fade animations
-- src/lib/auth/phone.ts — normalizePhone(), maskPhone() (E.164)
-- src/lib/auth/phone-format.ts — Live typing format, country detection
-- src/lib/auth/client.ts — Shared Result/Sent/Failure types
-- src/lib/auth/guard.ts — Route redirect logic (login ↔ dashboard)
-- src/lib/auth/redirect.ts — safeNext() for post-login target
-- src/lib/auth/hooks.ts — attachOwner(), guardRequest(), markPrivate()
-- src/lib/auth/types.ts — Owner { tenantId, assurance }
-- src/lib/iam/client.ts — createIamClient() — tenantByPhone(), signIn(), session(), logout()
-- src/lib/iam/platform.ts — createPlatformClient() — tenant() lookup
-- src/lib/iam/runtime.ts — getEdgeUrl() — resolves EDGE_URL env var
-- src/lib/iam/config.ts — edgeUrl() — validates EDGE_URL
-- src/lib/iam/nav.ts — navOwner() — gets shop name from Platform
-- src/hooks.server.ts — attachOwner + guardRequest + markPrivate per request
-- src/routes/+layout.server.ts — navOwner() loads owner name from Platform
-- src/routes/+layout.svelte — Sticky nav, theme toggle, Sign in / Sign out
-- dev/mock-iam/server.ts — Mock IAM + Platform edge on port 8082
-- dev/mock-iam/handler.ts — OWNERS (2 test owners), PASSWORD, TOTP_CODE
-- dev/mock-sync/ — Mock sync server on port 8081
-- E2E tests: e2e/auth.ts, e2e/route-protection.spec.ts
-- E2E tests: e2e/create-storefront.spec.ts, e2e/dashboard.spec.ts
-- Auth smoke script: scripts/auth-smoke.sh — curl-based auth flow test
-- Dev scripts: scripts/dev-full.sh, scripts/dev-edge.sh, scripts/dev-real.sh,
-  scripts/dev-stack.sh (starts IAM + messaging + platform + sync + edge + portal)
-- Deploy: deploy/Caddyfile.edge — edge in front of IAM + Platform + Sync + Portal
-
-Phase B — Portal Shop Creation & Listing ✅ (BUILT)
-Shop listing via Platform:
-- src/routes/shops/+page.svelte — Shop list UI (monogram, name, status badge, main shop)
-- src/routes/shops/+page.server.ts — Calls Platform tenant() via edge, returns shop list
-- src/lib/shop/list.ts — loadShopList() — calls Platform tenant(), sorts shops (main first)
-- src/routes/shops/[id]/+page.svelte — Shop detail: claim code generation, copy button
-- src/routes/shops/[id]/+page.server.ts — Loads shop from Platform, issues claim code via
-  Platform's /v1/shops/:id/installation-claim-codes endpoint
-- src/lib/shop/claim.ts — issueClaimCode() — POST to Platform's claim-code endpoint
-- src/lib/shop/domain.ts — Pure shop rules (validation, draft, previewSlug, initials)
-- src/lib/shop/claim.test.ts — Claim code tests
-- src/lib/shop/list.test.ts — Shop list tests
-
-Shop creation via Platform ✅ (BUILT)
-- src/routes/create-storefront/+page.svelte — Creates shop via Platform (not sync)
-- src/routes/create-storefront/+page.server.ts — createShopViaPlatform() POSTs to
-  Platform /v1/shops with idempotency key, redirects to /shops/:shop_id on success
-- src/lib/shop/create.ts — createShopViaPlatform() — full creation logic with retries
-
-Phase C — Portal Polish ✅ (BUILT)
-- src/routes/portal.css — Luxury gold/dark theme, CSS nesting, Plus Jakarta Sans
-- src/routes/motion.css — Animation keyframes (fade-up, scale-in, pulse-ring, pop)
-- src/routes/polish.css — Polish-specific styling
-
-Phase 4 — POS → Portal Linking ✅ (BUILT & COMMITTED)
-- src/application/PortalLink.h — QObject declaration with linkWithClaimCode()
-- src/application/PortalLink.cpp — QObject singleton: links terminal to shop_id,
-  pushes completed sales to /v1/sync/push, retries offline, linkWithClaimCode()
-- src/application/PortalClaim.h — Portal claim data model header-only
-- src/presentation/qml/LinkStorefront.qml — paste claim code, validate via
-  POST /v1/shops/:id/link via portal, show link status
-- src/presentation/qml/screens/LinkStorefrontTab.qml — Settings tab version
-- src/main.cpp — exposes portalLink context property to QML
-- src/presentation/viewmodel/CheckoutViewModel.cpp — enqueueSale() on successful checkout
-- src/presentation/qml/screens/SettingsScreen.qml — adds "Link to Storefront" page +
-  sidebar group
-- cmake/Libraries.cmake — PortalLink.cpp in pos_application
-- QSettings keys: terminal/shop/portal_shop_id, terminal/shop/portal_pending,
-  portal_sync_url, portal_api_key
-- Build verified: pos_app and pos_gui_e2e link cleanly, all tests pass
-
-================================================================================
-SECTION 2 — WHAT IS NOT DONE (REMAINING WORK)
-================================================================================
-
-PHASE D — Dashboard Shows Live Data (NOT YET DONE)
-Shop detail page currently shows shop name + claim code. It does NOT show:
-- Recent sales (from Sync shop_feed_events / shop_monitor_sales)
-- Recent WhatsApp messages (from Sync shop_notification_handoffs)
-
-TODO:
-  [ ] Create Portal endpoint GET /v1/shops/:id/sales — reads Sync shop_feed_events
-  [ ] Create Portal endpoint GET /v1/shops/:id/messages — reads Sync shop_notification_handoffs
-  [ ] Update src/routes/shops/[id]/+page.svelte — add "Recent Sales" + "Recent WhatsApp Messages" sections
-  [ ] Update link badge to show real-time linked/unlinked status
-
-PHASE E — PIN Reset from Portal (NOT YET DONE)
-Owner wants to reset POS PINs from Portal. Platform has
-src/application/command/reset_account.go but Portal does not call it.
-
-TODO:
-  [ ] Create Portal endpoint POST /v1/shops/:id/reset-pin — calls Platform reset endpoint
-  [ ] Add PIN reset UI to shop detail page
-
-PHASE E2 — WhatsApp Message Status from Portal (NOT YET DONE)
-Portal should show WhatsApp message status per shop (from Sync shop_notification_handoffs).
-
-TODO:
-  [ ] Update dashboard [shopId] page — "Recent WhatsApp Messages" section
-
-PHASE E3 — Saga Orchestration (DOCUMENTED)
-  [ ] Document the saga chain explicitly (see Section 7)
-
-PHASE E4 — Production Deploy (NOT YET DONE)
-  [ ] Docker build and deploy Portal to VPS
-  [ ] Caddy reverse proxy: portal.wajahatkanju.com → portal (port 3000)
-  [ ] End-to-end test: create shop in Portal → copy claim code → paste in POS →
-      make sale → see in Portal dashboard
-
-================================================================================
-SECTION 3 — EXACT CODE CONTEXT (COPY-PASTE READY)
-================================================================================
-
-3.1 EXISTING FILES YOU WILL TOUCH (do not rewrite, just modify)
-
-src/routes/create-storefront/+page.svelte
-  - Already wired: createShopViaPlatform() POSTs to Platform /v1/shops
-    with idempotency key, redirects to /shops/:shop_id on success
-
-src/routes/dashboard/[shopId]/+page.svelte
-  - Currently shows shop name, storefront URL, link badge, auto-refresh
-  - Change: add "Recent Sales" section
-  - Add "Recent WhatsApp Messages" section
-
-src/lib/sync-client.ts
-  - Already has linkShop() as class method
-  - Add: listShops(), getShopSales(shopId), getShopMessages(shopId)
-
-3.2 NEW FILES YOU CREATE IN PORTAL
-
-src/lib/shop/platform-client.ts
-  - EXISTS: createPlatformClient() — typed client to Platform APIs through edge
-  - Methods: tenant(tenantId) → returns TenantInfo { tenantId, displayName, status,
-    mainShopId, shops: TenantShop[] }
-  - Uses createIamClient() session cookie for auth (forwarded via cookies)
-
-src/routes/shops/+page.svelte — EXISTS
-src/routes/shops/+page.server.ts — EXISTS (calls loadShopList)
-src/routes/shops/[id]/+page.svelte — EXISTS (claim code UI)
-src/routes/shops/[id]/+page.server.ts — EXISTS (loads shop, issues claim code)
-src/routes/shops/[id]/link/+page.svelte — EXISTS (claim code + POS link form)
-src/routes/shops/[id]/link/+page.server.ts — EXISTS (issues claim code)
-
-3.3 EXISTING DESKTOP FILES YOU MODIFY
-
-src/presentation/qml/LinkStorefront.qml — EXISTS (claim code → Portal link)
-src/application/PortalLink.cpp — EXISTS (linkWithClaimCode() implemented)
-src/application/PortalLink.h — EXISTS (linkWithClaimCode() declared)
-src/application/PortalClaim.h — EXISTS (claim data model)
-
-================================================================================
-SECTION 4 — API CONTRACT (PORTAL → PLATFORM & SYNC)
-================================================================================
-
-4.1 Portal → Platform (through edge, using IAM session cookie)
-
-POST /v1/shops
-  Request: { name, domain_type: "subdomain"|"custom", domain? }
-  Auth: Cookie header forwarded from browser session
-  Response: { data: { shop_id, name, status, storefront_url }, ok: true }
-
-GET /v1/shops
-  Request: none
-  Auth: Cookie header forwarded from browser session
-  Response: { data: { shops: [ { id, name, status, storefront_url, linked } ],
-    ok: true }
-
-GET /v1/shops/:shop_id
-  Request: none
-  Auth: Cookie header forwarded from browser session
-  Response: { data: { shop_id, name, status, storefront_url, linked }, ok: true }
-
-POST /v1/shops/:shop_id/link
-  Request: { claim_code }
-  Auth: Cookie header forwarded from browser session
-  Response: { data: { linked: true, shop_id }, ok: true }
-
-POST /v1/shops/:id/installation-claim-codes
-  Request: none (cookie auth)
-  Response: { data: { claim_code: string, expires_at: string }, ok: true }
-
-POST /v1/installations/redeem-claim-code
-  Request: { claim_code: string }
-  Auth: NONE (POS calls directly)
-  Response: { data: { shop_id: string, installation_id: string }, ok: true }
-
-4.2 Portal → Sync (read-only, no auth cookie needed for public shop status)
-
-GET /v1/shops/:shop_id
-  Request: none
-  Response: { data: { shop_id, storefront_url, linked }, ok: true }
-
-GET /v1/shops/:shop_id/sales
-  Request: none
-  Response: { data: { sales: [ { order_id, total_minor, currency, occurred_at } ] },
-    ok: true }
-
-GET /v1/shops/:shop_id/messages
-  Request: none
-  Response: { data: { messages: [ { order_id, kind, state, dispatched_at } ] },
-    ok: true }
-
-POST /v1/shops/:shop_id/reset-pin
-  Request: { }
-  Auth: Cookie header forwarded from browser session
-  Response: { data: { reset: true }, ok: true }
-
-================================================================================
-SECTION 5 — PORTAL'S OWN DATABASE (SEPARATE FROM PLATFORM+SYNC)
-================================================================================
-
-Portal has NO claim code table. Claim codes live in Platform
-(portal/application/command/installation_claim_codes.go). Portal only
-caches the shop list temporarily for display.
-
-================================================================================
-SECTION 6 — STEP-BY-STEP IMPLEMENTATION PLAN (ORDERED)
-================================================================================
-
-PHASE A — Portal Authentication ✅ (COMPLETE)
-  [x] src/lib/auth/ — phone step, password step, TOTP, session, guards
-  [x] src/lib/iam/ — IAM client, Platform client, runtime, config
-  [x] src/hooks.server.ts — attachOwner, guardRequest, markPrivate
-  [x] src/routes/login/+page.svelte — IamLoginFlow
-  [x] src/routes/+layout.svelte — owner nav, sign out
-  [x] src/routes/+layout.server.ts — navOwner from Platform
-  [x] dev/mock-iam/ — mock IAM + Platform edge on port 8082
-  [x] e2e/route-protection.spec.ts — login redirects, protected pages, sign out
-  [x] e2e/auth.ts — signIn helper for Playwright
-  [x] .env.example — EDGE_URL, PUBLIC_SYNC_URL
-  [x] scripts/dev-full.sh, dev-edge.sh, dev-real.sh, dev-stack.sh
-  [x] scripts/auth-smoke.sh — curl-based auth flow test
-
-PHASE B — Shop Creation & Listing ✅ (BUILT)
-  [x] src/lib/shop/list.ts — loadShopList() via Platform tenant()
-  [x] src/lib/shop/claim.ts — issueClaimCode() via Platform claim-code endpoint
-  [x] src/routes/shops/+page.svelte — shop list UI
-  [x] src/routes/shops/+page.server.ts — list shops server logic
-  [x] src/routes/shops/[id]/+page.svelte — shop detail + claim code UI
-  [x] src/routes/shops/[id]/+page.server.ts — shop details + claim code action
-  [x] src/routes/create-storefront/+page.svelte — redirect to /shops/:id after create
-  [x] src/routes/create-storefront/+page.server.ts — createShopViaPlatform()
-
-PHASE C — One-Step POS Connection ✅ (BUILT)
-  [x] src/routes/shops/[id]/link/+page.svelte — claim code + POS link form
-  [x] src/routes/shops/[id]/link/+page.server.ts — claim code action
-  [x] Desktop LinkStorefront.qml — accept claim code, call Portal link endpoint
-  [x] PortalLink.cpp — linkWithClaimCode() method
-  [x] PortalLink.h — linkWithClaimCode() declared
-
-PHASE D — Dashboard Shows Live Data (Day 2-3)
-  [ ] Create GET /v1/shops/:id/sales — reads Sync shop_monitor_sales
-  [ ] Create GET /v1/shops/:id/messages — reads Sync shop_notification_handoffs
-  [ ] Update dashboard [shopId] page — "Recent Sales" + "Recent WhatsApp Messages"
-  [ ] Update link badge to show real-time linked/unlinked status
-
-PHASE E — PIN Reset from Portal (Day 3)
-  [ ] Create Portal endpoint POST /v1/shops/:id/reset-pin — calls Platform reset endpoint
-  [ ] Add PIN reset UI to shop detail page
-
-PHASE E2 — WhatsApp Message Status from Portal (Day 3)
-  [ ] Update dashboard [shopId] page — "Recent WhatsApp Messages" section
-
-PHASE E3 — Saga Orchestration (Documented)
-  [ ] Document the saga chain explicitly (see Section 7)
-
-PHASE E4 — Production Deploy
-  [ ] Docker build and deploy Portal to VPS
-  [ ] Caddy reverse proxy: portal.wajahatkanju.com → portal (port 3000)
-  [ ] End-to-end test: create shop in Portal → copy claim code → paste in POS →
-      make sale → see in Portal dashboard
-
-================================================================================
-SECTION 7 — SAGA: SINGLE ORCHESTRATED FLOW ACROSS IAM + PLATFORM + SYNC
-================================================================================
-
-The system must not be three independent services. It must be one saga:
-
-1. Shop owner signs in at portal.wajahatkanju.com (IAM authenticates via edge)
-2. Portal lists shops via Platform (edge forwards cookie)
-3. Portal creates shop via Platform ProvisionTenant (edge forwards cookie)
-4. Portal shows claim code via Platform claim-code endpoint
-5. POS pastes claim code → Portal /v1/shops/:id/link → Platform ClaimInstallation
-   → Sync RequestGrant → POS gets API key → POS is linked
-6. POS pushes sales via /v1/sync/push → Sync ingests → Shop feed events written
-7. Portal reads sales via GET /v1/shops/:id/sales from Sync shop_feed_events
-8. Portal reads WhatsApp messages via GET /v1/shops/:id/messages from Sync
-   shop_notification_handoffs
-9. Owner can reset PINs from Portal → Platform PIN reset endpoint (TODO)
-10. Owner can view WhatsApp notification status from Portal → Sync handoffs (TODO)
-
-The saga chain:
-```
-IAM (authenticate) → Platform (provision shop) → Sync (enroll device)
-   ↓              ↓                           ↓
-Portal ←─────────┴────────────────────────────┴── POS (push sales)
-```
-
-Each service owns its data:
-- IAM: owners, tenants, passwords, TOTP, sign-up, sign-in
-- Platform: shops, tenants, installations, claim codes, PIN management
-- Sync: event streams, notification handoffs, message jobs
-- Portal: the single UI that composes all three
-
-================================================================================
-SECTION 8 — FILE INVENTORY (EVERYTHING YOU TOUCH)
-================================================================================
-
-### New files in Portal:
-| File | Purpose |
-|------|---------|
-| src/routes/login/+page.svelte | Login page (IamLoginFlow) — EXISTS |
-| src/lib/iam/client.ts | IAM client (tenantByPhone, signIn, session, logout) — EXISTS |
-| src/lib/iam/platform.ts | Platform client (tenant) — EXISTS |
-| src/lib/iam/runtime.ts | getEdgeUrl() — EXISTS |
-| src/lib/iam/config.ts | edgeUrl() — EXISTS |
-| src/lib/iam/nav.ts | navOwner() — EXISTS |
-| src/lib/auth/hooks.ts | attachOwner, guardRequest, markPrivate — EXISTS |
-| src/hooks.server.ts | SvelteKit handle hook — EXISTS |
-| src/lib/shop/list.ts | loadShopList() — EXISTS |
-| src/lib/shop/claim.ts | issueClaimCode() — EXISTS |
-| src/lib/shop/create.ts | createShopViaPlatform() — EXISTS |
-| src/lib/shop/domain.ts | Pure shop rules — EXISTS |
-| src/lib/shop/gateway.ts | Anti-corruption layer UI ↔ server/sync — EXISTS |
-| src/lib/shop/registry.ts | localStorage saved shops — EXISTS |
-| src/lib/shop/monitor.ts | WebSocket client for sync feed — EXISTS |
-| src/lib/shop/monitor-access.ts | Permission check for live data — EXISTS |
-| src/routes/shops/+page.svelte | Shop list UI — EXISTS |
-| src/routes/shops/+page.server.ts | List shops server logic — EXISTS |
-| src/routes/shops/[id]/+page.svelte | Shop detail dashboard UI — EXISTS |
-| src/routes/shops/[id]/+page.server.ts | Shop details + claim code logic — EXISTS |
-| src/routes/shops/[id]/link/+page.svelte | Claim code display + POS link form — EXISTS |
-| src/routes/shops/[id]/link/+page.server.ts | Claim code action — EXISTS |
-| src/routes/create-storefront/+page.svelte | Create shop form — EXISTS |
-| src/routes/create-storefront/+page.server.ts | Create shop server logic — EXISTS |
-
-### Modified files in Portal:
-| File | Change |
-|------|---------|
-| src/lib/sync-client.ts | Added linkShop() method |
-
-### Modified files in Desktop POS:
-| File | Change |
-|------|---------|
-| src/application/PortalLink.cpp | linkWithClaimCode() method |
-| src/application/PortalLink.h | linkWithClaimCode() declared |
-| src/application/PortalClaim.h | Claim data model header |
-| src/presentation/qml/LinkStorefront.qml | Accept claim code instead of raw shop_id |
-| src/presentation/qml/screens/LinkStorefrontTab.qml | Settings tab version |
+# The Unified Portal: Developer Handbook
+
+Updated: 2026-12-10
+Workspace: `/data/POS`
+Production target: `portal.wajahatkanju.com`
 
 ---
 
-## 9. COMMANDS TO BUILD & TEST
+## Contents
+
+1. Start here
+2. What the product does
+3. How to read status marks
+4. Architecture and bounded contexts
+5. Glossary
+6. Repositories and layout
+7. Running the system
+8. Current status
+9. Flows and contracts
+10. Data model
+11. Code map
+12. Known defects
+13. Work queue (task cards)
+14. Testing
+15. Deployment
+16. Working rules
+17. Open questions
+18. Corrections to the previous document
+
+---
+
+## 1. Start here
+
+If you are new, do this:
+
+1. Read sections 2, 4 and 8.
+2. Run the mock stack (section 7).
+3. Take **Task 1** in section 13. Everything about live sales depends on it.
+
+The single most important fact: **sales made on a linked POS probably do not reach Portal yet.** The POS sends them to one pipeline and Portal reads from another. Details are in section 9.4.
+
+You will need access to the other repositories (`sync`, `platform`, desktop POS) for several tasks. This handbook does not replace their source.
+
+---
+
+## 2. What the product does
+
+A shop owner:
+
+1. Signs in to Portal with phone, password and optionally an authenticator code (TOTP).
+2. Creates a shop.
+3. Generates a claim code for that shop.
+4. Pastes the code into the C++ POS, which receives its own API key.
+5. Sells at the till.
+6. Watches sales, stock and WhatsApp messages live in Portal.
+
+Steps 1 to 4 are built to varying degrees of confirmation. Step 6 depends on a gap in step 5.
+
+---
+
+## 3. How to read status marks
+
+| Mark        | Meaning                                          |
+| ----------- | ------------------------------------------------ |
+| **Code**    | Confirmed by reading the source. Not executed.   |
+| **Listed**  | The file or route exists. Contents not reviewed. |
+| **Claimed** | From the previous document. Not rechecked.       |
+| **Open**    | Missing, broken or unknown.                      |
+
+No tests were run while writing this handbook. Do not treat **Code** as "tested".
+
+---
+
+## 4. Architecture and bounded contexts
+
+```
+                 browser
+                    |
+                    v
+            +---------------+
+            | Edge (Caddy)  |
+            +---------------+
+             |     |     |  \
+             v     v     v   v
+           IAM Platform Sync Portal
+                         ^
+                         |
+                      C++ POS
+```
+
+The POS also calls Platform through the edge to link itself.
+
+| Context  | Owns                                                                | Publishes to others               |
+| -------- | ------------------------------------------------------------------- | --------------------------------- |
+| IAM      | Owners, tenants, passwords, TOTP, sessions                          | Sign-in and session               |
+| Platform | Shops, installations, claim codes, monitor access, PINs             | Shop and linking API              |
+| Sync     | Device event streams, shop feed, read models, notification handoffs | Monitor contract, ingest contract |
+| POS      | Orders, sales and stock at the till                                 | Events to Sync                    |
+| Portal   | Presentation only                                                   | Nothing                           |
+
+### Boundary rules
+
+- Portal never reads another context's database.
+- Portal never holds a Sync admin key or a device API key.
+- Portal adds no ownership rule of its own for live data. Sync asks Platform.
+- UI code reaches Sync's storefront API only through `gateway.ts` (the anti-corruption layer).
+- Each service stays the single authority for its own data.
+
+### Linking saga
+
+```
+Owner signs in (IAM)
+  -> creates shop (Platform)
+  -> issues claim code (Platform)
+  -> POS redeems code (Platform)
+  -> POS claims installation, receives API key
+  -> POS publishes events (Sync)
+  -> Owner watches (Sync monitor, authorized by Platform)
+```
+
+| Step fails                             | What happens today                          |
+| -------------------------------------- | ------------------------------------------- |
+| Claim code expired (410)               | POS clears progress and asks for a new code |
+| POS offline during redeem or claim     | Progress is kept; owner presses Link again  |
+| Claim returns 409, 429 or 5xx          | Progress is kept; owner presses Link again  |
+| POS offline during a sale              | Event is queued, retried every 60 seconds   |
+| Server rejects a sale batch (400, 422) | Batch is deleted (defect D2)                |
+
+---
+
+## 5. Glossary
+
+| Term         | Meaning                                                                   |
+| ------------ | ------------------------------------------------------------------------- |
+| Tenant       | The owner's account; holds one or more shops                              |
+| Shop         | One storefront or till location belonging to a tenant                     |
+| Installation | One linked POS computer                                                   |
+| Claim code   | Short-lived code (about 5 minutes) used to link a POS                     |
+| Host secret  | Random secret the POS creates to prove it started the link                |
+| Stream       | A named, ordered sequence of events                                       |
+| Shop feed    | Sync's pipeline behind the live monitor: `stock`, `sales`, `notification` |
+| Generation   | Identifies one authoritative history of a stream                          |
+| Position     | An event's sequence number in a stream                                    |
+| Projection   | Turning stored events into read tables                                    |
+| Handoff      | A WhatsApp message waiting for, or sent to, the messaging service         |
+| Minor units  | Money as an integer, for example paisa                                    |
+
+---
+
+## 6. Repositories and layout
+
+| Repo                      | Path                        | Remote                                     | Branch | Commit (Claimed) |
+| ------------------------- | --------------------------- | ------------------------------------------ | ------ | ---------------- |
+| Sync (Go, Postgres)       | `/data/POS/server/sync`     | `git@github.com:WajahatKanju/sync.git`     | main   | 75486d0          |
+| Platform (Go)             | `/data/POS/server/platform` | `git@github.com:WajahatKanju/platform.git` | dev    | c78249a          |
+| Portal (SvelteKit 5)      | `/data/POS/server/portal`   | `git@github.com:WajahatKanju/Portal.git`   | main   | 661667a          |
+| Desktop POS (C++/Qt, QML) | `/data/POS/desktop`         | none                                       | dev    | 87da165          |
+
+The desktop repository has no remote. Back it up before large changes.
+
+### Portal routes (Listed)
+
+```
+src/routes/
+  +layout.server.ts, +layout.svelte, +page.svelte
+  portal.css, motion.css, polish.css
+  login/+page.svelte
+  create-storefront/        +page.server.ts, +page.svelte, tests
+  shops/                    +page.server.ts, +page.svelte, test
+  shops/[id]/               +page.server.ts, +page.svelte, test
+  shops/[id]/link/          +page.server.ts, +page.svelte
+  dashboard/                +server.ts, server.test.ts
+  dashboard/[shopId]/       +page.svelte, test
+```
+
+---
+
+## 7. Running the system
+
+### Portal with mocks (best for UI work)
 
 ```bash
-# Portal dev (mock sync + mock IAM + portal together)
 cd /data/POS/server/portal
-npm run dev          # localhost:5173 portal + :8081 mock sync + :8082 mock IAM
+npm install
+npm run dev
+```
 
-# Full real stack (IAM 8084, messaging 8083, platform 8085, sync 8081,
-# edge 8090, portal 5173)
-npm run dev:stack    # bash scripts/dev-stack.sh
+| Service               | Port |
+| --------------------- | ---- |
+| Portal                | 5173 |
+| Mock Sync             | 8081 |
+| Mock IAM and Platform | 8082 |
 
-# Run portal tests
-npm run test         # Vitest (366 tests pass)
-npm run check        # TypeScript type check (0 errors)
-npm run build        # Production build
-npm run test:e2e     # Playwright E2E tests
+Mock owners (development only, Claimed):
 
-# Test server/sync endpoints (live on VPS)
+| Phone         | Password      | TOTP   |
+| ------------- | ------------- | ------ |
+| +923001234567 | correct-horse | none   |
+| +923451234567 | correct-horse | 123456 |
+
+Live data needs an MFA session when access is refused for a password-only one, so use the TOTP owner for monitor work.
+
+### Full stack
+
+```bash
+cd /data/POS/server/portal
+npm run dev:stack
+```
+
+| Service              | Port |
+| -------------------- | ---- |
+| Edge (open this one) | 8090 |
+| IAM                  | 8084 |
+| Messaging            | 8083 |
+| Platform             | 8085 |
+| Sync                 | 8081 |
+| Portal               | 5173 |
+
+The monitor WebSocket uses the page's own origin, so test live data through the edge at `http://localhost:8090`.
+
+### Desktop POS
+
+```bash
+cd /data/POS/desktop/build
+gmake -j$(nproc) pos_app
+```
+
+### Configuration
+
+| Name                            | Where         | Purpose               |
+| ------------------------------- | ------------- | --------------------- |
+| `EDGE_URL`                      | Portal server | Address of the edge   |
+| `PUBLIC_SYNC_URL`               | Portal client | Sync storefront API   |
+| `terminal/shop/portal_url`      | POS settings  | Edge used for linking |
+| `terminal/shop/portal_sync_url` | POS settings  | Sync base URL         |
+| `terminal/shop/portal_api_key`  | POS settings  | Device key            |
+| `terminal/shop/portal_shop_id`  | POS settings  | Linked shop           |
+| `terminal/shop/portal_pending`  | POS settings  | Unsent sale queue     |
+
+---
+
+## 8. Current status
+
+### Authentication
+
+| Item                                       | Status  |
+| ------------------------------------------ | ------- |
+| Phone, password, TOTP flow                 | Claimed |
+| Route guards, session hooks, safe redirect | Claimed |
+| Mock IAM                                   | Claimed |
+
+### Shops and claim codes
+
+| Item                                                                       | Status                   |
+| -------------------------------------------------------------------------- | ------------------------ |
+| Shop list, detail and link routes                                          | Listed                   |
+| Shop creation through Platform with idempotency key                        | Claimed                  |
+| Claim code issue                                                           | Claimed                  |
+| Sync storefront create and status (`POST /v1/shops`, `GET /v1/shops/{id}`) | Code (routes registered) |
+
+### POS linking
+
+| Item                                 | Status  |
+| ------------------------------------ | ------- |
+| Redeem and claim                     | Code    |
+| Resume after crash or offline        | Code    |
+| Sale queue (max 5000, batches of 20) | Code    |
+| Deterministic event ID per order     | Code    |
+| QML screens                          | Claimed |
+
+### Live data
+
+| Item                                     | Status                              |
+| ---------------------------------------- | ----------------------------------- |
+| Feed ingest, projection, reset, snapshot | Code                                |
+| Monitor authorization                    | Code                                |
+| `monitor.ts` and `monitor-access.ts`     | Code                                |
+| `MonitorPanel.svelte`                    | Listed; where it is mounted is Open |
+| WhatsApp history in snapshot             | Code                                |
+| WhatsApp history in Portal UI            | Open                                |
+| POS sales in the feed                    | **Open**                            |
+
+### Remaining
+
+| Item                                  | Status |
+| ------------------------------------- | ------ |
+| PIN reset                             | Open   |
+| Production deploy                     | Open   |
+| End-to-end test against real services | Open   |
+
+---
+
+## 9. Flows and contracts
+
+### 9.1 Portal to Platform (Claimed)
+
+These use the owner's session cookie, forwarded by the server.
+
+| Method and path                                | Purpose                 |
+| ---------------------------------------------- | ----------------------- |
+| `POST /v1/sign-in`                             | IAM sign in             |
+| `GET /pos/v1/tenant-by-phone?phone=`           | Resolve phone to tenant |
+| `GET /v1/tenants/{id}`                         | Tenant and its shops    |
+| `POST /v1/shops`                               | Create shop             |
+| `POST /v1/shops/{id}/installation-claim-codes` | Issue claim code        |
+
+The previous document also listed `GET /v1/shops`, `POST /v1/shops/{id}/link` and `POST /v1/shops/{id}/reset-pin`. Confirm they exist before using them.
+
+### 9.2 POS linking (Code)
+
+No browser cookie is involved.
+
+**Step A: redeem**
+
+```
+POST {portal}/v1/installations/redeem-claim-code
+{ "claim_code": "...", "request_secret": "..." }
+```
+
+The POS reads `installation_id`, `shop_id`, and `shop_name` or `name`.
+
+**Step B: claim**
+
+```
+POST {portal}/v1/installations/{installation_id}/claim
+Idempotency-Key: <uuid>
+{ "request_secret": "..." }
+```
+
+The POS reads `api_key`. It is delivered once and written to disk immediately.
+
+The code accepts replies wrapped in `data` or unwrapped.
+
+| Status        | Redeem                     | Claim             |
+| ------------- | -------------------------- | ----------------- |
+| No network    | keep progress              | keep progress     |
+| 400, 403, 404 | discard                    | discard           |
+| 409           | discard ("already linked") | keep progress     |
+| 410           | discard (expired)          | discard (expired) |
+| 429, 5xx      | keep progress              | keep progress     |
+
+### 9.3 Sale push from the POS (Code)
+
+```
+POST {sync}/v1/sync/push
+X-API-Key: <device key>
+
+{
+  "stream": "ordering",
+  "events": [
+    {
+      "event_id": "<uuid v5 of shop|session|order>",
+      "event_type": "sale.completed",
+      "payload": {
+        "shop_id": "...",
+        "order_id": "...",
+        "session_id": "...",
+        "total_minor": 12500,
+        "currency": "PKR",
+        "occurred_at": "2026-12-10T15:00:00.000Z"
+      }
+    }
+  ]
+}
+```
+
+Values are illustrative; the structure is from `PortalLink.cpp`. Whether the server accepts exactly this shape is **Open** (the push handler was not read).
+
+### 9.4 The sales gap
+
+```
+POS --HTTP push, stream "ordering"--> device event store      (ends here?)
+
+??? --WebSocket ingest, stream "sales"--> shop_feed_events
+                                            -> shop_monitor_sales
+                                               -> monitor snapshot -> Portal
+```
+
+Evidence:
+
+- The shop feed accepts only `stock`, `sales`, `notification`.
+- All SQL touching `shop_feed_events` is in `shop_feed.go`, and inserts happen in `Ingest`.
+- `Ingest` is called from the WebSocket handler `handleShopIngest`.
+- Searches for `"ordering"`, `"sales"` and `sale.completed` showed no translation between them.
+
+Not yet checked: the push handler, and any other publisher in the POS code.
+
+### 9.5 Shop feed ingest (Code)
+
+- Handler: `handleShopIngest`, subprotocol capability `durable-ingest`.
+- Route path: **Open** (see `server.go`).
+- Header: `X-API-Key`. The frame scope must match the key's tenant and shop.
+- Client frames: `batch` and `reset`.
+- Server frames: `ack`, `resume`, `reset`.
+- Idle connections are re-authorized at least every 15 seconds.
+
+Rules:
+
+1. The next new event must be at position `accepted + 1`.
+2. Resending an identical event is harmless.
+3. Reusing a position with different content is a conflict.
+4. One installation owns each stream.
+5. A new installation can take over once the old one is revoked.
+6. A reset deletes that stream's events and its stock or sales read model.
+7. Projection runs separately, up to 100 events at a time.
+
+Batch and event payload formats: **Open** (see `application/shopfeed/feed.go`).
+
+### 9.6 Live monitor (Code)
+
+**Scope check**
+
+```
+GET /v1/sync/monitor/scope?shop={id}
+-> { tenant, shop, stream }   (inside "data")
+```
+
+| Result                         | Portal state  |
+| ------------------------------ | ------------- |
+| 401                            | `signed_out`  |
+| 403 with password-only session | `needs_mfa`   |
+| 403 otherwise                  | `denied`      |
+| Other errors or bad body       | `unavailable` |
+
+**Socket**
+
+- Path: `/v1/sync/monitor/ws?shop={id}`
+- Subprotocol: `pos.terminal.v1`
+- Every frame has `version: 1` and `type`.
+- Client sends `hello`, `subscribe`, `ack`.
+- Server sends `welcome`, `snapshot`, `reset`.
+- Close code 1008 is final; other closes retry with backoff (1s up to 20s).
+
+**Snapshot fields read by Portal**
+
+| Wire field                                                    | Portal field                                   |
+| ------------------------------------------------------------- | ---------------------------------------------- |
+| `status`                                                      | `status`: `live`, `catching-up`, `last-synced` |
+| `recent_sales[].order_id`                                     | `orderId`                                      |
+| `recent_sales[].currency`                                     | `currency`                                     |
+| `recent_sales[].total_minor` (string)                         | `totalMinor`                                   |
+| `recent_sales[].occurred_at` (not in confirmed contract)      | `occurredAt`                                   |
+| `stock[].sku`, `location`, `on_hand`, `reserved`, `available` | same, camelCase                                |
+| `sales_totals_minor`                                          | `totalsMinor`                                  |
+| `last_seen_at`, `as_of`                                       | `lastSeenAt`, `asOf`                           |
+
+Limits: 50 sales, 250 stock rows, 20 notifications. Totals cover all stored sales, not only today, so label them correctly in the UI.
+
+Sync forwards only a `Bearer` token or the `__Host-iam-session` cookie to Platform.
+
+### 9.7 WhatsApp notifications (Code)
+
+1. A `notification` stream event becomes a row in `shop_notification_handoffs`.
+2. Sync sends it to the messaging service (`POST /v1/shop-notifications`).
+3. Status is polled with `GET /v1/shop-notifications/{jobID}`.
+4. The newest 20 appear in the monitor snapshot.
+
+Kinds referenced in code include `order_confirmation`, `ready_for_pickup`, `fulfilled` and `cancelled`. A later cancellation supersedes pending messages for the same order.
+
+Snapshot JSON field names: **Open**. Read the `Notification` type before writing the parser.
+
+### 9.8 Admin routes (Code, not for Portal)
+
+`/v1/admin/enroll`, `/v1/admin/enrollment/metrics`, `/v1/admin/enrollment/recover`, `/v1/admin/revoke`, and `/v1/admin/shop-notifications` (list, audit, retry). All need the admin key.
+
+---
+
+## 10. Data model (Sync)
+
+Columns below are those seen in queries. The migrations are the authority: `0003_shop_feed.sql`, `0004_shop_notification_dispatch.sql`, `0008_shop_notification_recent.sql`.
+
+| Table                        | Columns seen                                                                                                                                  | Role                      |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| `shop_feed_streams`          | tenant_id, shop_id, stream, installation_id, generation, ingested, projected, reported_head, last_seen_at                                     | One checkpoint per stream |
+| `shop_feed_events`           | tenant_id, shop_id, stream, position, event_id, occurred_at, fingerprint, payload                                                             | Accepted events           |
+| `shop_monitor_sales`         | tenant_id, shop_id, order_id, occurred_at, payload                                                                                            | Sales read model          |
+| `shop_monitor_stock`         | tenant_id, shop_id, sku, location, occurred_at, payload                                                                                       | Stock read model          |
+| `shop_notification_handoffs` | tenant_id, shop_id, event_id, position, order_id, kind, state, expires_at, dispatched_at, job_id, attempts, next_attempt, last_error, payload | Message delivery          |
+| `sync_credentials`           | installation_id, tenant_id, shop_id, status                                                                                                   | Device keys               |
+
+Portal has no claim code table. Claim codes belong to Platform.
+
+---
+
+## 11. Code map
+
+### Portal
+
+| File                              | Responsibility                                 | Status  |
+| --------------------------------- | ---------------------------------------------- | ------- |
+| `src/lib/shop/monitor.ts`         | Socket client, snapshot parser, money format   | Code    |
+| `src/lib/shop/monitor-access.ts`  | Server-side permission check                   | Code    |
+| `src/lib/shop/gateway.ts`         | Anti-corruption layer over Sync storefront API | Code    |
+| `src/lib/ui/MonitorPanel.svelte`  | Live panel                                     | Listed  |
+| `src/lib/shop/domain.ts`          | Pure shop rules                                | Claimed |
+| `src/lib/shop/create.ts`          | Create shop through Platform                   | Claimed |
+| `src/lib/shop/claim.ts`           | Issue claim code                               | Claimed |
+| `src/lib/shop/list.ts`            | Load and sort shops                            | Claimed |
+| `src/lib/shop/registry.ts`        | Shops saved in the browser                     | Claimed |
+| `src/lib/sync-client.ts`          | Sync HTTP client                               | Claimed |
+| `src/lib/iam/*`                   | IAM and Platform clients, edge config          | Claimed |
+| `src/lib/auth/*`                  | Sign-in UI, guards, phone formatting           | Claimed |
+| `src/hooks.server.ts`             | Attach owner, guard, mark private              | Claimed |
+| `dev/mock-iam/`, `dev/mock-sync/` | Local mocks                                    | Claimed |
+| `deploy/Caddyfile.edge`           | Edge configuration                             | Claimed |
+
+### Sync
+
+| File                                                             | Responsibility                      | Status |
+| ---------------------------------------------------------------- | ----------------------------------- | ------ |
+| `infrastructure/transport/https/server.go`                       | Route registration                  | Listed |
+| `infrastructure/transport/https/shop_feed.go`                    | Ingest and monitor handlers         | Code   |
+| `infrastructure/transport/https/storefront.go`                   | Storefront routes                   | Listed |
+| `infrastructure/persistence/postgres/shop_feed.go`               | Ingest, projection, reset, snapshot | Code   |
+| `infrastructure/persistence/postgres/shop_feed_notifications.go` | Recent messages                     | Code   |
+| `infrastructure/persistence/postgres/shop_notifications.go`      | Delivery state                      | Listed |
+| `application/shopfeed/feed.go`                                   | Streams, batch decoding, types      | Listed |
+| `application/shopnotify/messaging.go`                            | Messaging client                    | Listed |
+
+### Desktop
+
+| File                                                 | Responsibility          | Status        |
+| ---------------------------------------------------- | ----------------------- | ------------- |
+| `src/application/PortalLink.cpp`, `.h`               | Linking and sale queue  | Code (`.cpp`) |
+| `src/application/PortalClaim.h`                      | Code and secret helpers | Listed        |
+| `src/presentation/viewmodel/CheckoutViewModel.cpp`   | Calls `enqueueSale()`   | Claimed       |
+| `src/presentation/qml/LinkStorefront.qml`            | Link screen             | Claimed       |
+| `src/presentation/qml/screens/LinkStorefrontTab.qml` | Settings tab            | Claimed       |
+| `cmake/Libraries.cmake`                              | Builds `PortalLink.cpp` | Claimed       |
+
+---
+
+## 12. Known defects
+
+| ID  | Defect                                                                      | Severity                             |
+| --- | --------------------------------------------------------------------------- | ------------------------------------ |
+| D0  | POS sales do not appear to reach the shop feed                              | Blocks the product                   |
+| D1  | Default Sync URL is plain HTTP on an IP address                             | Security                             |
+| D2  | A 400 or 422 deletes up to 20 sales                                         | Data loss                            |
+| D3  | `lookup()` shows "linked" without an API key                                | Misleading; sales never send         |
+| D4  | `unlink()` keeps queued sales, which are later sent with the new shop's key | Data integrity                       |
+| D5  | Portal ignores WhatsApp history                                             | Missing feature                      |
+| D6  | Two competing shop pages                                                    | Confusion                            |
+| D7  | POS sends `total_minor` as a number; Portal accepts only a string           | Risk if the feed reuses this payload |
+
+---
+
+## 13. Work queue
+
+Take tasks in order. Write a failing test before each fix.
+
+### Task 1: Confirm and close the sales gap (D0, D7)
+
+**Investigate**
+
+```bash
+cd /data/POS/server/sync
+cat application/shopfeed/feed.go
+cat infrastructure/transport/https/server.go
+grep -rl 'func (s \*Server) handlePush' . | xargs cat
+grep -rnE '\.Ingest\(|handleShopIngest' --include='*.go' . | grep -v _test
+grep -rnE 'durable-ingest|wsprotocol\.Ingest' /data/POS --include='*.go' --include='*.cpp' --include='*.h'
+```
+
+**Decide**
+
+| Option                                     | For                                    | Against                                            |
+| ------------------------------------------ | -------------------------------------- | -------------------------------------------------- |
+| A. POS publishes to the `sales` feed       | Uses the contract Sync already defines | POS must track position, generation and reconnects |
+| B. Sync translates `ordering` into `sales` | Little POS change                      | Couples two contexts inside Sync                   |
+
+If a publisher already exists in the POS code, use it and drop both options.
+
+**Done when**
+
+- A sale on a linked POS appears in the monitor.
+- Resending it does not duplicate it.
+- A sale made offline appears after reconnecting.
+
+### Task 2: Stop losing rejected sales (D2)
+
+File: `src/application/PortalLink.cpp`
+
+Add beside the other keys:
+
+```cpp
+constexpr auto kRejected = "terminal/shop/portal_rejected";
+```
+
+In `flush()`, **before**:
+
+```cpp
+        if (!drop) return;
+        QJsonArray rest;
+```
+
+**After**:
+
+```cpp
+        if (!drop) return;
+        if (status == 400 || status == 422) {
+            QSettings s;
+            auto rejected = QJsonDocument::fromJson(s.value(kRejected).toByteArray()).array();
+            for (const auto &e : std::as_const(m_pending))
+                if (ids.contains(e.toObject().value("event_id").toString())) rejected.append(e);
+            s.setValue(kRejected, QJsonDocument(rejected).toJson(QJsonDocument::Compact));
+        }
+        QJsonArray rest;
+```
+
+**Done when:** a rejected batch is removed from the queue but kept under `portal_rejected`.
+
+### Task 3: Never send one shop's sales with another's key (D4)
+
+In `flush()`, **before**:
+
+```cpp
+    for (int i = 0; i < m_pending.size() && i < kBatch; ++i) {
+        batch.append(m_pending.at(i));
+        ids.insert(m_pending.at(i).toObject().value("event_id").toString());
+    }
+```
+
+**After**:
+
+```cpp
+    const QString shop = shopId();
+    for (int i = 0; i < m_pending.size() && batch.size() < kBatch; ++i) {
+        const auto event = m_pending.at(i).toObject();
+        if (event.value("payload").toObject().value("shop_id").toString() != shop) continue;
+        batch.append(event);
+        ids.insert(event.value("event_id").toString());
+    }
+    if (batch.isEmpty()) return;
+```
+
+**Done when:** after relinking to shop B, queued sales for shop A stay queued and are not sent.
+
+### Task 4: Remove the false "linked" path (D3, D6)
+
+```bash
+grep -rn 'portalLink\.' /data/POS/desktop/src/presentation/qml
+grep -rn '/dashboard' /data/POS/server/portal/src
+grep -rn 'MonitorPanel' /data/POS/server/portal/src
+```
+
+- Make claim codes the only way to link.
+- Remove `lookup()` once no screen calls it.
+- Keep `/shops/[id]`; redirect `/dashboard/[shopId]` to it.
+- Make sure `/shops/[id]` mounts the monitor panel.
+
+**Done when:** no screen asks for a Shop ID, and "POS linked" always means a key exists.
+
+### Task 5: Use HTTPS (D1)
+
+First check:
+
+```bash
+curl https://sync.wajahatkanju.com/healthz
+```
+
+Only if that succeeds, change `PortalLink.cpp`.
+
+**Before**:
+
+```cpp
+constexpr auto kDefaultBase = "http://212.85.25.112:8081";
+```
+
+**After**:
+
+```cpp
+constexpr auto kDefaultBase = "https://sync.wajahatkanju.com";
+```
+
+Also migrate any saved `portal_sync_url`, and replace keys that were sent over HTTP.
+
+**Done when:** no device traffic uses plain HTTP outside local development.
+
+### Task 6: Show WhatsApp messages (D5)
+
+1. Read the `Notification` type and the snapshot's JSON tag in the `shopfeed` package.
+2. Add a failing `parseSnapshot` test in `monitor.test.ts` using those exact names.
+3. Extend `MonitorSnapshot` and the parser; drop malformed rows.
+4. Add a messages list to `MonitorPanel.svelte`, matching the existing theme.
+
+**Done when:** a message moves from queued to sent on screen without a refresh.
+
+### Task 7: PIN reset
+
+1. Read Platform's `src/application/command/reset_account.go`.
+2. Confirm it resets a **POS PIN**, not an owner account.
+3. Confirm which employee is targeted and who is allowed.
+4. Only then design the endpoint and UI.
+
+**Done when:** an authorized owner can reset one PIN, and others are refused.
+
+### Task 8: Deploy and accept
+
+See sections 14 and 15.
+
+---
+
+## 14. Testing
+
+### Automated
+
+```bash
+cd /data/POS/server/portal
+npm run check
+npm run test
+npm run build
+npx playwright test --headed
+
+cd /data/POS/server/sync
+go test ./...
+
+cd /data/POS/desktop/build
+gmake -j$(nproc) pos_app
+```
+
+Some Sync integration tests use Postgres; check their setup before reading a skip as a pass.
+
+The previous document gave two Portal test counts (170 and 366). Record the real one after running.
+
+### Smoke checks
+
+```bash
+cd /data/POS/server/portal
+bash scripts/auth-smoke.sh
 curl http://212.85.25.112:8081/healthz
+```
 
-# Build desktop POS
-cd /data/POS/desktop/build && gmake -j$(nproc) pos_app
+### End-to-end acceptance
 
-# Portal production deploy
+1. Sign in with phone, password and TOTP.
+2. Create a shop and open `/shops/<shop_id>`.
+3. Generate a claim code.
+4. Paste it into POS, Settings, Link to Storefront.
+5. Complete a sale.
+6. The sale appears without a refresh.
+7. The WhatsApp message appears and moves to sent.
+8. Disconnect the POS, sell, reconnect: the sale appears exactly once.
+9. A different owner cannot open this shop's live data.
+
+---
+
+## 15. Deployment (Open)
+
+```bash
 cd /data/POS/server/portal
 PUBLIC_SYNC_URL=https://sync.wajahatkanju.com docker compose up -d --build
-
-# Auth smoke test (dev)
-bash scripts/auth-smoke.sh
 ```
 
----
+Before going live:
 
-## 10. END-TO-END TEST (THE MAGIC MOMENT)
+- [ ] DNS for `portal.wajahatkanju.com`
+- [ ] Caddy proxies it to Portal (port 3000) and routes API paths to the right services
+- [ ] WebSocket upgrade works for `/v1/sync/monitor/ws`
+- [ ] `EDGE_URL` and `PUBLIC_SYNC_URL` set for production
+- [ ] Database backup taken
+- [ ] Rollback plan written
+- [ ] Acceptance list passed
 
-1. Open `http://localhost:5173/login` (or `http://localhost:8090/login` via edge)
-2. Enter phone `+923001234567`, password `correct-horse` → logged in
-   (mock owners: +923001234567 / correct-horse / no TOTP;
-    +923451234567 / correct-horse / TOTP 123456)
-3. Click "Create Shop" → enter "Wajahat's General Store" → shop created
-4. Dashboard shows shop + "Connect POS" button → click → shows claim code "ABC-123-XYZ"
-5. Open POS desktop app → Settings → Link to Storefront → paste "ABC-123-XYZ" → click Link
-6. POS badge shows "Linked to Wajahat's General Store"
-7. Make a sale on POS → complete checkout
-8. Open Portal dashboard at `/shops/<shop_id>` → sale appears in "Recent Sales"
+Do not disturb existing shops, WhatsApp sessions or Sync credentials.
 
 ---
 
-## 11. GIT STATUS
+## 16. Working rules
 
-| Repo | Remote | Branch | Commit |
-|------|--------|--------|--------|
-| server/sync | git@github.com:WajahatKanju/sync.git | main | 75486d0 |
-| server/platform | git@github.com:WajahatKanju/platform.git | dev | c78249a |
-| server/portal | git@github.com:WajahatKanju/Portal.git | main | 661667a |
-| desktop | (no remote) | dev | 87da165 |
-
-All repos are clean — no uncommitted changes.
+- **Domain first.** Keep business rules in pure modules, away from UI and transport.
+- **Respect boundaries.** Consume published contracts; translate at the edge of your context.
+- **Never guess** backend field names or behavior. Read the type or ask.
+- **Test first.** A failing test, the smallest change, then clean up.
+- **Small functions, clear names, one reason to change.**
+- **Small edits.** Change what the task needs; avoid rewriting whole files.
+- **Money** is integer minor units. Never use floating point for arithmetic.
+- **Secrets** never go into the repository, logs or pasted output.
+- **UI** keeps the existing theme; check visual changes in a real browser.
 
 ---
 
-## 12. YOUR FIRST COMMIT
+## 17. Open questions
 
-Start with Phase D: Dashboard shows live data. Create the sales and messages endpoints:
+1. Does anything already publish to the `sales` or `stock` feed?
+2. What does the push handler accept for `ordering` events?
+3. What is the ingest socket's route path?
+4. What are the notification JSON field names?
+5. Where is `MonitorPanel` mounted?
+6. Do shops created in Platform exist in Sync's storefront table?
+7. Which Platform operation resets a POS PIN?
+8. Does HTTPS work for Sync today?
 
-```bash
-cd /data/POS/server/portal
-# Create GET /v1/shops/:id/sales — reads Sync shop_monitor_sales
-# Create GET /v1/shops/:id/messages — reads Sync shop_notification_handoffs
-# Update src/routes/shops/[id]/+page.svelte — add sales + messages sections
-```
+---
 
-You do not touch `server/sync` or `server/platform` code — Portal is a consumer
-that calls their existing APIs. All existing shops, WhatsApp sessions, and sync
-credentials remain untouched.
+## 18. Corrections to the previous document
 
-================================================================================
-END OF DOCUMENT
-================================================================================
+| It said                                          | Now                                       |
+| ------------------------------------------------ | ----------------------------------------- |
+| Build `GET /v1/shops/{id}/sales` and `/messages` | Use the monitor socket                    |
+| Sales and messages readable without auth         | Monitor access is authorized per shop     |
+| POS calls `/v1/shops/{id}/link`                  | POS redeems, then claims                  |
+| Redeem body has only `claim_code`                | It also has `request_secret`              |
+| No live data in Portal yet                       | The monitor client exists                 |
+| Everything needed is in one document             | Several tasks need the other repositories |
