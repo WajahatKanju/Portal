@@ -721,7 +721,9 @@ gmake -j$(nproc) pos_app
 
 Some Sync integration tests use Postgres; check their setup before reading a skip as a pass.
 
-The previous document gave two Portal test counts (170 and 366). Record the real one after running.
+Portal suite, run 2026-12-10: 40 files, 385 tests, all passing. This replaces the earlier counts of 170 and 366.
+
+Note: `vitest.config.ts` aliases `ws` to `node_modules/ws/wrapper.mjs`. `svelteTesting()` turns on the `browser` condition, which otherwise resolves `ws` to a stub that throws ("WebSocketServer is not a constructor"). Keep the alias if you touch the Vitest config.
 
 ### Smoke checks
 
