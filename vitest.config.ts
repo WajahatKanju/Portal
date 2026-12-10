@@ -10,6 +10,11 @@ export default defineConfig({
 		environment: 'jsdom'
 	},
 	resolve: {
-		alias: { '#lib': path.resolve(import.meta.dirname, './src/lib') }
+		alias: [
+			{ find: '#lib', replacement: path.resolve(import.meta.dirname, './src/lib') },
+			// svelteTesting() enables the "browser" condition, which makes `ws` resolve to its
+			// throwing browser stub. The mock monitor socket needs the real Node build.
+			{ find: /^ws$/, replacement: path.resolve(import.meta.dirname, './node_modules/ws/wrapper.mjs') }
+		]
 	}
 });
