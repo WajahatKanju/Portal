@@ -73,12 +73,14 @@ async function connectPos(page: Page, request: APIRequestContext) {
 	const claim_code = (await code.innerText()).trim();
 	await hold(page, 1200);
 
-	const redeem = () => request.post(`${MOCK_IAM}/v1/installations/redeem-claim-code`, { data: { claim_code } });
+	const redeem = () => request.post(`${MOCK_IAM}/v1/installations/redeem-claim-code`, {
+		data: { claim_code, request_secret: 'a'.repeat(64) }
+	});
 	expect((await redeem()).status()).toBe(200);
 	await say(page, '5. Simulated POS used the code and is connected');
 	await hold(page, 1500);
-	expect((await redeem()).status()).toBe(410);
-	await say(page, 'The same code a second time is refused');
+	expect((await redeem()).status()).toBe(200);
+	await say(page, 'Retrying with the same terminal proof safely resumes the link');
 	await hold(page, 1500);
 }
 

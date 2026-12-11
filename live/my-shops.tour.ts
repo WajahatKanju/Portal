@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { TOTP_CODE } from '../dev/mock-iam/handler';
 import { OWNER, PASSWORD } from '../e2e/auth';
 import { resetMock } from '../e2e/helpers';
 import { SPEED, hold, pace, say, sweep, type } from './tour-kit';
@@ -27,6 +28,22 @@ async function signInByHand(page: Page) {
 	await expect(page).toHaveURL(/\/shops$/);
 }
 
+async function secureAccount(page: Page) {
+	await page.goto('/create-storefront');
+	await say(page, 'Before adding shops, Portal asks us to secure the account');
+	await expect(page.getByRole('heading', { name: 'Secure your account first' })).toBeVisible();
+	await expect(page.getByText('Adding a shop needs an account protected by an authenticator app.')).toBeVisible();
+
+	await page.getByRole('link', { name: 'Finish account setup' }).click();
+	await expect(page.getByRole('heading', { name: 'Finish securing your account' })).toBeVisible();
+	await say(page, 'Set up an authenticator so shop and POS actions are protected');
+	await page.getByRole('button', { name: 'Set up authenticator' }).click();
+	await expect(page.getByRole('img', { name: 'Authenticator setup QR code' })).toBeVisible();
+	await page.getByLabel('6-digit code').fill(TOTP_CODE);
+	await page.getByRole('button', { name: 'Enable authenticator' }).click();
+	await expect(page.getByText('Protected with MFA')).toBeVisible();
+}
+
 async function createShop(page: Page, name: string) {
 	await page.goto('/create-storefront');
 	await say(page, `Creating "${name}"`);
@@ -39,6 +56,7 @@ test('drive through My Shops', async ({ page }) => {
 	test.setTimeout(TAKE_THE_WHEEL ? 0 : 180_000 / Math.min(SPEED, 1));
 
 	await signInByHand(page);
+	await secureAccount(page);
 	for (const name of NEW_SHOPS) await createShop(page, name);
 
 	const nav = page.getByRole('navigation', { name: 'Main' });

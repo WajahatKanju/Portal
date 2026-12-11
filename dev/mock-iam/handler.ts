@@ -13,7 +13,7 @@
  *
  * Lives outside src/ so it can never end up in the portal bundle.
  */
-import { randomInt, randomUUID } from 'node:crypto'; // step3
+import { randomBytes, randomInt, randomUUID } from 'node:crypto'; // step3
 import { normalizeHost, previewSlug, validateDraft } from '../../src/lib/shop/domain'; // step1
 
 export const COOKIE_NAME = 'mock-iam-session';
@@ -22,7 +22,6 @@ export const TOTP_CODE = '123456';
 
 // step3: claim codes are one-time and short-lived, like Platform's.
 export const CLAIM_TTL_MS = 5 * 60_000;
-const CLAIM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I: easy to read out loud
 
 interface Owner {
 	phone: string;
@@ -79,7 +78,7 @@ export function createMockEdge(options: { now?: () => number } = {}) {
 	const takenAddresses = new Set<string>();
 	const replays = new Map<string, MockResponse>();
 	// step3: one-time POS claim codes, keyed by code
-	const claims = new Map<string, { shopId: string; tenantId: string; expiresAt: number; used: boolean }>();
+	const claims = new Map<string, { shopId: string; tenantId: string; expiresAt: number; installationId?: string; requestSecret?: string; apiKey?: string }>();
 	// step4: sales the POS "sent" per shop, newest first, as Sync's monitor snapshot would list them
 	const sales = new Map<string, Array<{ order_id: string; currency: string; total_minor: string; occurred_at: string }>>();
 	// step5: TOTP enrolment state per tenant
@@ -208,9 +207,9 @@ export function createMockEdge(options: { now?: () => number } = {}) {
 	}
 
 	function newClaimCode(): string {
-		const part = () =>
-			Array.from({ length: 3 }, () => CLAIM_ALPHABET[randomInt(CLAIM_ALPHABET.length)]).join('');
-		return `${part()}-${part()}-${part()}`;
+		// This matches Platform's production contract: 16 random bytes encoded as
+		// 32 lowercase hex characters. Desktop and terminal-host both validate it.
+		return randomBytes(16).toString('hex');
 	}
 
 	// step5: base32 (RFC 4648) for TOTP secrets
@@ -230,7 +229,7 @@ export function createMockEdge(options: { now?: () => number } = {}) {
 		if (bitsLeft > 0) out += BASE32[(buffer << (5 - bitsLeft)) & 31];
 		return out;
 	}
-	function randomBytes(n: number): number[] {
+	function randomByteList(n: number): number[] {
 		const out: number[] = [];
 		for (let i = 0; i < n; i++) out.push(randomInt(256));
 		return out;
@@ -243,7 +242,7 @@ export function createMockEdge(options: { now?: () => number } = {}) {
 
 	// step5: TOTP start — generates a secret and returns the otpauth URI
 	function totpStart(tenantId: string): MockResponse {
-		const secret = toBase32(randomBytes(20));
+		const secret = toBase32(randomByteList(20));
 		totpSecrets.set(tenantId, secret);
 		return { status: 200, json: { otpauth_uri: totpUri(tenantId, secret) } };
 	}
@@ -354,7 +353,7 @@ export function createMockEdge(options: { now?: () => number } = {}) {
 		let code = newClaimCode();
 		while (claims.has(code)) code = newClaimCode();
 		const expiresAt = now() + CLAIM_TTL_MS;
-		claims.set(code, { shopId, tenantId, expiresAt, used: false });
+		claims.set(code, { shopId, tenantId, expiresAt });
 		return { status: 201, json: { claim_code: code, expires_at: new Date(expiresAt).toISOString() } };
 	}
 
@@ -364,22 +363,55 @@ export function createMockEdge(options: { now?: () => number } = {}) {
 			return platformError(415, 'invalid_request', 'Content-Type must be application/json');
 		}
 		let raw = '';
+		let requestSecret = '';
 		try {
 			const parsed: unknown = JSON.parse(req.body ?? '');
 			if (typeof parsed !== 'object' || parsed === null) throw new Error('not an object');
 			const value = (parsed as Record<string, unknown>).claim_code;
-			if (typeof value !== 'string' || !value.trim()) throw new Error('missing code');
+			const proof = (parsed as Record<string, unknown>).request_secret;
+			if (typeof value !== 'string' || !/^[a-f0-9]{32}$/i.test(value.trim())) throw new Error('missing code');
+			if (typeof proof !== 'string' || !/^[a-f0-9]{64}$/i.test(proof)) throw new Error('missing proof');
 			raw = value;
+			requestSecret = proof;
 		} catch {
 			return platformError(400, 'invalid_request', 'claim_code is required');
 		}
-		const claim = claims.get(raw.trim().toUpperCase());
+		const claim = claims.get(raw.trim().toLowerCase());
 		if (!claim) return platformError(404, 'not_found', 'not found');
-		if (claim.used || now() > claim.expiresAt) {
+		if (now() > claim.expiresAt) {
 			return platformError(410, 'gone', 'claim code expired or already used');
 		}
-		claim.used = true;
-		return { status: 200, json: { shop_id: claim.shopId, installation_id: randomUUID() } };
+		if (claim.requestSecret && claim.requestSecret !== requestSecret) return platformError(403, 'forbidden', 'not found');
+		claim.requestSecret = requestSecret;
+		claim.installationId ??= randomUUID();
+		const owner = OWNERS.find((candidate) => candidate.tenantId === claim.tenantId)!;
+		return {
+			status: 200,
+			json: {
+				installation_id: claim.installationId,
+				tenant_id: claim.tenantId,
+				shop_id: claim.shopId,
+				shop_name: shopsByTenant.get(claim.tenantId)?.find((shop) => shop.id === claim.shopId)?.name ?? owner.storeName,
+				main_shop_id: mainShopOf(owner),
+				is_main_shop: mainShopOf(owner) === claim.shopId
+			}
+		};
+	}
+
+	/** The second half of terminal-host's managed pairing flow. */
+	function claimInstallation(req: MockRequest, installationId: string): MockResponse {
+		let requestSecret = '';
+		try {
+			const parsed = JSON.parse(req.body ?? '') as Record<string, unknown>;
+			if (typeof parsed.request_secret !== 'string' || !/^[a-f0-9]{64}$/i.test(parsed.request_secret)) throw new Error('bad proof');
+			requestSecret = parsed.request_secret;
+		} catch {
+			return platformError(400, 'invalid_request', 'request_secret is required');
+		}
+		const claim = [...claims.values()].find((candidate) => candidate.installationId === installationId);
+		if (!claim || claim.requestSecret !== requestSecret) return platformError(403, 'forbidden', 'not found');
+		claim.apiKey ??= randomBytes(24).toString('hex');
+		return { status: 200, json: { installation_id: installationId, api_key: claim.apiKey } };
 	}
 
 	// step4: what Sync's /v1/sync/monitor/scope answers. Sync forwards the cookie to Platform's
@@ -517,6 +549,8 @@ export function createMockEdge(options: { now?: () => number } = {}) {
 			return issueClaim(session.tenantId, shopId);
 		}
 		if (method === 'POST' && req.path === '/v1/installations/redeem-claim-code') return redeemClaim(req);
+		const installationClaimMatch = /^\/v1\/installations\/([^/]+)\/claim$/.exec(req.path);
+		if (method === 'POST' && installationClaimMatch) return claimInstallation(req, installationClaimMatch[1]);
 
 		// step5: TOTP enrolment
 		if (method === 'POST' && req.path === '/v1/mfa/totp/start') {

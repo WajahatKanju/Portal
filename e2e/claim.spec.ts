@@ -21,12 +21,14 @@ test('a claim code issued in the portal works once on the POS side', async ({ pa
 	await page.goto(`/shops/${shopId}`);
 	await page.getByRole('button', { name: 'Get claim code' }).click();
 	const code = (await page.locator('code.code').innerText()).trim();
-	expect(code).toMatch(/^[A-Z0-9]{3}-[A-Z0-9]{3}-[A-Z0-9]{3}$/);
+	expect(code).toMatch(/^[a-f0-9]{32}$/);
 	await expect(page.getByText(/Expires at/)).toBeVisible();
 
 	// What the POS does: no cookie, just the code.
 	const redeem = () =>
-		request.post(`${MOCK_IAM}/v1/installations/redeem-claim-code`, { data: { claim_code: code } });
+		request.post(`${MOCK_IAM}/v1/installations/redeem-claim-code`, {
+			data: { claim_code: code, request_secret: 'a'.repeat(64) }
+		});
 	const first = await redeem();
 	expect(first.status()).toBe(200);
 	expect(((await first.json()) as { shop_id: string }).shop_id).toBe(shopId);

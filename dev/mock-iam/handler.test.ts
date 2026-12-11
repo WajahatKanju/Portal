@@ -189,6 +189,7 @@ describe('claim codes', () => {
 			contentType,
 			body: typeof body === 'string' ? body : JSON.stringify(body)
 		});
+	const proof = 'a'.repeat(64);
 	const codeOf = (res: { json?: unknown }) => (res.json as { claim_code: string }).claim_code;
 
 	it('needs a session to issue a code', () => {
@@ -202,11 +203,11 @@ describe('claim codes', () => {
 		expect(issue(cookie, othersMain)).toMatchObject({ status: 403, json: { error: 'forbidden' } });
 	});
 
-	it('issues a readable code that expires in five minutes', () => {
+	it('issues the production-compatible 32-character hexadecimal code that expires in five minutes', () => {
 		const cookie = cookieOf(signIn(plain));
 		const res = issue(cookie, mainShop(cookie));
 		expect(res.status).toBe(201);
-		expect(codeOf(res)).toMatch(/^[A-HJ-NP-Z2-9]{3}-[A-HJ-NP-Z2-9]{3}-[A-HJ-NP-Z2-9]{3}$/);
+		expect(codeOf(res)).toMatch(/^[a-f0-9]{32}$/);
 		expect((res.json as { expires_at: string }).expires_at).toBe(new Date(clock.t + CLAIM_TTL_MS).toISOString());
 	});
 
@@ -223,48 +224,49 @@ describe('claim codes', () => {
 		expect(issue(cookie, id).status).toBe(201);
 	});
 
-	it('redeems once, without a cookie, and the shop id comes back', () => {
+	it('binds a terminal proof idempotently, without a cookie', () => {
 		const cookie = cookieOf(signIn(plain));
 		const shopId = mainShop(cookie);
 		const code = codeOf(issue(cookie, shopId));
-		const first = redeem({ claim_code: code });
+		const first = redeem({ claim_code: code, request_secret: proof });
 		expect(first).toMatchObject({ status: 200, json: { shop_id: shopId } });
 		expect((first.json as { installation_id: string }).installation_id).toHaveLength(36);
-		expect(redeem({ claim_code: code })).toMatchObject({ status: 410, json: { error: 'gone' } });
+		expect(redeem({ claim_code: code, request_secret: proof })).toMatchObject({ status: 200, json: { shop_id: shopId } });
+		expect(redeem({ claim_code: code, request_secret: 'b'.repeat(64) })).toMatchObject({ status: 403 });
 	});
 
 	it('accepts the code typed in lower case with spaces around it', () => {
 		const cookie = cookieOf(signIn(plain));
 		const code = codeOf(issue(cookie, mainShop(cookie)));
-		expect(redeem({ claim_code: `  ${code.toLowerCase()} ` }).status).toBe(200);
+		expect(redeem({ claim_code: `  ${code.toLowerCase()} `, request_secret: proof }).status).toBe(200);
 	});
 
 	it('refuses an expired code', () => {
 		const cookie = cookieOf(signIn(plain));
 		const code = codeOf(issue(cookie, mainShop(cookie)));
 		clock.t += CLAIM_TTL_MS + 1;
-		expect(redeem({ claim_code: code }).status).toBe(410);
+		expect(redeem({ claim_code: code, request_secret: proof }).status).toBe(410);
 	});
 
 	it('still accepts a code right up to its expiry', () => {
 		const cookie = cookieOf(signIn(plain));
 		const code = codeOf(issue(cookie, mainShop(cookie)));
 		clock.t += CLAIM_TTL_MS;
-		expect(redeem({ claim_code: code }).status).toBe(200);
+		expect(redeem({ claim_code: code, request_secret: proof }).status).toBe(200);
 	});
 
 	it('404s an unknown code, 400s a bad body, 415s a non-JSON request', () => {
-		expect(redeem({ claim_code: 'AAA-AAA-AAA' }).status).toBe(404);
+		expect(redeem({ claim_code: 'a'.repeat(32), request_secret: proof }).status).toBe(404);
 		expect(redeem({}).status).toBe(400);
 		expect(redeem('nope').status).toBe(400);
-		expect(redeem({ claim_code: 'x' }, 'text/plain').status).toBe(415);
+		expect(redeem({ claim_code: 'a'.repeat(32), request_secret: proof }, 'text/plain').status).toBe(415);
 	});
 
 	it('reset forgets issued codes', () => {
 		const cookie = cookieOf(signIn(plain));
 		const code = codeOf(issue(cookie, mainShop(cookie)));
 		edge.handle({ method: 'POST', path: '/__mock/reset' });
-		expect(redeem({ claim_code: code }).status).toBe(404);
+		expect(redeem({ claim_code: code, request_secret: proof }).status).toBe(404);
 	});
 });
 
