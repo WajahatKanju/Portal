@@ -19,6 +19,9 @@
 		snapshot?.status === 'live' ? 'Live' : snapshot?.status === 'catching-up' ? 'Catching up' : 'Last synced'
 	);
 	const statusText = $derived(connection === 'live' && snapshot ? freshness : labels[connection]);
+	const notifications = $derived(
+		snapshot?.recentNotifications.filter((n) => n.status === 'queued' || n.status === 'sent' || n.status === 'delivered') ?? []
+	);
 
 	onMount(() => {
 		const access = monitor;
@@ -53,6 +56,15 @@
 					</ul>
 				{:else}
 					<p class="muted">No sales yet.</p>
+				{/if}
+				{#if notifications.length}
+					<ul data-testid="monitor-messages">
+						{#each notifications as n (n.eventId)}
+							<li>{n.kind} · {n.orderId} · {n.status} · to {n.recipientHint || '—'}</li>
+						{/each}
+					</ul>
+				{:else if snapshot}
+					<p class="muted">No messages yet.</p>
 				{/if}
 			{:else}
 				<p class="muted">Waiting for the first update…</p>

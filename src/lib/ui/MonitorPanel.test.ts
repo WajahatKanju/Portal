@@ -58,6 +58,33 @@ describe('MonitorPanel', () => {
 		expect(screen.getByTestId('monitor-state').textContent).toBe('Live');
 		expect(screen.getByTestId('monitor-totals').textContent).toMatch(/1,250\.00/);
 	});
+	it('shows only queued, sent and delivered messages, not the full message text', async () => {
+		render(MonitorPanel, { props: { monitor: { state: 'ok', scope } } });
+		const socket = FakeWebSocket.instances[0];
+		socket.receive({
+			type: 'snapshot', id: 'owner', scope, generation: 'g', cursor: '1/live',
+			body: {
+				status: 'live', stock: [],
+				recent_sales: [],
+				sales_totals_minor: {},
+				recent_notifications: [
+					{ event_id: 'e1', order_id: 'ORD-1', kind: 'order_confirmation', status: 'queued', recipient_hint: '•••• 4567' },
+					{ event_id: 'e2', order_id: 'ORD-2', kind: 'fulfilled', status: 'delivered', recipient_hint: '•••• 8901' },
+					{ event_id: 'e3', order_id: 'ORD-3', kind: 'order_receipt', status: 'sending', recipient_hint: '•••• 1234' },
+					{ event_id: 'e4', order_id: 'ORD-4', kind: 'order_confirmation', status: 'failed', recipient_hint: '•••• 9999' }
+				]
+			}
+		});
+		expect(await screen.findByText(/ORD-1/)).toBeTruthy();
+		expect(await screen.findByText(/ORD-2/)).toBeTruthy();
+		expect(await screen.findByText(/queued/)).toBeTruthy();
+		expect(await screen.findByText(/delivered/)).toBeTruthy();
+		expect(screen.queryByText(/ORD-3/)).toBeNull();
+		expect(screen.queryByText(/ORD-4/)).toBeNull();
+		expect(screen.queryByText(/sending/)).toBeNull();
+		expect(screen.queryByText(/failed/)).toBeNull();
+		expect(screen.queryByText(/•••• 1234/)).toBeNull();
+	});
 	it('closes the socket when the panel goes away', () => {
 		const { unmount } = render(MonitorPanel, { props: { monitor: { state: 'ok', scope } } });
 		unmount();

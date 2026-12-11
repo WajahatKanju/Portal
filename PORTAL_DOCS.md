@@ -277,7 +277,7 @@ gmake -j$(nproc) pos_app
 | `monitor.ts` and `monitor-access.ts`     | Code                                |
 | `MonitorPanel.svelte`                    | Code; mounted on `/shops/[id]` (shop detail page) |
 | WhatsApp history in snapshot             | Code                                |
-| WhatsApp history in Portal UI            | Open                                |
+| WhatsApp history in Portal UI            | Code (queued / sent / delivered only) |
 | POS sales in the feed                    | **Open**                            |
 
 ### Code quality
@@ -451,6 +451,7 @@ GET /v1/sync/monitor/scope?shop={id}
 | `stock[].sku`, `location`, `on_hand`, `reserved`, `available` | same, camelCase                                |
 | `sales_totals_minor`                                          | `totalsMinor`                                  |
 | `last_seen_at`, `as_of`                                       | `lastSeenAt`, `asOf`                           |
+| `recent_notifications[].event_id`, `order_id`, `kind`, `status`, `recipient_hint`, `dispatched_at`, `expires_at` | `recentNotifications[].eventId`, `orderId`, `kind`, `status`, `recipientHint`, `dispatchedAt`, `expiresAt` |
 
 Limits: 50 sales, 250 stock rows, 20 notifications. Totals cover all stored sales, not only today, so label them correctly in the UI.
 
@@ -465,7 +466,7 @@ Sync forwards only a `Bearer` token or the `__Host-iam-session` cookie to Platfo
 
 Kinds referenced in code include `order_confirmation`, `ready_for_pickup`, `fulfilled` and `cancelled`. A later cancellation supersedes pending messages for the same order.
 
-Snapshot JSON field names: **Open**. Read the `Notification` type before writing the parser.
+Snapshot JSON field names are confirmed: `event_id`, `order_id`, `kind`, `status`, `recipient_hint`, `dispatched_at`, `expires_at` (see `application/shopfeed/notification.go`). Portal renders only `queued`, `sent` and `delivered`, and shows the masked `recipient_hint` only — never the message text or the full number.
 
 ### 9.8 Admin routes (Code, not for Portal)
 
@@ -547,7 +548,7 @@ Portal has no claim code table. Claim codes belong to Platform.
 | D2  | A 400 or 422 deletes up to 20 sales                                         | Data loss                            |
 | D3  | `lookup()` shows "linked" without an API key                                | Misleading; sales never send         |
 | D4  | `unlink()` keeps queued sales, which are later sent with the new shop's key | Data integrity                       |
-| D5  | Portal ignores WhatsApp history                                             | Missing feature                      |
+| D5  | Portal ignores WhatsApp history                             | Fixed                      |
 | D6  | Two competing shop pages                                                    | Confusion                            |
 | D7  | POS sends `total_minor` as a number; Portal accepts only a string           | Risk if the feed reuses this payload |
 
@@ -685,14 +686,14 @@ Also migrate any saved `portal_sync_url`, and replace keys that were sent over H
 
 **Done when:** no device traffic uses plain HTTP outside local development.
 
-### Task 6: Show WhatsApp messages (D5)
+### Task 6: Show WhatsApp messages (D5) — DONE
 
 1. Read the `Notification` type and the snapshot's JSON tag in the `shopfeed` package.
 2. Add a failing `parseSnapshot` test in `monitor.test.ts` using those exact names.
 3. Extend `MonitorSnapshot` and the parser; drop malformed rows.
 4. Add a messages list to `MonitorPanel.svelte`, matching the existing theme.
 
-**Done when:** a message moves from queued to sent on screen without a refresh.
+**Done when:** a message moves from queued to sent on screen without a refresh. Portal renders only `queued`, `sent` and `delivered`, masked recipient only.
 
 ### Task 7: PIN reset
 
@@ -815,7 +816,7 @@ Do not disturb existing shops, WhatsApp sessions or Sync credentials.
 1. Does anything already publish to the `sales` or `stock` feed?
 2. What does the push handler accept for `ordering` events?
 3. What is the ingest socket's route path?
-4. What are the notification JSON field names?
+4. What are the notification JSON field names? — Confirmed (see `application/shopfeed/notification.go`); Portal renders queued/sent/delivered only.
 5. Where is `MonitorPanel` mounted?
 6. Do shops created in Platform exist in Sync's storefront table?
 7. Which Platform operation resets a POS PIN?

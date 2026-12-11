@@ -18,10 +18,21 @@ export interface MonitorSale {
 }
 export interface MonitorStockItem { sku: string; location: string; onHand: string; reserved: string; available: string }
 export type MonitorStatus = 'live' | 'catching-up' | 'last-synced';
+export interface MonitorNotification {
+	eventId: string;
+	orderId: string;
+	kind: string;
+	status: string;
+	/** Masked recipient (last 4 digits only). Sync omits the message text. */
+	recipientHint: string;
+	dispatchedAt: string | null;
+	expiresAt: string | null;
+}
 export interface MonitorSnapshot {
 	status: MonitorStatus;
 	stock: MonitorStockItem[];
 	recentSales: MonitorSale[];
+	recentNotifications: MonitorNotification[];
 	totalsMinor: Record<string, string>;
 	lastSeenAt: string | null;
 	asOf: string | null;
@@ -58,7 +69,24 @@ export function parseSnapshot(body: unknown): MonitorSnapshot | null {
 			if (typeof total === 'string') totalsMinor[currency] = total;
 		}
 	}
-	return { status, stock, recentSales, totalsMinor, lastSeenAt: str(body.last_seen_at), asOf: str(body.as_of) };
+	const recentNotifications = (Array.isArray(body.recent_notifications) ? body.recent_notifications : []).flatMap<MonitorNotification>((raw) => {
+		if (!isRecord(raw)) return [];
+		const eventId = str(raw.event_id);
+		const orderId = str(raw.order_id);
+		const kind = str(raw.kind);
+		const status = str(raw.status);
+		if (!eventId || !orderId || !kind || !status) return [];
+		return [{
+			eventId,
+			orderId,
+			kind,
+			status,
+			recipientHint: str(raw.recipient_hint) ?? '',
+			dispatchedAt: str(raw.dispatched_at),
+			expiresAt: str(raw.expires_at)
+		}];
+	});
+	return { status, stock, recentSales, recentNotifications, totalsMinor, lastSeenAt: str(body.last_seen_at), asOf: str(body.as_of) };
 }
 
 const scopeOf = (s: MonitorScope): MonitorScope => ({ tenant: s.tenant, shop: s.shop, stream: s.stream });

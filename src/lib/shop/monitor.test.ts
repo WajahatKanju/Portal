@@ -66,6 +66,7 @@ describe('parseSnapshot', () => {
 			status: 'catching-up',
 			stock: [{ sku: 'TEA', location: 's-1', onHand: '7', reserved: '0', available: '7' }],
 			recentSales: [{ orderId: 'o1', currency: 'PKR', totalMinor: '550', occurredAt: '2026-12-10T10:00:00Z' }],
+			recentNotifications: [],
 			totalsMinor: { PKR: '550' },
 			lastSeenAt: '2026-12-10T10:00:01Z',
 			asOf: '2026-12-10T10:00:00Z'
@@ -76,7 +77,7 @@ describe('parseSnapshot', () => {
 	});
 	it('treats missing arrays as empty and an unknown status as last-synced', () => {
 		expect(parseSnapshot({ status: 'weird' })).toEqual({
-			status: 'last-synced', stock: [], recentSales: [], totalsMinor: {}, lastSeenAt: null, asOf: null
+			status: 'last-synced', stock: [], recentSales: [], recentNotifications: [], totalsMinor: {}, lastSeenAt: null, asOf: null
 		});
 	});
 	it('drops malformed rows instead of guessing', () => {
@@ -93,6 +94,28 @@ describe('parseSnapshot', () => {
 		expect(out?.recentSales.map((s) => s.orderId)).toEqual(['ok']);
 		expect(out?.stock.map((s) => s.sku)).toEqual(['B']);
 		expect(out?.totalsMinor).toEqual({ PKR: '5' });
+	});
+	it('maps recent_notifications and drops malformed rows', () => {
+		const out = parseSnapshot({
+			recent_notifications: [
+				{ event_id: 'e1', order_id: 'ORD-1', kind: 'order_confirmation', status: 'queued', recipient_hint: '•••• 4567', dispatched_at: null, expires_at: '2026-12-10T10:00:00Z' },
+				{ event_id: 'e2', order_id: 'ORD-2', kind: 'fulfilled', status: 'delivered', recipient_hint: '•••• 8901', dispatched_at: '2026-12-10T10:01:00Z', expires_at: '2026-12-10T10:00:00Z' },
+				{ event_id: 'e3', order_id: 'ORD-3', kind: 'sent', status: 'sent' },
+				'junk', null,
+				{ order_id: 'ORD-4', kind: 'order_confirmation', status: 'queued' },
+				{ event_id: 'e5', order_id: 'ORD-5', kind: 'order_confirmation' }
+			]
+		});
+		expect(out?.recentNotifications.map((n) => ({ id: n.eventId, order: n.orderId, kind: n.kind, status: n.status, hint: n.recipientHint, dispatched: n.dispatchedAt, expires: n.expiresAt }))).toEqual([
+			{ id: 'e1', order: 'ORD-1', kind: 'order_confirmation', status: 'queued', hint: '•••• 4567', dispatched: null, expires: '2026-12-10T10:00:00Z' },
+			{ id: 'e2', order: 'ORD-2', kind: 'fulfilled', status: 'delivered', hint: '•••• 8901', dispatched: '2026-12-10T10:01:00Z', expires: '2026-12-10T10:00:00Z' },
+			{ id: 'e3', order: 'ORD-3', kind: 'sent', status: 'sent', hint: '', dispatched: null, expires: null }
+		]);
+	});
+	it('treats missing arrays as empty', () => {
+		expect(parseSnapshot({ status: 'weird' })).toEqual({
+			status: 'last-synced', stock: [], recentSales: [], recentNotifications: [], totalsMinor: {}, lastSeenAt: null, asOf: null
+		});
 	});
 });
 
