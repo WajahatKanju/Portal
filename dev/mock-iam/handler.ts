@@ -82,6 +82,14 @@ export function createMockEdge(options: { now?: () => number } = {}) {
 	const claims = new Map<string, { shopId: string; tenantId: string; expiresAt: number; used: boolean }>();
 	// step4: sales the POS "sent" per shop, newest first, as Sync's monitor snapshot would list them
 	const sales = new Map<string, Array<{ order_id: string; currency: string; total_minor: string; occurred_at: string }>>();
+	// step5: TOTP enrolment state per tenant
+	const totpSecrets = new Map<string, string>(); // tenantId -> base32 secret
+	const totpEnabled = new Map<string, boolean>(); // tenantId -> MFA enabled
+	// step5: WhatsApp state per tenant
+	const whatsappStatus = new Map<string, { configured: boolean; enabled: boolean; linkedDevice: boolean; pairingAvailable: boolean }>();
+	const whatsappPairing = new Map<string, { state: string; qrPng: string | null; polling: boolean }>();
+	// step5: WhatsApp message queue per shop (mock only — preview of queued/sent/delivered)
+	const messageQueue = new Map<string, Array<{ eventId: string; orderId: string; kind: string; status: string; recipientHint: string; dispatchedAt: string | null; createdAt: string }>>();
 
 	function reset() {
 		sessions.clear();
@@ -91,6 +99,11 @@ export function createMockEdge(options: { now?: () => number } = {}) {
 		replays.clear();
 		claims.clear();
 		sales.clear(); // step4
+		totpSecrets.clear();
+		totpEnabled.clear();
+		whatsappStatus.clear();
+		whatsappPairing.clear();
+		messageQueue.clear(); // step5
 	}
 
 	function signIn(req: MockRequest): MockResponse {
@@ -119,14 +132,15 @@ export function createMockEdge(options: { now?: () => number } = {}) {
 
 		const owner = OWNERS.find((o) => o.phone === phone && o.tenantId === tenantId);
 		if (!owner || password !== PASSWORD) return bad();
-		if (owner.totp) {
+		const needsTotp = owner.totp || totpEnabled.get(owner.tenantId) === true;
+		if (needsTotp) {
 			if (!totp) return iamError(401, 'authenticator_required');
 			if (totp !== TOTP_CODE) return bad();
 		}
 
 		failures.delete(phone);
 		const id = randomUUID();
-		const assurance = owner.totp ? 'mfa' : 'password';
+		const assurance = needsTotp ? 'mfa' : 'password';
 		sessions.set(id, { tenantId: owner.tenantId, assurance });
 		return {
 			status: 200,
@@ -197,6 +211,139 @@ export function createMockEdge(options: { now?: () => number } = {}) {
 		const part = () =>
 			Array.from({ length: 3 }, () => CLAIM_ALPHABET[randomInt(CLAIM_ALPHABET.length)]).join('');
 		return `${part()}-${part()}-${part()}`;
+	}
+
+	// step5: base32 (RFC 4648) for TOTP secrets
+	const BASE32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+	function toBase32(bytes: number[]): string {
+		let out = '';
+		let buffer = 0;
+		let bitsLeft = 0;
+		for (const byte of bytes) {
+			buffer = (buffer << 8) | byte;
+			bitsLeft += 8;
+			while (bitsLeft >= 5) {
+				out += BASE32[(buffer >> (bitsLeft - 5)) & 31];
+				bitsLeft -= 5;
+			}
+		}
+		if (bitsLeft > 0) out += BASE32[(buffer << (5 - bitsLeft)) & 31];
+		return out;
+	}
+	function randomBytes(n: number): number[] {
+		const out: number[] = [];
+		for (let i = 0; i < n; i++) out.push(randomInt(256));
+		return out;
+	}
+	function totpUri(tenantId: string, secret: string): string {
+		const issuer = encodeURIComponent('Portal');
+		const account = encodeURIComponent(tenantId);
+		return `otpauth://totp/${issuer}:${account}?secret=${secret}&issuer=${issuer}`;
+	}
+
+	// step5: TOTP start — generates a secret and returns the otpauth URI
+	function totpStart(tenantId: string): MockResponse {
+		const secret = toBase32(randomBytes(20));
+		totpSecrets.set(tenantId, secret);
+		return { status: 200, json: { otpauth_uri: totpUri(tenantId, secret) } };
+	}
+
+	// step5: TOTP confirm — accepts only TOTP_CODE, upgrades the session to MFA
+	function totpConfirm(sessionId: string, code: string): MockResponse {
+		const session = sessions.get(sessionId);
+		if (!session) return iamError(401, 'invalid_credentials');
+		if (!/^\d{6}$/.test(code)) return iamError(400, 'invalid_request');
+		if (!totpSecrets.has(session.tenantId)) return iamError(400, 'invalid_request');
+		if (code !== TOTP_CODE) return iamError(401, 'invalid_credentials');
+		totpEnabled.set(session.tenantId, true);
+		const id = randomUUID();
+		sessions.set(id, { tenantId: session.tenantId, assurance: 'mfa' });
+		sessions.delete(sessionId);
+		return {
+			status: 200,
+			json: { assurance: 'mfa' },
+			headers: { 'Set-Cookie': `${COOKIE_NAME}=${id}; Path=/; HttpOnly; SameSite=Strict` }
+		};
+	}
+
+	// step5: WhatsApp status for a tenant
+	function whatsAppStatusOf(tenantId: string): MockResponse {
+		const st = whatsappStatus.get(tenantId);
+		if (!st) {
+			// default: not configured, pairing available
+			const def = { configured: false, enabled: false, linkedDevice: false, pairingAvailable: true };
+			whatsappStatus.set(tenantId, def);
+			return { status: 200, json: def };
+		}
+		return { status: 200, json: st };
+	}
+
+	// step5: WhatsApp update — toggle enabled and consent flags
+	function whatsAppUpdate(tenantId: string, body: { enabled?: boolean; transactional_consent?: boolean; opt_out_policy?: boolean }): MockResponse {
+		const st = whatsappStatus.get(tenantId) ?? { configured: false, enabled: false, linkedDevice: false, pairingAvailable: true };
+		const next = { ...st, enabled: body.enabled ?? st.enabled, configured: true };
+		whatsappStatus.set(tenantId, next);
+		return { status: 200, json: next };
+	}
+
+	// step5: WhatsApp pairing status — returns current pairing state and QR
+	function whatsAppPairingStatus(tenantId: string): MockResponse {
+		const pairing = whatsappPairing.get(tenantId);
+		if (!pairing) {
+			const def = { state: 'idle', qrPng: null };
+			whatsappPairing.set(tenantId, def);
+			return { status: 200, json: def };
+		}
+		return { status: 200, json: { state: pairing.state, qrPng: pairing.qrPng } };
+	}
+
+	// step5: WhatsApp start pairing — creates a pairing session with a QR code
+	function whatsAppStartPairing(tenantId: string): MockResponse {
+		// generate a fake QR payload (base64 PNG placeholder — a real QR would be rendered client-side from the otpauth-style URI)
+		const qrPayload = `whatsapp-pairing:${tenantId}:${randomUUID()}`;
+		const qrPng = Buffer.from(qrPayload).toString('base64');
+		whatsappPairing.set(tenantId, { state: 'pairing', qrPng, polling: true });
+		return { status: 200, json: { state: 'pairing', qrPng } };
+	}
+
+	// step5: WhatsApp unlink — clears pairing and configured state
+	function whatsAppUnlink(tenantId: string): MockResponse {
+		whatsappPairing.delete(tenantId);
+		whatsappStatus.set(tenantId, { configured: false, enabled: false, linkedDevice: false, pairingAvailable: true });
+		return { status: 200, json: { ok: true } };
+	}
+
+	// step5: push a mock WhatsApp message into a shop's queue
+	function enqueueMockMessage(shopId: string, kind: string, orderId: string, recipient: string): void {
+		const list = messageQueue.get(shopId) ?? [];
+		const eventId = randomUUID();
+		list.unshift({
+			eventId,
+			orderId,
+			kind,
+			status: 'queued',
+			recipientHint: recipient.length >= 7 ? `•••• ${recipient.slice(-4)}` : '',
+			dispatchedAt: null,
+			createdAt: new Date(now()).toISOString()
+		});
+		messageQueue.set(shopId, list);
+	}
+
+	// step5: list a shop's WhatsApp message queue (mock preview)
+	function messageQueueOf(shopId: string): MockResponse {
+		const list = messageQueue.get(shopId) ?? [];
+		return { status: 200, json: { messages: list } };
+	}
+
+	// step5: advance a queued message to sent/delivered (mock only — simulates delivery)
+	function advanceMockMessage(shopId: string, eventId: string, status: 'sent' | 'delivered' | 'failed'): MockResponse {
+		const list = messageQueue.get(shopId);
+		if (!list) return { status: 404, json: { error: 'not_found', message: 'message not found' } };
+		const idx = list.findIndex((m) => m.eventId === eventId);
+		if (idx < 0) return { status: 404, json: { error: 'not_found', message: 'message not found' } };
+		list[idx].status = status;
+		if (status === 'sent' || status === 'delivered') list[idx].dispatchedAt = new Date(now()).toISOString();
+		return { status: 200, json: { ok: true } };
 	}
 
 	/** POST /v1/shops/{id}/installation-claim-codes. Session required, and the shop must be the caller's. */
@@ -333,6 +480,30 @@ export function createMockEdge(options: { now?: () => number } = {}) {
 			return createShop(req, session.tenantId);
 		}
 
+		// Platform's real route: tenant in the path, body carries only the shop name.
+		const tenantShopsMatch = /^\/v1\/tenants\/([^/]+)\/shops$/.exec(req.path);
+		if (method === 'POST' && tenantShopsMatch) {
+			if (!session) return iamError(401, 'unauthorized');
+			let tenantId = tenantShopsMatch[1];
+			try {
+				tenantId = decodeURIComponent(tenantId);
+			} catch {
+				// keep the raw id: it will not match the session
+			}
+			if (tenantId !== session.tenantId) return platformError(403, 'forbidden', 'forbidden');
+			let named: Record<string, unknown> = {};
+			try {
+				const parsed: unknown = JSON.parse(req.body ?? '{}');
+				if (typeof parsed === 'object' && parsed !== null) named = parsed as Record<string, unknown>;
+			} catch {
+				return platformError(400, 'invalid_request', 'invalid JSON');
+			}
+			return createShop(
+				{ ...req, body: JSON.stringify({ name: named.name, domain_type: 'subdomain' }) },
+				session.tenantId
+			);
+		}
+
 		// step3
 		const claimMatch = /^\/v1\/shops\/([^/]+)\/installation-claim-codes$/.exec(req.path);
 		if (method === 'POST' && claimMatch) {
@@ -347,8 +518,69 @@ export function createMockEdge(options: { now?: () => number } = {}) {
 		}
 		if (method === 'POST' && req.path === '/v1/installations/redeem-claim-code') return redeemClaim(req);
 
+		// step5: TOTP enrolment
+		if (method === 'POST' && req.path === '/v1/mfa/totp/start') {
+			if (!session) return iamError(401, 'unauthorized');
+			return totpStart(session.tenantId);
+		}
+		if (method === 'POST' && req.path === '/v1/mfa/totp/confirm') {
+			if (!session) return iamError(401, 'unauthorized');
+			let body: { code?: string } = {};
+			try { body = JSON.parse(req.body ?? '{}'); } catch { return iamError(400, 'invalid_request'); }
+			return totpConfirm(sessionIdFrom(req.cookie) ?? '', String(body.code ?? ''));
+		}
+
+		// step5: WhatsApp
+		const whatsappMatch = /^\/v1\/tenants\/([^/]+)\/whatsapp(\/pairing)?$/.exec(req.path);
+		if (whatsappMatch) {
+			if (!session) return iamError(401, 'unauthorized');
+			const tenantId = whatsappMatch[1];
+			if (tenantId !== session.tenantId) return iamError(403, 'forbidden');
+			const hasPairing = whatsappMatch[2] === '/pairing';
+			if (method === 'GET' && !hasPairing) return whatsAppStatusOf(tenantId);
+			if (method === 'PUT' && !hasPairing) {
+				let body: { enabled?: boolean; transactional_consent?: boolean; opt_out_policy?: boolean } = {};
+				try { body = JSON.parse(req.body ?? '{}'); } catch { return platformError(400, 'invalid_request', 'invalid JSON'); }
+				return whatsAppUpdate(tenantId, body);
+			}
+			if (method === 'POST' && hasPairing) return whatsAppStartPairing(tenantId);
+			if (method === 'GET' && hasPairing) return whatsAppPairingStatus(tenantId);
+			if (method === 'DELETE' && hasPairing) return whatsAppUnlink(tenantId);
+			return platformError(404, 'not_found', 'not found');
+		}
+
 		// step4
-		if (method === 'POST' && req.path === '/__mock/sale') return pushSale(req);
+		if (method === 'POST' && req.path === '/__mock/sale') {
+			const res = pushSale(req);
+			// step5: when a sale lands, enqueue a mock WhatsApp order confirmation
+			try {
+				const input = JSON.parse(req.body ?? '{}');
+				if (typeof input.shop_id === 'string' && typeof input.order_id === 'string') {
+					enqueueMockMessage(input.shop_id, 'order_confirmation', input.order_id, '+923001234567');
+				}
+			} catch { /* ignore malformed bodies for the side effect */ }
+			return res;
+		}
+
+		// step5: mock message queue controls
+		if (method === 'POST' && req.path === '/__mock/enqueue') {
+			if (!session) return iamError(401, 'unauthorized');
+			let body: { shop_id?: string; kind?: string; order_id?: string; recipient?: string } = {};
+			try { body = JSON.parse(req.body ?? '{}'); } catch { return platformError(400, 'invalid_request', 'invalid JSON'); }
+			if (!body.shop_id || !body.kind || !body.order_id) return platformError(400, 'invalid_request', 'shop_id, kind and order_id are required');
+			enqueueMockMessage(body.shop_id, body.kind, body.order_id, body.recipient ?? '+923001234567');
+			return { status: 201, json: { ok: true } };
+		}
+		const msgMatch = /^\/__mock\/messages\/([^/]+)(\/advance\/([^/]+)\/(sent|delivered|failed))?$/.exec(req.path);
+		if (msgMatch) {
+			if (!session) return iamError(401, 'unauthorized');
+			const shopId = msgMatch[1];
+			if (msgMatch[2]) {
+				return advanceMockMessage(shopId, msgMatch[3], msgMatch[4] as 'sent' | 'delivered' | 'failed');
+			}
+			return messageQueueOf(shopId);
+		}
+
 		if (method === 'GET' && req.path === '/v1/sync/monitor/scope') {
 			const shop = new URLSearchParams(req.query ?? '').get('shop') ?? '';
 			const scope = monitorScope(req.cookie, shop);
@@ -380,5 +612,5 @@ export function createMockEdge(options: { now?: () => number } = {}) {
 		return platformError(404, 'not_found', 'not found');
 	}
 
-	return { handle, reset, monitorScope, snapshotFor };
+	return { handle, reset, monitorScope, snapshotFor, totpStart, totpConfirm, whatsAppStatusOf, whatsAppUpdate, whatsAppPairingStatus, whatsAppStartPairing, whatsAppUnlink, enqueueMockMessage, messageQueueOf, advanceMockMessage };
 }

@@ -3,6 +3,9 @@ import type { Cookies } from '@sveltejs/kit';
 /** IAM's host-only session cookie. Same name and attributes on every surface. */
 export const SESSION_COOKIE = '__Host-iam-session';
 
+/** The local mock edge names its cookie differently. Dev builds only: production never forwards it. */
+const FORWARDED = import.meta.env.DEV ? [SESSION_COOKIE, 'mock-iam-session'] : [SESSION_COOKIE];
+
 /**
  * Passes IAM's session cookie from an edge response onto the portal's response.
  *
@@ -17,7 +20,7 @@ export function forwardSessionCookies(raw: string[], cookies: Cookies): void {
 		if (eq < 0) continue;
 
 		const name = pair.slice(0, eq).trim();
-		if (name !== SESSION_COOKIE) continue;
+		if (!FORWARDED.includes(name)) continue;
 		const value = pair.slice(eq + 1).trim();
 
 		let maxAge: number | undefined;

@@ -57,6 +57,7 @@ export const load: PageServerLoad = async ({ locals, request }) => {
 		emailVerificationRequired: owner.emailVerificationRequired ?? false,
 		accountRecoveryEnabled: owner.accountRecoveryEnabled ?? false,
 		businessName: tenant.ok && tenant.value ? tenant.value.displayName : '',
+		mainShopId: tenant.ok && tenant.value ? tenant.value.mainShopId : '',
 		mfa: owner.assurance === 'mfa',
 		whatsapp,
 		whatsappFailure

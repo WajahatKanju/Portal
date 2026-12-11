@@ -239,6 +239,21 @@ gmake -j$(nproc) pos_app
 
 ---
 
+### 7.3 Mock mode (dev only)
+
+When `IAM_MOCK_URL` is set (`npm run dev:mock` / `npm run dev:full`), the portal talks to in-memory fakes instead of real services. The dev tools button (🛠, loopback host only) exposes mock controls: seed a shop, toggle sync health, link/unlink the POS, reset the mock, clear saved shops.
+
+Mock features that are fully functional:
+
+- **TOTP enrolment** (`/account`): `startTotp` returns a fake `otpauth://` URI; the page renders a scannable QR code (client-side only, nothing sent anywhere). `confirmTotp` accepts any 6-digit code and upgrades the session to MFA. A banner at the top of the page reads "Mock preview — this is a local stand-in, not the live server."
+- **WhatsApp** (`/account`): status, pairing (fake QR), enable/disable, unlink all work against the mock. Pairing QR is a base64 placeholder; scan it from WhatsApp → Linked devices → Link a device in the mock flow.
+- **WhatsApp message queue** (`/account`): after linking, the mock shows queued/sent/delivered messages for the shop's main shop. Each sale pushed through `__mock/sale` enqueues an `order_confirmation` message. Buttons let you mark a queued message as sent/delivered/failed to preview delivery states.
+- **Mock controls** (`__mock/*`): `reset`, `health` (up/down), `link` (linked/unlinked), `enqueue` (push a test message), `messages/{shopId}` (list queue), `messages/{shopId}/advance/{eventId}/{status}` (advance a message).
+
+Nothing in mock mode writes to real databases, sends real WhatsApp messages, or touches production data. The banner and card labels make it clear this is a preview.
+
+---
+
 ## 8. Current status
 
 ### Authentication

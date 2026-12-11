@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { resetMock } from './helpers';
-import { OWNER, signIn } from './auth';
+// Claim codes need MFA, so this owner signs in with the authenticator code.
+import { OWNER_WITH_TOTP as OWNER, signInMfa as signIn } from './auth';
 
 const MOCK_IAM = 'http://127.0.0.1:8282';
 

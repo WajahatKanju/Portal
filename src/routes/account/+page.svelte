@@ -4,6 +4,7 @@
 	import { invalidateAll } from '$app/navigation';
 	import CopyButton from '../../lib/ui/CopyButton.svelte';
 	import QrCode from '../../lib/ui/QrCode.svelte';
+	import { isLocalHost } from '../../lib/dev/local';
 	import type { PageData } from './$types';
 
 	type Status = {
@@ -38,6 +39,8 @@
 	let totpCode = $state('');
 	let code = $state('');
 
+	const isMock = $derived(typeof import.meta.env !== 'undefined' && import.meta.env.DEV && typeof location !== 'undefined' && isLocalHost(location.hostname));
+
 	const message = $derived(form?.message ?? null);
 	const isEnrolment = (value: unknown): value is Enrolment =>
 		typeof value === 'object' && value !== null && 'secret' in value;
@@ -66,8 +69,67 @@
 	let consent = $state(false);
 	let optOut = $state(false);
 
+	// WhatsApp message queue (mock preview). Shows queued/sent/delivered messages for the main shop.
+	let messages: Array<{ eventId: string; orderId: string; kind: string; status: string; recipientHint: string; dispatchedAt: string | null; createdAt: string }> = $state([]);
+	let messagesError = $state<string | null>(null);
+	let messagesLoaded = $state(false);
+
+	async function fetchMessages() {
+		if (!data.mainShopId) return;
+		messagesError = null;
+		try {
+			const res = await fetch(`/__mock/messages/${encodeURIComponent(data.mainShopId)}`, { cache: 'no-store' });
+			if (!res.ok) { messagesError = 'Could not load messages.'; return; }
+			const body = (await res.json().catch(() => ({}))) as { messages?: unknown[] };
+			const raw = Array.isArray(body?.messages) ? body.messages : [];
+			messages = raw.map((m: unknown) => {
+				const r = m as Record<string, unknown>;
+				return {
+					eventId: typeof r.eventId === 'string' ? r.eventId : '',
+					orderId: typeof r.orderId === 'string' ? r.orderId : '',
+					kind: typeof r.kind === 'string' ? r.kind : '',
+					status: typeof r.status === 'string' ? r.status : 'unknown',
+					recipientHint: typeof r.recipientHint === 'string' ? r.recipientHint : '',
+					dispatchedAt: typeof r.dispatchedAt === 'string' ? r.dispatchedAt : null,
+					createdAt: typeof r.createdAt === 'string' ? r.createdAt : ''
+				};
+			});
+		} catch {
+			messagesError = 'Could not load messages.';
+		}
+		messagesLoaded = true;
+	}
+
+	async function advanceMessage(eventId: string, status: 'sent' | 'delivered' | 'failed') {
+		if (!data.mainShopId) return;
+		try {
+			const res = await fetch(`/__mock/messages/${encodeURIComponent(data.mainShopId)}/advance/${encodeURIComponent(eventId)}/${status}`, { method: 'POST' });
+			if (!res.ok) { messagesError = 'Could not update message.'; return; }
+			await fetchMessages();
+		} catch {
+			messagesError = 'Could not update message.';
+		}
+	}
+
+	async function enqueueTestMessage() {
+		if (!data.mainShopId) return;
+		messagesError = null;
+		try {
+			const res = await fetch('/__mock/enqueue', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ shop_id: data.mainShopId, kind: 'order_confirmation', order_id: `ORD-${Date.now()}`, recipient: '+923001234567' })
+			});
+			if (!res.ok) { messagesError = 'Could not enqueue message.'; return; }
+			await fetchMessages();
+		} catch {
+			messagesError = 'Could not enqueue message.';
+		}
+	}
+
 	$effect(() => {
 		whatsapp = data.whatsapp;
+		void fetchMessages();
 	});
 
 	const tenantPath = $derived(`/v1/tenants/${encodeURIComponent(data.tenantId)}`);
@@ -183,6 +245,9 @@
 </header>
 
 {#if message}<p class="banner" role="status">{message}</p>{/if}
+{#if isMock}
+	<p class="banner mock" role="status">Mock preview — this is a local stand-in, not the live server. WhatsApp and TOTP are simulated here.</p>
+{/if}
 
 {#if !data.mfa}
 	<section class="card gate enter" style="--i: 1">
@@ -372,6 +437,44 @@
 			<p class="muted">WhatsApp linking is not available for this business. Check again later.</p>
 		{/if}
 	</section>
+
+	{#if isMock && data.mainShopId}
+		<section class="card enter" style="--i: 6">
+			<h3>WhatsApp messages (mock preview)</h3>
+			<p class="muted">Simulated WhatsApp handoffs for this shop. Shows queued, sent and delivered messages only.</p>
+			{#if messagesError}
+				<p class="banner" role="alert">{messagesError}</p>
+			{:else if !messagesLoaded}
+				<p class="muted">Loading messages…</p>
+			{:else if messages.length}
+				<div class="row">
+					<button class="btn" onclick={enqueueTestMessage} disabled={pending === 'whatsapp'}>Enqueue test message</button>
+				</div>
+				<ul data-testid="mock-messages">
+					{#each messages as m (m.eventId)}
+						<li class:queued={m.status === 'queued'} class:sent={m.status === 'sent'} class:delivered={m.status === 'delivered'} class:failed={m.status === 'failed'}>
+							<span class="kind">{m.kind}</span>
+							<span class="order">{m.orderId}</span>
+							<span class="badge">{m.status}</span>
+							<span class="to">to {m.recipientHint || '—'}</span>
+							{#if m.status === 'queued'}
+								<div class="actions">
+									<button class="btn small" onclick={() => advanceMessage(m.eventId, 'sent')}>Mark sent</button>
+									<button class="btn small" onclick={() => advanceMessage(m.eventId, 'failed')}>Mark failed</button>
+								</div>
+							{:else if m.status === 'sent'}
+								<button class="btn small" onclick={() => advanceMessage(m.eventId, 'delivered')}>Mark delivered</button>
+							{:else if m.dispatchedAt}
+								<span class="sent-at">delivered {new Date(m.dispatchedAt).toLocaleTimeString()}</span>
+							{/if}
+						</li>
+					{/each}
+				</ul>
+			{:else}
+				<p class="muted">No messages yet. Enqueue a test message or make a sale to see one appear.</p>
+			{/if}
+		</section>
+	{/if}
 </div>
 
 <style>
@@ -425,4 +528,48 @@
 		gap: 8px;
 		margin: 8px 0;
 	}
+	.mock {
+		background: var(--alt);
+		border: 1px solid var(--border);
+		color: var(--text-dim);
+		font-size: 0.875rem;
+		padding: 8px 12px;
+		border-radius: var(--r-control);
+		margin-top: 8px;
+	}
+	ul[data-testid="mock-messages"] {
+		display: grid;
+		gap: 8px;
+		margin-top: 12px;
+		list-style: none;
+		padding: 0;
+	}
+	ul[data-testid="mock-messages"] li {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+		padding: 8px 12px;
+		border: 1px solid var(--border);
+		border-radius: var(--r-control);
+		background: var(--panel);
+		font-size: 0.875rem;
+	}
+	ul[data-testid="mock-messages"] .kind { font-weight: 600; }
+	ul[data-testid="mock-messages"] .order { font-family: ui-monospace, SFMono-Regular, monospace; }
+	ul[data-testid="mock-messages"] .badge {
+		display: inline-block;
+		font-size: 0.75rem;
+		padding: 2px 8px;
+		border-radius: 10px;
+		background: var(--alt);
+		color: var(--text-dim);
+	}
+	ul[data-testid="mock-messages"] .to { color: var(--text-dim); }
+	ul[data-testid="mock-messages"] .actions { display: flex; gap: 6px; }
+	ul[data-testid="mock-messages"] .sent-at { color: var(--text-dim); font-size: 0.75rem; }
+	ul[data-testid="mock-messages"] li.queued .badge { background: #fff3cd; color: #856404; }
+	ul[data-testid="mock-messages"] li.sent .badge { background: #d1ecf1; color: #0c5460; }
+	ul[data-testid="mock-messages"] li.delivered .badge { background: #d4edda; color: #155724; }
+	ul[data-testid="mock-messages"] li.failed .badge { background: #f8d7da; color: #721c24; }
 </style>

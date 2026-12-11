@@ -267,3 +267,117 @@ describe('claim codes', () => {
 		expect(redeem({ claim_code: code }).status).toBe(404);
 	});
 });
+
+// step5: authenticator enrolment
+describe('authenticator enrolment', () => {
+	const start = (cookie?: string) => post('/v1/mfa/totp/start', {}, { cookie });
+	const confirm = (cookie: string | undefined, code: string) => post('/v1/mfa/totp/confirm', { code }, { cookie });
+	const current = (cookie: string) => edge.handle({ method: 'GET', path: '/v1/sessions/current', cookie });
+
+	it('needs a session to start', () => {
+		expect(start().status).toBe(401);
+	});
+
+	it('starts with an otpauth URI that carries a secret', () => {
+		const cookie = cookieOf(signIn(plain));
+		const res = start(cookie);
+		expect(res.status).toBe(200);
+		const uri = (res.json as { otpauth_uri: string }).otpauth_uri;
+		expect(uri).toMatch(/^otpauth:\/\/totp\//);
+		expect(new URL(uri).searchParams.get('secret')).toMatch(/^[A-Z2-7]+$/);
+	});
+
+	it('refuses to confirm before enrolment has started', () => {
+		const cookie = cookieOf(signIn(plain));
+		expect(confirm(cookie, TOTP_CODE).status).toBe(400);
+	});
+
+	it('rejects a wrong code with 401 and leaves the session at password level', () => {
+		const cookie = cookieOf(signIn(plain));
+		start(cookie);
+		expect(confirm(cookie, '000000')).toMatchObject({ status: 401, json: { error: 'invalid_credentials' } });
+		expect(current(cookie).json).toMatchObject({ assurance: 'password' });
+	});
+
+	it('rejects a code that is not six digits with 400', () => {
+		const cookie = cookieOf(signIn(plain));
+		start(cookie);
+		expect(confirm(cookie, '12ab').status).toBe(400);
+	});
+
+	it('accepts the right code, upgrades the session and swaps the cookie', () => {
+		const old = cookieOf(signIn(plain));
+		start(old);
+		const res = confirm(old, TOTP_CODE);
+		expect(res).toMatchObject({ status: 200, json: { assurance: 'mfa' } });
+		const fresh = cookieOf(res);
+		expect(fresh).not.toBe(old);
+		expect(current(old).status).toBe(401);
+		expect(current(fresh).json).toMatchObject({ assurance: 'mfa' });
+	});
+
+	it('asks for the authenticator code at the next sign-in once enrolled', () => {
+		const cookie = cookieOf(signIn(plain));
+		start(cookie);
+		confirm(cookie, TOTP_CODE);
+		expect(signIn(plain)).toMatchObject({ status: 401, json: { error: 'authenticator_required' } });
+		expect(signIn(plain, { totp_code: TOTP_CODE })).toMatchObject({ status: 200, json: { assurance: 'mfa' } });
+	});
+
+	it('reset forgets the enrolment', () => {
+		const cookie = cookieOf(signIn(plain));
+		start(cookie);
+		confirm(cookie, TOTP_CODE);
+		edge.handle({ method: 'POST', path: '/__mock/reset' });
+		expect(signIn(plain).status).toBe(200);
+	});
+});
+
+// Platform's real route: the tenant is in the path, the body carries only the shop name.
+describe('create shop under a tenant', () => {
+	const create = (tenantId: string, cookie: string | undefined, body: unknown, key?: string) =>
+		edge.handle({
+			method: 'POST',
+			path: `/v1/tenants/${tenantId}/shops`,
+			contentType: 'application/json',
+			cookie,
+			idempotencyKey: key,
+			body: JSON.stringify(body)
+		});
+
+	it('needs a session', () => {
+		expect(create(plain.tenantId, undefined, { name: 'Corner Shop' }).status).toBe(401);
+	});
+
+	it('refuses another business as 403', () => {
+		const cookie = cookieOf(signIn(plain));
+		expect(create(withTotp.tenantId, cookie, { name: 'Corner Shop' }).status).toBe(403);
+	});
+
+	it('creates a shop that then shows on the tenant', () => {
+		const cookie = cookieOf(signIn(plain));
+		const res = create(plain.tenantId, cookie, { name: 'Corner Shop' });
+		expect(res).toMatchObject({ status: 201, json: { name: 'Corner Shop', status: 'active' } });
+		const id = (res.json as { shop_id: string }).shop_id;
+		const tenant = edge.handle({ method: 'GET', path: `/v1/tenants/${plain.tenantId}`, cookie });
+		expect((tenant.json as { shops: { id: string }[] }).shops.map((s) => s.id)).toContain(id);
+	});
+
+	it('refuses a taken name with 409', () => {
+		const cookie = cookieOf(signIn(plain));
+		create(plain.tenantId, cookie, { name: 'Corner Shop' });
+		expect(create(plain.tenantId, cookie, { name: 'Corner Shop' }).status).toBe(409);
+	});
+
+	it('answers a replayed idempotency key with the same shop', () => {
+		const cookie = cookieOf(signIn(plain));
+		const key = '3f6c1c52-8a3e-4c9e-9a53-6d2b1a0f7e11';
+		const first = create(plain.tenantId, cookie, { name: 'Corner Shop' }, key);
+		expect(create(plain.tenantId, cookie, { name: 'Corner Shop' }, key)).toEqual(first);
+	});
+
+	it('400s a blank name', () => {
+		const cookie = cookieOf(signIn(plain));
+		expect(create(plain.tenantId, cookie, { name: ' ' }).status).toBe(400);
+	});
+});
