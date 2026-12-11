@@ -8,6 +8,7 @@
 	import './portal.css';
 	import './motion.css';
 	import './polish.css';
+	import GoldCursor from '../lib/ui/GoldCursor.svelte';
 
 	type NavOwner = { name: string | null } | null;
 
@@ -98,3 +99,4 @@
 <main class="main" id="main" tabindex="-1">{@render children()}</main>
 
 {#if DevTools}<DevTools />{/if}
+<GoldCursor />

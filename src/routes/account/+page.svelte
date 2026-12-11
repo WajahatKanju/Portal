@@ -3,6 +3,7 @@
 	import { enhance } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import CopyButton from '../../lib/ui/CopyButton.svelte';
+	import QrCode from '../../lib/ui/QrCode.svelte';
 	import type { PageData } from './$types';
 
 	type Status = {
@@ -12,12 +13,14 @@
 		pairingAvailable: boolean;
 	} | null;
 
+	type Enrolment = { uri: string; secret: string };
+
 	type FormState =
 		| null
 		| {
 				message?: string;
 				upgraded?: boolean;
-				totp?: { uri: string; secret: string };
+				totp?: Enrolment | true;
 				emailSent?: boolean;
 				email?: string;
 				emailVerified?: boolean;
@@ -36,7 +39,22 @@
 	let code = $state('');
 
 	const message = $derived(form?.message ?? null);
-	const totp = $derived(form?.totp ?? null);
+	const isEnrolment = (value: unknown): value is Enrolment =>
+		typeof value === 'object' && value !== null && 'secret' in value;
+
+	// A wrong code answers with `totp: true`, not the key. Keep the key already shown,
+	// otherwise it vanishes and the owner has to start over.
+	let latched = $state<Enrolment | null>(null);
+	const fromForm = $derived.by(() => {
+		const value = form?.totp;
+		return isEnrolment(value) ? value : null;
+	});
+	const totp = $derived(fromForm ?? latched);
+
+	$effect(() => {
+		if (fromForm) latched = fromForm;
+		else if (form?.upgraded) latched = null;
+	});
 	const recoveryCode = $derived(form?.recoveryCode ?? null);
 
 	// ---- WhatsApp: the same public Platform routes the owner page used. ----
@@ -249,7 +267,9 @@
 		{:else if data.emailVerificationRequired}
 			<p class="muted">Verify your email above, then come back to enroll an authenticator.</p>
 		{:else if totp}
-			<p class="muted">Add this account to your authenticator app with the key below, then enter the code it shows.</p>
+			<p class="muted">Open your authenticator app and scan this code. Then enter the 6-digit code it shows.</p>
+			<QrCode value={totp.uri} label="Authenticator setup QR code" />
+			<p class="hint">Cannot scan? Type this key into your app instead.</p>
 			<div class="secret">
 				<code>{totp.secret}</code>
 				<CopyButton value={totp.secret} label="Copy key" />
