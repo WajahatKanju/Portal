@@ -11,12 +11,14 @@ ENV PUBLIC_SYNC_URL=$PUBLIC_SYNC_URL
 RUN test -n "$PUBLIC_SYNC_URL" || (echo "Set the PUBLIC_SYNC_URL build arg" >&2; exit 1)
 RUN npm run build
 
-# Run stage: adapter-node output is self-contained
+# Run stage. adapter-node externalizes runtime dependencies (ws, qrcode-generator),
+# so the runner needs production node_modules; copying `build` alone is not enough.
 FROM node:22-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000
+COPY --from=builder /app/package.json /app/package-lock.json ./
+RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=builder /app/build ./build
-COPY --from=builder /app/package.json ./
 USER node
 EXPOSE 3000
 CMD ["node", "build"]

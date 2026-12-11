@@ -5,7 +5,7 @@ const owner = { phone: '+923001234567', name: null, tenantId: null };
 const at = (pathname: string, search = '') => ({ pathname, search });
 
 describe('isProtectedPath', () => {
-	it.each(['/create-storefront', '/dashboard', '/dashboard/abc', '/shops', '/shops/1/link'])('protects %s', (p) => {
+	it.each(['/create-storefront', '/dashboard', '/dashboard/abc', '/shops', '/shops/1/link', '/dev/backend'])('protects %s', (p) => {
 		expect(isProtectedPath(p)).toBe(true);
 	});
 
@@ -48,9 +48,10 @@ describe('guardRedirect', () => {
 });
 
 describe('isPrivatePage', () => {
-	it('covers protected pages and the login page only', () => {
+	it('covers protected pages, the login page and the JSON API', () => {
 		expect(isPrivatePage('/dashboard')).toBe(true);
 		expect(isPrivatePage('/login')).toBe(true);
+		expect(isPrivatePage('/api/shops/1/data')).toBe(true);
 		expect(isPrivatePage('/')).toBe(false);
 	});
 });

@@ -1,0 +1,263 @@
+/**
+ * Portal's read model for a single shop, built from the Sync monitor snapshot.
+ *
+ * Sync's confirmed contract carries recent sales and stock rows. Sales are what
+ * the portal presents as orders; a sale and an order share `order_id`. Optional
+ * presentation fields (line items, customer, payment method, product name) are
+ * passed through when a producer sends them and simply omitted otherwise, so
+ * the same code works against the real Sync server and the local mock.
+ *
+ * Pure: no fetch, no Svelte, no storage. Money stays integer minor units.
+ */
+import type { MonitorLine, MonitorSnapshot, MonitorStockItem } from './monitor';
+
+export type OrderStatus = 'settled' | 'correction' | 'voided' | 'unknown';
+
+export interface OrderLine {
+	sku: string;
+	name: string;
+	quantity: number;
+	unitPriceMinor: string;
+}
+
+export interface Order {
+	orderId: string;
+	shopId: string;
+	currency: string;
+	totalMinor: string;
+	occurredAt: string | null;
+	status: OrderStatus;
+	customer: string;
+	paymentMethod: string;
+	lines: OrderLine[];
+}
+
+export interface InventoryItem {
+	sku: string;
+	name: string;
+	location: string;
+	onHand: string;
+	reserved: string;
+	available: string;
+	updatedAt: string | null;
+	/** True when available stock is at or below the low-stock threshold. */
+	lowStock: boolean;
+}
+
+export interface SalesSummary {
+	currency: string;
+	totalMinor: string;
+	orderCount: number;
+	/** Integer minor units, rounded down, as a string. */
+	averageMinor: string;
+	itemCount: number;
+}
+
+export interface ShopData {
+	status: MonitorSnapshot['status'];
+	orders: Order[];
+	inventory: InventoryItem[];
+	summary: SalesSummary[];
+	notifications: MonitorSnapshot['recentNotifications'];
+	lastSeenAt: string | null;
+	asOf: string | null;
+}
+
+/** A product at or below this available quantity is called low. */
+export const LOW_STOCK_THRESHOLD = 5;
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+	typeof v === 'object' && v !== null && !Array.isArray(v);
+
+const normalizeStatus = (raw: string | undefined): OrderStatus => {
+	switch ((raw ?? '').trim().toLowerCase()) {
+		case 'settled':
+		case 'completed':
+		case 'paid':
+			return 'settled';
+		case 'correction':
+		case 'refunded':
+		case 'partially_refunded':
+			return 'correction';
+		case 'voided':
+		case 'cancelled':
+		case 'canceled':
+			return 'voided';
+		case '':
+			return 'settled';
+		default:
+			return 'unknown';
+	}
+};
+
+const linesOf = (lines: MonitorLine[] | undefined): OrderLine[] =>
+	(lines ?? []).map((line) => ({
+		sku: line.sku,
+		name: line.name || line.sku,
+		quantity: line.quantity,
+		unitPriceMinor: line.unitPriceMinor
+	}));
+
+function compareOrders(a: { occurredAt: string | null; orderId: string }, b: { occurredAt: string | null; orderId: string }) {
+	const at = a.occurredAt ? Date.parse(a.occurredAt) : Number.NEGATIVE_INFINITY;
+	const bt = b.occurredAt ? Date.parse(b.occurredAt) : Number.NEGATIVE_INFINITY;
+	if (Number.isFinite(at) && Number.isFinite(bt) && at !== bt) return bt - at;
+	if (Number.isFinite(at) !== Number.isFinite(bt)) return Number.isFinite(bt) ? 1 : -1;
+	return a.orderId.localeCompare(b.orderId);
+}
+
+/** Recent sales as orders, newest first. */
+export function ordersFrom(snapshot: MonitorSnapshot, shopId: string): Order[] {
+	return snapshot.recentSales
+		.map<Order>((sale) => ({
+			orderId: sale.orderId,
+			shopId,
+			currency: sale.currency,
+			totalMinor: sale.totalMinor,
+			occurredAt: sale.occurredAt,
+			status: normalizeStatus(sale.status),
+			customer: sale.customer ?? 'Walk-in',
+			paymentMethod: sale.paymentMethod ?? '',
+			lines: linesOf(sale.lines)
+		}))
+		.sort(compareOrders);
+}
+
+export function orderFrom(snapshot: MonitorSnapshot, shopId: string, orderId: string): Order | null {
+	return ordersFrom(snapshot, shopId).find((order) => order.orderId === orderId) ?? null;
+}
+
+const integer = (raw: string): number | null => {
+	const n = Number(raw);
+	return Number.isSafeInteger(n) ? n : null;
+};
+
+/** Stock rows, sorted by name and SKU. A row without a name falls back to its SKU. */
+export function inventoryFrom(snapshot: MonitorSnapshot): InventoryItem[] {
+	return snapshot.stock
+		.map((row: MonitorStockItem): InventoryItem => {
+			const available = row.available;
+			const n = integer(available);
+			return {
+				sku: row.sku,
+				name: row.name || row.sku,
+				location: row.location,
+				onHand: row.onHand,
+				reserved: row.reserved,
+				available,
+				updatedAt: row.updatedAt ?? null,
+				lowStock: n !== null && n <= LOW_STOCK_THRESHOLD
+			};
+		})
+		.sort((a, b) => a.name.localeCompare(b.name) || a.sku.localeCompare(b.sku) || a.location.localeCompare(b.location));
+}
+
+/**
+ * Totals per currency, counted from the snapshot's recent orders. Uses BigInt so
+ * a long-valued minor amount can never lose precision.
+ * `itemCount` counts units only when line items were sent.
+ */
+export function summaryFrom(orders: Order[]): SalesSummary[] {
+	const byCurrency = new Map<string, { total: bigint; count: number; items: number }>();
+	for (const order of orders) {
+		const current = byCurrency.get(order.currency) ?? { total: 0n, count: 0, items: 0 };
+		current.total += BigInt(order.totalMinor);
+		current.count += 1;
+		for (const line of order.lines) current.items += line.quantity;
+		byCurrency.set(order.currency, current);
+	}
+	return [...byCurrency.entries()]
+		.map(([currency, value]) => ({
+			currency,
+			totalMinor: value.total.toString(),
+			orderCount: value.count,
+			averageMinor: value.count ? (value.total / BigInt(value.count)).toString() : '0',
+			itemCount: value.items
+		}))
+		.sort((a, b) => a.currency.localeCompare(b.currency));
+}
+
+export function shopDataFrom(snapshot: MonitorSnapshot, shopId: string): ShopData {
+	const orders = ordersFrom(snapshot, shopId);
+	return {
+		status: snapshot.status,
+		orders,
+		inventory: inventoryFrom(snapshot),
+		summary: summaryFrom(orders),
+		notifications: snapshot.recentNotifications,
+		lastSeenAt: snapshot.lastSeenAt,
+		asOf: snapshot.asOf
+	};
+}
+
+/** Defensive parse of the JSON body the portal's own API returns. */
+export function parseShopData(body: unknown): ShopData | null {
+	if (!isRecord(body) || !Array.isArray(body.orders) || !Array.isArray(body.inventory)) return null;
+	const orders = body.orders.flatMap<Order>((raw) => {
+		if (!isRecord(raw)) return [];
+		const orderId = typeof raw.orderId === 'string' ? raw.orderId : '';
+		const currency = typeof raw.currency === 'string' ? raw.currency : '';
+		const totalMinor = typeof raw.totalMinor === 'string' ? raw.totalMinor : '';
+		if (!orderId || !currency || !/^-?\d+$/.test(totalMinor)) return [];
+		return [{
+			orderId,
+			shopId: typeof raw.shopId === 'string' ? raw.shopId : '',
+			currency,
+			totalMinor,
+			occurredAt: typeof raw.occurredAt === 'string' ? raw.occurredAt : null,
+			status: normalizeStatus(typeof raw.status === 'string' ? raw.status : undefined),
+			customer: typeof raw.customer === 'string' ? raw.customer : 'Walk-in',
+			paymentMethod: typeof raw.paymentMethod === 'string' ? raw.paymentMethod : '',
+			lines: Array.isArray(raw.lines)
+				? raw.lines.flatMap<OrderLine>((line) => {
+						if (!isRecord(line)) return [];
+						const sku = typeof line.sku === 'string' ? line.sku : '';
+						const unitPriceMinor = typeof line.unitPriceMinor === 'string' ? line.unitPriceMinor : '';
+						const quantity = typeof line.quantity === 'number' ? line.quantity : 0;
+						if (!sku || !/^-?\d+$/.test(unitPriceMinor)) return [];
+						return [{ sku, name: typeof line.name === 'string' ? line.name : sku, quantity, unitPriceMinor }];
+					})
+				: []
+		}];
+	});
+	const inventory = body.inventory.flatMap<InventoryItem>((raw) => {
+		if (!isRecord(raw)) return [];
+		const sku = typeof raw.sku === 'string' ? raw.sku : '';
+		if (!sku) return [];
+		return [{
+			sku,
+			name: typeof raw.name === 'string' ? raw.name : sku,
+			location: typeof raw.location === 'string' ? raw.location : '',
+			onHand: typeof raw.onHand === 'string' ? raw.onHand : '0',
+			reserved: typeof raw.reserved === 'string' ? raw.reserved : '0',
+			available: typeof raw.available === 'string' ? raw.available : '0',
+			updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : null,
+			lowStock: raw.lowStock === true
+		}];
+	});
+	const summary = Array.isArray(body.summary)
+		? body.summary.flatMap<SalesSummary>((raw) => {
+				if (!isRecord(raw)) return [];
+				const currency = typeof raw.currency === 'string' ? raw.currency : '';
+				const totalMinor = typeof raw.totalMinor === 'string' ? raw.totalMinor : '';
+				if (!currency || !/^-?\d+$/.test(totalMinor)) return [];
+				return [{
+					currency,
+					totalMinor,
+					orderCount: typeof raw.orderCount === 'number' ? raw.orderCount : 0,
+					averageMinor: typeof raw.averageMinor === 'string' ? raw.averageMinor : '0',
+					itemCount: typeof raw.itemCount === 'number' ? raw.itemCount : 0
+				}];
+			})
+		: [];
+	const notifications = Array.isArray(body.notifications) ? (body.notifications as ShopData['notifications']) : [];
+	return {
+		status: body.status === 'live' || body.status === 'catching-up' ? body.status : 'last-synced',
+		orders,
+		inventory,
+		summary,
+		notifications,
+		lastSeenAt: typeof body.lastSeenAt === 'string' ? body.lastSeenAt : null,
+		asOf: typeof body.asOf === 'string' ? body.asOf : null
+	};
+}

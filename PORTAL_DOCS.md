@@ -171,6 +171,9 @@ src/routes/
   shops/[id]/link/          +page.server.ts, +page.svelte
   dashboard/                +server.ts, server.test.ts
   dashboard/[shopId]/       +page.svelte, test
+  api/shops/[id]/           data, orders, orders/[orderId], inventory,
+                            staff, staff/[staffId], staff/[staffId]/reset-pin, summary
+  dev/backend/              +page.server.ts, +page.svelte  (local data console)
 ```
 
 ---
@@ -300,7 +303,7 @@ Nothing in mock mode writes to real databases, sends real WhatsApp messages, or 
 | Item                      | Status  |
 | ------------------------- | ------- |
 | `npm run check` (svelte)  | Pass (0 errors) |
-| `npm run test` (vitest)   | Pass (382/382) |
+| `npm run test` (vitest)   | Pass (431/431) |
 | `npm run build` (vite)    | Pass (production bundle) |
 
 ### Remaining
@@ -487,6 +490,26 @@ Snapshot JSON field names are confirmed: `event_id`, `order_id`, `kind`, `status
 
 `/v1/admin/enroll`, `/v1/admin/enrollment/metrics`, `/v1/admin/enrollment/recover`, `/v1/admin/revoke`, and `/v1/admin/shop-notifications` (list, audit, retry). All need the admin key.
 
+### 9.9 Portal data API (local, for UI work)
+
+The portal projects Sync's monitor snapshot into the shapes the owner UI needs. An order **is** the sale Sync already carries (`order_id` is the key); stock and staff come from the same snapshot / management route.
+
+| Route | Purpose |
+| --- | --- |
+| `GET /api/shops/{id}/data` | status, orders, inventory, totals, notifications, freshness |
+| `GET /api/shops/{id}/orders?status=&limit=` | recent orders, newest first |
+| `GET /api/shops/{id}/orders/{orderId}` | one order with line items when sent |
+| `GET /api/shops/{id}/inventory` | stock rows + sales summary |
+| `POST /api/shops/{id}/inventory` | `{ "sku": "...", "delta": 5 }` or `{ "set": 20 }` |
+| `GET /api/shops/{id}/staff` | staff for the shop |
+| `PATCH /api/shops/{id}/staff/{staffId}` | `{ "active": true\|false }` |
+| `POST /api/shops/{id}/staff/{staffId}/reset-pin` | clear the POS PIN |
+| `GET /api/shops/{id}/summary` | totals, order count, low-stock count, freshness |
+
+Production limits: Sync's confirmed sale contract has only `order_id`, `currency`, `total_minor`. Optional presentation fields (`customer`, `payment_method`, `status`, `lines`, stock `name`) pass through when a producer sends them and are omitted otherwise. The management routes live under `/pos/v1/portal/shops/{id}/...`; today only the local mock implements them. A deployment without them answers 404/405/501 and the portal reports `not_available` (the UI can hide those controls), never a fake success.
+
+Local seed data is created per shop on first read (six orders with line items, seven stock rows, three staff). Mock controls: `POST /__mock/sale`, `POST /__mock/stock/adjust`, `POST /__mock/staff/reset-pin`. Open `/dev/backend` while `npm run dev:full` runs to read every endpoint and exercise each write from the browser. It needs an MFA session; use `+923451234567` / `correct-horse` / `123456`.
+
 ---
 
 ## 10. Data model (Sync)
@@ -514,6 +537,10 @@ Portal has no claim code table. Claim codes belong to Platform.
 | --------------------------------- | ---------------------------------------------- | ------- |
 | `src/lib/shop/monitor.ts`         | Socket client, snapshot parser, money format   | Code    |
 | `src/lib/shop/monitor-access.ts`  | Server-side permission check                   | Code    |
+| `src/lib/shop/portal-data.ts`     | Snapshot → orders / inventory / totals         | Code    |
+| `src/lib/shop/snapshot-server.ts` | One-shot server snapshot read over the edge    | Code    |
+| `src/lib/shop/server-access.ts`   | Shared API auth + JSON responses               | Code    |
+| `src/lib/shop/management.ts`      | Staff and stock writes                         | Code    |
 | `src/lib/shop/gateway.ts`         | Anti-corruption layer over Sync storefront API | Code    |
 | `src/lib/ui/MonitorPanel.svelte`  | Live panel                                     | Listed  |
 | `src/lib/shop/domain.ts`          | Pure shop rules                                | Claimed |

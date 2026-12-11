@@ -23,6 +23,9 @@
 <header class="enter">
 	<a class="hint" href="/shops">← My shops</a>
 	<h2>{data.shop?.name ?? 'Shop'}</h2>
+	{#if import.meta.env.DEV && data.shop}
+		<a class="hint" href="/dev/backend?shop={encodeURIComponent(data.shop.id)}">Backend console →</a>
+	{/if}
 </header>
 
 {#if data.failure}<p class="banner" role="alert">{data.failure}</p>{/if}

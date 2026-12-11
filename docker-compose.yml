@@ -1,6 +1,12 @@
-# The portal is a static-ish Node server. server/sync runs separately on the VPS,
-# so it is not part of this file.
-#   PUBLIC_SYNC_URL=https://sync.wajahatkanju.com docker compose up -d --build
+# The portal is a Node server (adapter-node). IAM, Platform and Sync run
+# separately, behind the same edge, so they are not part of this file.
+#
+#   PUBLIC_SYNC_URL=https://wajahatkanju.com \
+#   EDGE_URL=http://127.0.0.1:18087 \
+#   docker compose up -d --build
+#
+# It runs with host networking and listens on loopback only: the edge (Caddy)
+# reaches it at 127.0.0.1:3000 and no client can bypass TLS by hitting :3000.
 services:
   portal:
     build:
@@ -8,6 +14,10 @@ services:
       args:
         # Compiled into the browser bundle. Change it => rebuild (--build).
         PUBLIC_SYNC_URL: ${PUBLIC_SYNC_URL:?set PUBLIC_SYNC_URL to the public https URL of server/sync}
-    ports:
-      - "3000:3000"
+    network_mode: host
+    environment:
+      # Where the portal's own server-side calls reach the edge.
+      EDGE_URL: ${EDGE_URL:-http://127.0.0.1:18087}
+      HOST: 127.0.0.1
+      PORT: 3000
     restart: unless-stopped

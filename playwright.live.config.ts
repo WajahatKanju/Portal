@@ -24,7 +24,8 @@ export default defineConfig({
 	reporter: [['list']],
 	use: {
 		...base.use,
-		headless: false,
+		// Visible by default. HEADLESS=1 runs the same tour on a machine without a display.
+		headless: process.env.HEADLESS === '1',
 		viewport: { width: 1280, height: 820 },
 		launchOptions: { slowMo: 350 },
 		trace: 'off'

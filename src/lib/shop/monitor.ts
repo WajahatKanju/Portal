@@ -8,6 +8,13 @@ export const SUBPROTOCOL = 'pos.terminal.v1';
 export const MONITOR_PATH = '/v1/sync/monitor/ws';
 
 export interface MonitorScope { tenant: string; shop: string; stream: string }
+/** One item snapshot on a sale, when the sender includes it. */
+export interface MonitorLine {
+	sku: string;
+	name: string;
+	quantity: number;
+	unitPriceMinor: string;
+}
 export interface MonitorSale {
 	orderId: string;
 	currency: string;
@@ -15,8 +22,26 @@ export interface MonitorSale {
 	totalMinor: string;
 	/** Only set if Sync sends occurred_at; not part of the confirmed contract. */
 	occurredAt: string | null;
+	/**
+	 * Optional presentation fields. Sync's confirmed sale contract carries only
+	 * order_id, currency and total_minor; a richer producer (or the local mock)
+	 * may add these and the portal will show them. Never required.
+	 */
+	status?: string;
+	customer?: string;
+	paymentMethod?: string;
+	lines?: MonitorLine[];
 }
-export interface MonitorStockItem { sku: string; location: string; onHand: string; reserved: string; available: string }
+export interface MonitorStockItem {
+	sku: string;
+	location: string;
+	onHand: string;
+	reserved: string;
+	available: string;
+	/** Optional presentation fields, same rule as MonitorSale. */
+	name?: string;
+	updatedAt?: string;
+}
 export type MonitorStatus = 'live' | 'catching-up' | 'last-synced';
 export interface MonitorNotification {
 	eventId: string;
@@ -52,7 +77,27 @@ export function parseSnapshot(body: unknown): MonitorSnapshot | null {
 		const currency = str(raw.currency);
 		const total = str(raw.total_minor);
 		if (!orderId || !currency || total === null || !/^-?\d+$/.test(total)) return [];
-		return [{ orderId, currency, totalMinor: total, occurredAt: str(raw.occurred_at) }];
+		const sale: MonitorSale = { orderId, currency, totalMinor: total, occurredAt: str(raw.occurred_at) };
+		// Optional presentation fields: keep the object unchanged when absent.
+		const status = str(raw.status);
+		const customer = str(raw.customer);
+		const paymentMethod = str(raw.payment_method);
+		if (status) sale.status = status;
+		if (customer) sale.customer = customer;
+		if (paymentMethod) sale.paymentMethod = paymentMethod;
+		if (Array.isArray(raw.lines)) {
+			const lines = raw.lines.flatMap<MonitorLine>((line) => {
+				if (!isRecord(line)) return [];
+				const sku = str(line.sku);
+				const name = str(line.name) ?? '';
+				const quantity = typeof line.quantity === 'number' && Number.isInteger(line.quantity) ? line.quantity : null;
+				const unitPriceMinor = str(line.unit_price_minor);
+				if (!sku || quantity === null || unitPriceMinor === null || !/^-?\d+$/.test(unitPriceMinor)) return [];
+				return [{ sku, name, quantity, unitPriceMinor }];
+			});
+			if (lines.length) sale.lines = lines;
+		}
+		return [sale];
 	});
 
 	const stock = (Array.isArray(body.stock) ? body.stock : []).flatMap<MonitorStockItem>((raw) => {
@@ -60,7 +105,18 @@ export function parseSnapshot(body: unknown): MonitorSnapshot | null {
 		const sku = str(raw.sku);
 		const location = str(raw.location);
 		if (!sku || !location) return [];
-		return [{ sku, location, onHand: str(raw.on_hand) ?? '0', reserved: str(raw.reserved) ?? '0', available: str(raw.available) ?? '0' }];
+		const item: MonitorStockItem = {
+			sku,
+			location,
+			onHand: str(raw.on_hand) ?? '0',
+			reserved: str(raw.reserved) ?? '0',
+			available: str(raw.available) ?? '0'
+		};
+		const name = str(raw.name);
+		const updatedAt = str(raw.updated_at);
+		if (name) item.name = name;
+		if (updatedAt) item.updatedAt = updatedAt;
+		return [item];
 	});
 
 	const totalsMinor: Record<string, string> = {};
@@ -96,14 +152,21 @@ export const ackFrame = (scope: MonitorScope, generation: string, cursor: string
 	version: 1, type: 'ack', scope: scopeOf(scope), generation, cursor
 });
 
-interface ServerFrame { type: string; generation: string | null; cursor: string | null; body: unknown }
-function parseFrame(data: unknown): ServerFrame | null {
-	if (typeof data !== 'string') return null;
+export interface ServerFrame { type: string; generation: string | null; cursor: string | null; body: unknown }
+
+/** Parses one wire frame. Accepts a Buffer too, which is what the server-side socket delivers. */
+export function parseServerFrame(data: unknown): ServerFrame | null {
+	let text: string;
+	if (typeof data === 'string') text = data;
+	else if (data instanceof Uint8Array) text = new TextDecoder().decode(data);
+	else return null;
 	let value: unknown;
-	try { value = JSON.parse(data); } catch { return null; }
+	try { value = JSON.parse(text); } catch { return null; }
 	if (!isRecord(value) || typeof value.type !== 'string') return null;
 	return { type: value.type, generation: str(value.generation), cursor: str(value.cursor), body: value.body };
 }
+
+const parseFrame = parseServerFrame;
 
 export type MonitorState = 'connecting' | 'live' | 'reconnecting' | 'denied' | 'stopped';
 
@@ -215,6 +278,15 @@ export function createMonitorClient(options: MonitorClientOptions) {
 export function monitorUrl(loc: { protocol: string; host: string }, shop: string): string {
 	const scheme = loc.protocol === 'https:' ? 'wss:' : 'ws:';
 	return `${scheme}//${loc.host}${MONITOR_PATH}?shop=${encodeURIComponent(shop)}`;
+}
+
+/**
+ * The same socket reached from the portal's server through the edge, so a page
+ * load can read one snapshot without the browser. `edge` is http(s)://host.
+ */
+export function monitorUrlForEdge(edge: string, shop: string): string {
+	const base = edge.replace(/\/+$/, '').replace(/^http:/, 'ws:').replace(/^https:/, 'wss:');
+	return `${base}${MONITOR_PATH}?shop=${encodeURIComponent(shop)}`;
 }
 
 /** Minor units to display money. Always 2 decimals: the POS stores paisa/cents, whatever ICU says about the currency. */

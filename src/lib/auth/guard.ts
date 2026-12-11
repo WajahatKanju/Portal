@@ -1,7 +1,7 @@
 import { safeNext } from './redirect';
 
 /** Pages that need a signed-in owner. Everything else (landing, login, /v1/auth/*) stays public. */
-const PROTECTED_PREFIXES = ['/account', '/create-storefront', '/dashboard', '/shops'] as const;
+const PROTECTED_PREFIXES = ['/account', '/create-storefront', '/dashboard', '/shops', '/dev'] as const;
 
 export function isProtectedPath(pathname: string): boolean {
 	return PROTECTED_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
@@ -24,4 +24,5 @@ export function guardRedirect(url: { pathname: string; search: string }, owner: 
 }
 
 /** Pages whose HTML must never be served from the browser cache (back button after sign-out). */
-export const isPrivatePage = (pathname: string) => isProtectedPath(pathname) || pathname === '/login';
+export const isPrivatePage = (pathname: string) =>
+	isProtectedPath(pathname) || pathname === '/login' || pathname === '/api' || pathname.startsWith('/api/');

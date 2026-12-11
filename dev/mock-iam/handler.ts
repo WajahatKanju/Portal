@@ -35,6 +35,50 @@ export const OWNERS: readonly Owner[] = [
 	{ phone: '+923451234567', tenantId: 'b2222222-2222-4222-8222-222222222222', totp: true, storeName: 'Mock Boutique' }
 ];
 
+// ---- local demo data -------------------------------------------------------
+// The mock carries a richer shape than Sync's confirmed sale contract so the UI
+// can be built and reviewed locally. The extra fields are optional everywhere
+// the portal reads them; production simply does not send them yet.
+interface OrderLineRecord {
+	sku: string;
+	name: string;
+	quantity: number;
+	unit_price_minor: string;
+}
+interface OrderRecord {
+	order_id: string;
+	customer: string;
+	status: 'settled' | 'correction' | 'voided';
+	currency: string;
+	total_minor: string;
+	occurred_at: string;
+	payment_method: string;
+	lines: OrderLineRecord[];
+}
+interface StockRecord {
+	sku: string;
+	name: string;
+	location: string;
+	on_hand: string;
+	reserved: string;
+	available: string;
+	updated_at: string;
+}
+interface StaffRecord {
+	id: string;
+	name: string;
+	phone: string;
+	role: string;
+	shop_ids: string[];
+	active: boolean;
+	pin_set: boolean;
+	added_at: string;
+}
+interface InstallationRecord {
+	installation_id: string;
+	status: string;
+}
+
 export interface MockRequest {
 	method: string;
 	path: string;
@@ -79,8 +123,6 @@ export function createMockEdge(options: { now?: () => number } = {}) {
 	const replays = new Map<string, MockResponse>();
 	// step3: one-time POS claim codes, keyed by code
 	const claims = new Map<string, { shopId: string; tenantId: string; expiresAt: number; installationId?: string; requestSecret?: string; apiKey?: string }>();
-	// step4: sales the POS "sent" per shop, newest first, as Sync's monitor snapshot would list them
-	const sales = new Map<string, Array<{ order_id: string; currency: string; total_minor: string; occurred_at: string }>>();
 	// step5: TOTP enrolment state per tenant
 	const totpSecrets = new Map<string, string>(); // tenantId -> base32 secret
 	const totpEnabled = new Map<string, boolean>(); // tenantId -> MFA enabled
@@ -88,7 +130,13 @@ export function createMockEdge(options: { now?: () => number } = {}) {
 	const whatsappStatus = new Map<string, { configured: boolean; enabled: boolean; linkedDevice: boolean; pairingAvailable: boolean }>();
 	const whatsappPairing = new Map<string, { state: string; qrPng: string | null; polling: boolean }>();
 	// step5: WhatsApp message queue per shop (mock only — preview of queued/sent/delivered)
-	const messageQueue = new Map<string, Array<{ eventId: string; orderId: string; kind: string; status: string; recipientHint: string; dispatchedAt: string | null; createdAt: string }>>();
+	const messageQueue = new Map<string, Array<{ eventId: string; orderId: string; kind: string; status: string; recipientHint: string; dispatchedAt: string | null; expiresAt: string; createdAt: string }>>();
+	// step6: shop data the local UI needs: orders (sales), stock, staff, linked hosts.
+	const orderBook = new Map<string, OrderRecord[]>();
+	const stockBook = new Map<string, StockRecord[]>();
+	const staffBook = new Map<string, StaffRecord[]>();
+	const installationsByShop = new Map<string, InstallationRecord[]>();
+	let revision = 0; // bumped whenever a snapshot-visible value changes
 
 	function reset() {
 		sessions.clear();
@@ -97,12 +145,16 @@ export function createMockEdge(options: { now?: () => number } = {}) {
 		takenAddresses.clear();
 		replays.clear();
 		claims.clear();
-		sales.clear(); // step4
 		totpSecrets.clear();
 		totpEnabled.clear();
 		whatsappStatus.clear();
 		whatsappPairing.clear();
 		messageQueue.clear(); // step5
+		orderBook.clear(); // step6
+		stockBook.clear();
+		staffBook.clear();
+		installationsByShop.clear();
+		revision = 0;
 	}
 
 	function signIn(req: MockRequest): MockResponse {
@@ -187,6 +239,7 @@ export function createMockEdge(options: { now?: () => number } = {}) {
 		const id = randomUUID();
 		const shop = { id, name: name.trim(), status: 'active', main: false };
 		shopsByTenant.set(tenantId, [...(shopsByTenant.get(tenantId) ?? []), shop]);
+		ensureDemo(id); // step6: a new shop starts with readable demo data locally
 		const response: MockResponse = {
 			status: 201,
 			json: { shop_id: id, name: shop.name, status: shop.status, storefront_url: `https://${address}` }
@@ -323,6 +376,7 @@ export function createMockEdge(options: { now?: () => number } = {}) {
 			status: 'queued',
 			recipientHint: recipient.length >= 7 ? `•••• ${recipient.slice(-4)}` : '',
 			dispatchedAt: null,
+			expiresAt: new Date(now() + 24 * 3600_000).toISOString(),
 			createdAt: new Date(now()).toISOString()
 		});
 		messageQueue.set(shopId, list);
@@ -381,10 +435,20 @@ export function createMockEdge(options: { now?: () => number } = {}) {
 		if (now() > claim.expiresAt) {
 			return platformError(410, 'gone', 'claim code expired or already used');
 		}
-		if (claim.requestSecret && claim.requestSecret !== requestSecret) return platformError(403, 'forbidden', 'not found');
+		// Platform's Bind is idempotent for the same proof: a POS retry gets the same
+		// installation. A different proof cannot take the code over.
+		if (claim.requestSecret && claim.requestSecret !== requestSecret) {
+			return platformError(403, 'forbidden', 'not found');
+		}
 		claim.requestSecret = requestSecret;
 		claim.installationId ??= randomUUID();
 		const owner = OWNERS.find((candidate) => candidate.tenantId === claim.tenantId)!;
+		const hosts = installationsByShop.get(claim.shopId) ?? [];
+		if (!hosts.some((row) => row.installation_id === claim.installationId)) {
+			hosts.push({ installation_id: claim.installationId!, status: 'active' });
+			installationsByShop.set(claim.shopId, hosts);
+			revision += 1;
+		}
 		return {
 			status: 200,
 			json: {
@@ -423,20 +487,127 @@ export function createMockEdge(options: { now?: () => number } = {}) {
 		return { tenant: session.tenantId, shop: shopId, stream: 'monitor' };
 	}
 
+	const ownerOfShop = (shopId: string): Owner | undefined =>
+		OWNERS.find((owner) => mainShopOf(owner) === shopId) ??
+		OWNERS.find((owner) => shopsByTenant.get(owner.tenantId)?.some((shop) => shop.id === shopId));
+
+	const shopNameOf = (shopId: string): string => {
+		for (const owner of OWNERS) {
+			if (mainShopOf(owner) === shopId) return owner.storeName;
+			const created = shopsByTenant.get(owner.tenantId)?.find((shop) => shop.id === shopId);
+			if (created) return created.name;
+		}
+		return 'Mock Shop';
+	};
+
+	/** Deterministic demo data, anchored to the mock clock. Idempotent per shop. */
+	function ensureDemo(shopId: string): void {
+		const owner = ownerOfShop(shopId);
+		if (!owner) return; // never invent data for an unknown shop
+		if (orderBook.has(shopId) || stockBook.has(shopId)) return;
+
+		const at = (minutesAgo: number) => new Date(now() - minutesAgo * 60_000).toISOString();
+		const line = (sku: string, name: string, quantity: number, unit: number): OrderLineRecord => ({
+			sku,
+			name,
+			quantity,
+			unit_price_minor: String(unit)
+		});
+		let seq = 1000;
+		const order = (
+			minutesAgo: number,
+			lines: OrderLineRecord[],
+			status: OrderRecord['status'],
+			payment: string,
+			customer = 'Walk-in'
+		): OrderRecord => {
+			seq += 1;
+			const total = lines.reduce((sum, item) => sum + BigInt(item.quantity) * BigInt(item.unit_price_minor), 0n);
+			return {
+				order_id: `ORD-${seq}`,
+				customer,
+				status,
+				currency: 'PKR',
+				total_minor: total.toString(),
+				occurred_at: at(minutesAgo),
+				payment_method: payment,
+				lines
+			};
+		};
+
+		orderBook.set(shopId, [
+			order(3, [line('NB-A5', 'A5 notebook', 2, 500), line('PEN-B2', 'Ballpoint pen', 1, 300)], 'settled', 'Cash'),
+			order(14, [line('TEA-500', 'Tea 500 g', 1, 1850)], 'settled', 'Card', 'Sana'),
+			order(26, [line('A4-REAM', 'A4 paper ream', 1, 1800), line('PEN-B2', 'Ballpoint pen', 3, 300)], 'settled', 'Cash'),
+			order(38, [line('STAPLER', 'Stapler', 1, 900)], 'correction', 'Cash', 'Bilal'),
+			order(51, [line('MUG-CER', 'Ceramic mug', 2, 650), line('TEA-500', 'Tea 500 g', 1, 1850)], 'settled', 'Card'),
+			order(74, [line('A5-NOTE', 'A5 notebook', 4, 500)], 'settled', 'Credit', 'Account customer')
+		]);
+
+		stockBook.set(shopId, [
+			{ sku: 'NB-A5', name: 'A5 notebook', location: 'Main shelf', on_hand: '42', reserved: '0', available: '42', updated_at: at(3) },
+			{ sku: 'PEN-B2', name: 'Ballpoint pen', location: 'Counter', on_hand: '3', reserved: '0', available: '3', updated_at: at(14) },
+			{ sku: 'TEA-500', name: 'Tea 500 g', location: 'Main shelf', on_hand: '18', reserved: '2', available: '16', updated_at: at(14) },
+			{ sku: 'A4-REAM', name: 'A4 paper ream', location: 'Store room', on_hand: '25', reserved: '0', available: '25', updated_at: at(26) },
+			{ sku: 'STAPLER', name: 'Stapler', location: 'Counter', on_hand: '7', reserved: '0', available: '7', updated_at: at(38) },
+			{ sku: 'MUG-CER', name: 'Ceramic mug', location: 'Main shelf', on_hand: '1', reserved: '0', available: '1', updated_at: at(51) },
+			{ sku: 'A5-NOTE', name: 'A5 notebook', location: 'Store room', on_hand: '12', reserved: '0', available: '12', updated_at: at(74) }
+		]);
+
+		staffBook.set(shopId, [
+			{ id: `stf-${shopId.slice(0, 8)}-1`, name: 'Bilal Ahmed', phone: '+923001112233', role: 'manager', shop_ids: [shopId], active: true, pin_set: true, added_at: at(60 * 24 * 120) },
+			{ id: `stf-${shopId.slice(0, 8)}-2`, name: 'Sana Iqbal', phone: '+923004445566', role: 'cashier', shop_ids: [shopId], active: true, pin_set: true, added_at: at(60 * 24 * 40) },
+			{ id: `stf-${shopId.slice(0, 8)}-3`, name: 'Omar Farooq', phone: '+923007778899', role: 'cashier', shop_ids: [shopId], active: false, pin_set: false, added_at: at(60 * 24 * 12) }
+		]);
+		installationsByShop.set(shopId, installationsByShop.get(shopId) ?? []);
+		revision += 1;
+	}
+
+	function wireStock(shopId: string): unknown[] {
+		ensureDemo(shopId);
+		return (stockBook.get(shopId) ?? []).map((row) => ({
+			sku: row.sku,
+			name: row.name,
+			location: row.location,
+			on_hand: row.on_hand,
+			reserved: row.reserved,
+			available: row.available,
+			updated_at: row.updated_at
+		}));
+	}
+
+	function wireSales(shopId: string): unknown[] {
+		ensureDemo(shopId);
+		return (orderBook.get(shopId) ?? []).slice(0, 50);
+	}
+
 	function snapshotFor(shopId: string) {
-		const list = sales.get(shopId) ?? [];
+		ensureDemo(shopId);
+		const list = orderBook.get(shopId) ?? [];
 		const totals: Record<string, string> = {};
-		for (const sale of list) totals[sale.currency] = String(Number(totals[sale.currency] ?? '0') + Number(sale.total_minor));
+		for (const sale of list) {
+			totals[sale.currency] = (BigInt(totals[sale.currency] ?? '0') + BigInt(sale.total_minor)).toString();
+		}
+		const notes = (messageQueue.get(shopId) ?? []).slice(0, 20).map((message) => ({
+			event_id: message.eventId,
+			order_id: message.orderId,
+			kind: message.kind,
+			status: message.status,
+			recipient_hint: message.recipientHint,
+			dispatched_at: message.dispatchedAt,
+			expires_at: message.expiresAt
+		}));
 		return {
 			generation: 'mock-gen',
-			cursor: `${list.length}/live`,
+			cursor: `${revision}/${list.length}/live`,
 			body: {
 				status: 'live',
-				stock: [],
-				recent_sales: list.slice(0, 50),
+				stock: wireStock(shopId),
+				recent_sales: wireSales(shopId),
 				sales_totals_minor: totals,
 				last_seen_at: new Date(now()).toISOString(),
-				...(list[0] ? { as_of: list[0].occurred_at } : {})
+				...(list[0] ? { as_of: list[0].occurred_at } : {}),
+				...(notes.length ? { recent_notifications: notes } : {})
 			}
 		};
 	}
@@ -458,12 +629,137 @@ export function createMockEdge(options: { now?: () => number } = {}) {
 		) {
 			return platformError(400, 'invalid_request', 'shop_id, order_id, currency and total_minor are required');
 		}
-		const list = sales.get(shop_id) ?? [];
-		if (!list.some((s) => s.order_id === order_id)) {
-			list.unshift({ order_id, currency, total_minor, occurred_at: new Date(now()).toISOString() });
-			sales.set(shop_id, list);
+		// Only the shop's own tenant can push its data, exactly as Sync checks the device key's scope.
+		const owner = ownerOfShop(shop_id);
+		if (!owner) return platformError(404, 'not_found', 'shop not found');
+
+		ensureDemo(shop_id);
+		const list = orderBook.get(shop_id) ?? [];
+		if (list.some((sale) => sale.order_id === order_id)) {
+			return { status: 201, json: { ok: true, duplicate: true } };
 		}
-		return { status: 201, json: { ok: true } };
+
+		const occurredAt = typeof input.occurred_at === 'string' && !Number.isNaN(Date.parse(input.occurred_at))
+			? new Date(input.occurred_at).toISOString()
+			: new Date(now()).toISOString();
+		const rawLines = Array.isArray(input.lines) ? input.lines : [];
+		const lines: OrderLineRecord[] = rawLines.flatMap((raw) => {
+			if (typeof raw !== 'object' || raw === null) return [];
+			const line = raw as Record<string, unknown>;
+			const sku = typeof line.sku === 'string' ? line.sku : '';
+			const name = typeof line.name === 'string' ? line.name : sku;
+			const quantity = typeof line.quantity === 'number' && Number.isInteger(line.quantity) ? line.quantity : 0;
+			const unit = typeof line.unit_price_minor === 'string' ? line.unit_price_minor : '';
+			if (!sku || quantity <= 0 || !/^-?\d+$/.test(unit)) return [];
+			return [{ sku, name, quantity, unit_price_minor: unit }];
+		});
+		const status = input.status === 'correction' || input.status === 'voided' ? input.status : 'settled';
+		list.unshift({
+			order_id,
+			customer: typeof input.customer === 'string' && input.customer ? input.customer : 'Walk-in',
+			status,
+			currency,
+			total_minor,
+			occurred_at: occurredAt,
+			payment_method: typeof input.payment_method === 'string' ? input.payment_method : '',
+			lines
+		});
+		orderBook.set(shop_id, list);
+
+		// A completed sale takes stock off the shelf, like a projected stock event would.
+		if (status !== 'voided' && lines.length) {
+			const rows = stockBook.get(shop_id) ?? [];
+			for (const line of lines) {
+				const row = rows.find((candidate) => candidate.sku === line.sku);
+				if (!row) continue;
+				const onHand = Math.max(0, Number(row.on_hand) - line.quantity);
+				const reserved = Number(row.reserved);
+				row.on_hand = String(onHand);
+				row.available = String(Math.max(0, onHand - reserved));
+				row.updated_at = occurredAt;
+			}
+			stockBook.set(shop_id, rows);
+		}
+		revision += 1;
+		return { status: 201, json: { ok: true, order_id } };
+	}
+
+	/** The shop exists and belongs to the signed-in tenant? Null means yes. */
+	function shopAccess(session: { tenantId: string } | undefined, shopId: string): MockResponse | null {
+		if (!session) return iamError(401, 'unauthorized');
+		const tenant = tenantOfShop(shopId);
+		if (!tenant) return platformError(404, 'not_found', 'shop not found');
+		if (tenant !== session.tenantId) return platformError(403, 'forbidden', 'forbidden');
+		return null;
+	}
+
+	function staffList(shopId: string): MockResponse {
+		ensureDemo(shopId);
+		return { status: 200, json: { staff: staffBook.get(shopId) ?? [] } };
+	}
+
+	function staffResetPin(shopId: string, staffId: string): MockResponse {
+		ensureDemo(shopId);
+		const rows = staffBook.get(shopId) ?? [];
+		const member = rows.find((row) => row.id === staffId);
+		if (!member) return platformError(404, 'not_found', 'staff member not found');
+		// The mock models a reset by clearing the stored PIN so the next sign-in asks for a new one.
+		member.pin_set = false;
+		revision += 1;
+		return { status: 200, json: { ok: true, staff: member } };
+	}
+
+	function staffSetActive(shopId: string, staffId: string, active: boolean): MockResponse {
+		ensureDemo(shopId);
+		const rows = staffBook.get(shopId) ?? [];
+		const member = rows.find((row) => row.id === staffId);
+		if (!member) return platformError(404, 'not_found', 'staff member not found');
+		member.active = active;
+		revision += 1;
+		return { status: 200, json: { ok: true, staff: member } };
+	}
+
+	function adjustStock(shopId: string, sku: string, body: Record<string, unknown>): MockResponse {
+		ensureDemo(shopId);
+		const rows = stockBook.get(shopId) ?? [];
+		const row = rows.find((candidate) => candidate.sku === sku);
+		if (!row) return platformError(404, 'not_found', 'stock item not found');
+		const delta = typeof body.delta === 'number' && Number.isSafeInteger(body.delta) ? body.delta : null;
+		const set = typeof body.set === 'number' && Number.isSafeInteger(body.set) ? body.set : null;
+		if (delta === null && set === null) return platformError(400, 'invalid_request', 'delta or set is required');
+		if (set !== null && set < 0) return platformError(400, 'invalid_request', 'set cannot be negative');
+		const onHand = set !== null ? set : Number(row.on_hand) + delta!;
+		if (onHand < 0) return platformError(409, 'conflict', 'stock cannot go below zero');
+		const reserved = Number(row.reserved);
+		row.on_hand = String(onHand);
+		row.available = String(Math.max(0, onHand - reserved));
+		row.updated_at = new Date(now()).toISOString();
+		revision += 1;
+		return { status: 200, json: { ok: true, item: row } };
+	}
+
+	function installationsOf(shopId: string): MockResponse {
+		return { status: 200, json: { installations: installationsByShop.get(shopId) ?? [] } };
+	}
+
+	function revokeInstallation(installationId: string): MockResponse {
+		for (const rows of installationsByShop.values()) {
+			const row = rows.find((candidate) => candidate.installation_id === installationId);
+			if (!row) continue;
+			row.status = 'revocation_pending';
+			revision += 1;
+			return { status: 200, json: { ok: true, installation_id: installationId, status: row.status } };
+		}
+		return platformError(404, 'not_found', 'installation not found');
+	}
+
+	function bodyOf(raw: string | undefined): Record<string, unknown> {
+		try {
+			const parsed: unknown = JSON.parse(raw ?? '{}');
+			return typeof parsed === 'object' && parsed !== null ? (parsed as Record<string, unknown>) : {};
+		} catch {
+			return {};
+		}
 	}
 
 	function handle(req: MockRequest): MockResponse {
@@ -615,6 +911,71 @@ export function createMockEdge(options: { now?: () => number } = {}) {
 			return messageQueueOf(shopId);
 		}
 
+		// step6: the shop page lists and revokes linked hosts (Platform's real routes).
+		const installationsMatch = /^\/v1\/shops\/([^/]+)\/installations$/.exec(req.path);
+		if (method === 'GET' && installationsMatch) {
+			const shopId = decodeURIComponent(installationsMatch[1]);
+			const denied = shopAccess(session, shopId);
+			if (denied) return denied;
+			return installationsOf(shopId);
+		}
+		const revokeMatch = /^\/v1\/installations\/([^/]+)\/revoke$/.exec(req.path);
+		if (method === 'POST' && revokeMatch) {
+			if (!session) return iamError(401, 'unauthorized');
+			return revokeInstallation(decodeURIComponent(revokeMatch[1]));
+		}
+
+		// step6: portal-shaped management routes. The local mock is their only implementation today;
+		// the portal reports them as unavailable when a deployment does not carry them.
+		const portalStaffMatch = /^\/pos\/v1\/portal\/shops\/([^/]+)\/staff$/.exec(req.path);
+		if (portalStaffMatch) {
+			const shopId = decodeURIComponent(portalStaffMatch[1]);
+			const denied = shopAccess(session, shopId);
+			if (denied) return denied;
+			if (method === 'GET') return staffList(shopId);
+			return platformError(405, 'method_not_allowed', 'method not allowed');
+		}
+		const portalStaffActionMatch = /^\/pos\/v1\/portal\/shops\/([^/]+)\/staff\/([^/]+)(\/pin-reset)?$/.exec(req.path);
+		if (portalStaffActionMatch) {
+			const shopId = decodeURIComponent(portalStaffActionMatch[1]);
+			const staffId = decodeURIComponent(portalStaffActionMatch[2]);
+			const denied = shopAccess(session, shopId);
+			if (denied) return denied;
+			if (method === 'POST' && portalStaffActionMatch[3] === '/pin-reset') return staffResetPin(shopId, staffId);
+			if (method === 'PATCH' && !portalStaffActionMatch[3]) {
+				const body = bodyOf(req.body);
+				if (typeof body.active !== 'boolean') return platformError(400, 'invalid_request', 'active is required');
+				return staffSetActive(shopId, staffId, body.active);
+			}
+			return platformError(405, 'method_not_allowed', 'method not allowed');
+		}
+		const portalStockMatch = /^\/pos\/v1\/portal\/shops\/([^/]+)\/inventory\/([^/]+)\/adjust$/.exec(req.path);
+		if (method === 'POST' && portalStockMatch) {
+			const shopId = decodeURIComponent(portalStockMatch[1]);
+			const sku = decodeURIComponent(portalStockMatch[2]);
+			const denied = shopAccess(session, shopId);
+			if (denied) return denied;
+			return adjustStock(shopId, sku, bodyOf(req.body));
+		}
+		if (method === 'POST' && req.path === '/__mock/stock/adjust') {
+			const body = bodyOf(req.body);
+			if (typeof body.shop_id !== 'string' || typeof body.sku !== 'string') {
+				return platformError(400, 'invalid_request', 'shop_id and sku are required');
+			}
+			const denied = shopAccess(session, body.shop_id);
+			if (denied) return denied;
+			return adjustStock(body.shop_id, body.sku, body);
+		}
+		if (method === 'POST' && req.path === '/__mock/staff/reset-pin') {
+			const body = bodyOf(req.body);
+			if (typeof body.shop_id !== 'string' || typeof body.staff_id !== 'string') {
+				return platformError(400, 'invalid_request', 'shop_id and staff_id are required');
+			}
+			const denied = shopAccess(session, body.shop_id);
+			if (denied) return denied;
+			return staffResetPin(body.shop_id, body.staff_id);
+		}
+
 		if (method === 'GET' && req.path === '/v1/sync/monitor/scope') {
 			const shop = new URLSearchParams(req.query ?? '').get('shop') ?? '';
 			const scope = monitorScope(req.cookie, shop);
@@ -631,6 +992,8 @@ export function createMockEdge(options: { now?: () => number } = {}) {
 			if (!owner) return platformError(404, 'not_found', 'not found');
 			if (owner.tenantId !== session.tenantId) return platformError(403, 'forbidden', 'forbidden');
 			const mainShop = `${owner.tenantId.slice(0, 2)}000000-0000-4000-8000-000000000001`;
+			ensureDemo(mainShop); // step6
+			for (const shop of shopsByTenant.get(owner.tenantId) ?? []) ensureDemo(shop.id);
 			return {
 				status: 200,
 				json: {

@@ -53,7 +53,11 @@ describe('mock monitor socket', () => {
 		await once(socket, 'open');
 
 		expect((await reply({ version: 1, type: 'hello' })).type).toBe('welcome');
-		expect((await reply({ version: 1, type: 'subscribe' })).body.recent_sales).toEqual([]);
+		const first = await reply({ version: 1, type: 'subscribe' });
+		// The mock seeds demo orders and stock so the local UI has something to show.
+		expect(first.body.recent_sales.length).toBeGreaterThan(0);
+		expect(first.body.stock.length).toBeGreaterThan(0);
+		const before = BigInt(first.body.sales_totals_minor.PKR ?? '0');
 
 		const next = reply();
 		edge.handle({
@@ -61,7 +65,9 @@ describe('mock monitor socket', () => {
 			path: '/__mock/sale',
 			body: JSON.stringify({ shop_id: SHOP, order_id: 'ORDER-1', currency: 'PKR', total_minor: '500' })
 		});
-		expect((await next).body.sales_totals_minor).toEqual({ PKR: '500' });
+		const after = await next;
+		expect(BigInt(after.body.sales_totals_minor.PKR)).toBe(before + 500n);
+		expect(after.body.recent_sales[0].order_id).toBe('ORDER-1');
 	});
 
 	it('closes a session without access with 1008', async () => {
