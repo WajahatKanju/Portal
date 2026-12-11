@@ -1,13 +1,16 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { onMount } from 'svelte';
 	import type { PageData, ActionData } from './$types';
-	import { apiJson } from '#lib/shop/server-access';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
 	let pending = $state('idle');
 	let sendError = $state<string | null>(null);
 	let sendOk = $state<{ id: string; status: string } | null>(null);
+
+	// Map sender_id -> shop_id (scope_id) for business WhatsApp senders.
+	const senderShopIds = new Map(data.senders.map((s) => [s.id, s.scopeId ?? '']));
 
 	// Recent message IDs stored in browser so the owner can re-check status.
 	const STORAGE_KEY = 'portal_message_ids';
@@ -20,16 +23,18 @@
 		if (typeof localStorage !== 'undefined') localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
 	};
 
-	const statusLabel = (s: string): string => {
-		switch (s) {
-			case 'queued': return 'Queued';
-			case 'sent': return 'Sent';
-			case 'delivered': return 'Delivered';
-			case 'read': return 'Read';
-			case 'failed': return 'Failed';
-			case 'dead': return 'Dead (stopped retrying)';
-			case 'expired': return 'Expired';
-			default: return s;
+	onMount(() => {
+		const shopIdInput = document.getElementById('shop-id-input') as HTMLInputElement | null;
+		if (shopIdInput && data.senders.length > 0) {
+			shopIdInput.value = data.senders[0].scopeId ?? '';
+		}
+	});
+
+	const handleSenderChange = (event: Event) => {
+		const select = event.target as HTMLSelectElement;
+		const shopIdInput = document.getElementById('shop-id-input') as HTMLInputElement | null;
+		if (shopIdInput && select.value) {
+			shopIdInput.value = senderShopIds.get(select.value) ?? '';
 		}
 	};
 
@@ -45,10 +50,11 @@
 		const bodyText = (formData.get('body_text') ?? '').toString().trim();
 		const purpose = (formData.get('purpose') ?? 'owner_message').toString().trim();
 		const category = (formData.get('category') ?? 'transactional').toString().trim();
+		const shopId = (formData.get('shop_id') ?? '').toString().trim();
 		const idempotencyKey = (formData.get('idempotency_key') ?? '').toString().trim() || crypto.randomUUID();
 
-		if (!senderId || !to || !bodyText) {
-			sendError = 'sender_id, to and body_text are required.';
+		if (!senderId || !to || !bodyText || !shopId) {
+			sendError = 'sender_id, to, body_text and shop_id are required.';
 			pending = 'idle';
 			return;
 		}
@@ -57,7 +63,7 @@
 			const res = await fetch('/api/messages', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ sender_id: senderId, to, body_text: bodyText, purpose, category, idempotency_key: idempotencyKey })
+				body: JSON.stringify({ sender_id: senderId, to, body_text: bodyText, purpose, category, shop_id: shopId, idempotency_key: idempotencyKey })
 			});
 			const json = await res.json().catch(() => ({}));
 			if (!res.ok) {
@@ -108,11 +114,12 @@
 		<form method="POST" action="?/queue" use:enhance onsubmit={handleSend}>
 			<div class="row">
 				<label class="sr-only">Sender</label>
-				<select class="input" name="sender_id" required>
+				<select class="input" name="sender_id" required onchange={handleSenderChange}>
 					{#each data.senders as s}
-						<option value={s.id}>{s.phone} · {s.provider} · {s.status}</option>
+						<option value={s.id} data-shop-id={s.scopeId ?? ''}>{s.phone} · {s.provider} · {s.status}</option>
 					{/each}
 				</select>
+				<input id="shop-id-input" type="hidden" name="shop_id" />
 			</div>
 			<div class="row">
 				<label class="sr-only">Recipient</label>

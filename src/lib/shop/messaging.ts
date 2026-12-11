@@ -100,6 +100,8 @@ export async function queueMessage(
 	idempotencyKey: string,
 	cookie: string,
 	edge: string,
+	tenantId: string,
+	shopId: string,
 	fetchFn: typeof fetch = fetch
 ): Promise<QueueResult> {
 	const base = baseOf(edge);
@@ -113,7 +115,7 @@ export async function queueMessage(
 				'Idempotency-Key': idempotencyKey,
 				Cookie: cookie
 			},
-			body: JSON.stringify({ sender_id: senderId, to, body_text: bodyText, purpose, category }),
+			body: JSON.stringify({ sender_id: senderId, to, body_text: bodyText, purpose, category, tenant_id: tenantId, shop_id: shopId }),
 			signal: AbortSignal.timeout(10_000)
 		});
 	} catch {

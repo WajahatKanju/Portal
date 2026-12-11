@@ -25,15 +25,16 @@ export const actions: Actions = {
 		const purpose = (form.get('purpose') ?? 'owner_message').toString().trim();
 		const category = (form.get('category') ?? 'transactional').toString().trim();
 		const idempotencyKey = (form.get('idempotency_key') ?? '').toString().trim() || crypto.randomUUID();
+		const shopId = (form.get('shop_id') ?? '').toString().trim();
 
-		if (!senderId || !to || !bodyText) {
-			return apiJson({ error: { code: 'invalid_request', message: 'sender_id, to and body_text are required.' } }, 400);
+		if (!senderId || !to || !bodyText || !shopId) {
+			return apiJson({ error: { code: 'invalid_request', message: 'sender_id, to, body_text and shop_id are required.' } }, 400);
 		}
 
 		const cookie = request.headers.get('cookie') ?? '';
 		const edge = getEdgeUrl();
 		const { queueMessage } = await import('../../lib/shop/messaging');
-		const result = await queueMessage(senderId, to, bodyText, purpose, category, idempotencyKey, cookie, edge);
+		const result = await queueMessage(senderId, to, bodyText, purpose, category, idempotencyKey, cookie, edge, owner.tenantId, shopId);
 		if (!result.ok) return apiJson({ error: { code: 'upstream', message: result.message } }, result.status);
 		return apiJson({ ok: true, id: result.id, status: result.status });
 	}
