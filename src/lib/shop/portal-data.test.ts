@@ -187,3 +187,10 @@ describe('shopDataFrom and parseShopData', () => {
 		expect(parsed?.orders[0].status).toBe('settled');
 	});
 });
+
+describe('sales without a time', () => {
+	it('keep the newest-first order Sync sent', () => {
+		const sales = ['Z-new', 'A-old'].map((orderId) => ({ orderId, currency: 'PKR', totalMinor: '1', occurredAt: null }));
+		expect(ordersFrom(snapshot({ recentSales: sales }), 's').map((o) => o.orderId)).toEqual(['Z-new', 'A-old']);
+	});
+});
