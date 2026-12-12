@@ -1,27 +1,5 @@
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
-/* Tokens mirror anaiza_luxury_gold.json and anaiza_luxury_light.json */
-:root {
-	color-scheme: dark;
-	--surface: #1c1b19; --card: #252320; --elevated: #2d2a25; --alt: #2a2723;
-	--border: #3a362f; --border-subtle: #2e2b26; --border-gold: #c9a227;
-	--primary: #c9a227; --primary-hover: #e6c34d; --primary-tint: #3a2f14; --on-primary: #1a1714;
-	--text: #f5f1e6; --text-2: #d6ccb8; --muted: #b8ad94;
-	--success: #a3b18a; --success-tint: #24301e; --warning: #e0a458; --warning-tint: #3b2a12;
-	--danger: #d46a6a; --danger-tint: #3a1418; --glow: #c9a22740;
-	--r-card: 16px; --r-control: 10px;
-}
-:root[data-theme='light'] {
-	color-scheme: light;
-	--surface: #faf7f0; --card: #ffffff; --elevated: #ffffff; --alt: #f3efe6;
-	--border: #e6dfd1; --border-subtle: #efe9dc; --border-gold: #d4af37;
-	--primary: #7e6214; --primary-hover: #9a7a1e; --primary-tint: #f5edd8; --on-primary: #ffffff;
-	--text: #1a1714; --text-2: #4a453e; --muted: #6f6a60;
-	--success: #5f6b45; --success-tint: #eff3ea; --warning: #8a5a1e; --warning-tint: #fbf1e0;
-	--danger: #8c2b2b; --danger-tint: #f5e8e8; --glow: #d4af3740;
-	--r-card: 10px; --r-control: 6px;
-}
-
 * { box-sizing: border-box; }
 body {
 	margin: 0; background: var(--surface); color: var(--text);
@@ -156,11 +134,39 @@ a { color: var(--primary); }
 	.nav .who { display: none; }
 }
 
-/* mobile header: two rows */
 .nav .brand, .nav a.link, .nav .btn { white-space: nowrap; }
-@media (max-width: 520px) {
-	.nav { flex-wrap: wrap; row-gap: 4px; }
-	/* A full-width break: brand and buttons above, page links below. */
-	.nav::after { content: ''; order: 1; flex-basis: 100%; }
-	.nav a.link { order: 2; flex: 1 1 auto; text-align: center; }
+
+/* ── step 1 additions ── */
+.banner.success { background: var(--success-tint); color: var(--success); }
+.banner.info { background: var(--alt); color: var(--text-2); }
+
+.sr-only {
+	position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+	overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+/* Hover lift is opt-in (clickable cards only). Uses `translate` because .enter owns `transform`. */
+.card.interactive { transition: translate var(--dur) var(--ease), box-shadow var(--dur), border-color var(--dur); }
+@media (hover: hover) {
+	.card.interactive:hover { translate: 0 -3px; border-color: var(--border-gold); box-shadow: var(--shadow-lift); }
+}
+
+/* ── step 6 additions: bottom tab bar on phones ── */
+.tabbar { display: none; }
+@media (max-width: 640px) {
+	.nav.owner a.link { display: none; }
+	.tabbar {
+		position: fixed; inset: auto 0 0 0; z-index: 20; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+		padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+		background: color-mix(in srgb, var(--surface) 90%, transparent); backdrop-filter: blur(12px);
+		border-top: 1px solid var(--border-subtle);
+	}
+	.tabbar a {
+		display: grid; justify-items: center; gap: 2px; padding: 6px 4px; border-radius: var(--r-control);
+		color: var(--muted); text-decoration: none; font-size: 0.72rem; font-weight: 700;
+		transition: background var(--dur-fast), color var(--dur-fast);
+	}
+	.tabbar a[aria-current='page'] { color: var(--primary); background: var(--primary-tint); }
+	.tabbar .ti { font-size: 1.25rem; line-height: 1; }
+	.main { padding-bottom: 104px; }
 }

@@ -1,7 +1,8 @@
+import { pages } from '../pages';
 import { safeNext } from './redirect';
 
 /** Pages that need a signed-in owner. Everything else (landing, login, /v1/auth/*) stays public. */
-const PROTECTED_PREFIXES = ['/account', '/create-storefront', '/dashboard', '/shops', '/dev'] as const;
+const PROTECTED_PREFIXES = [...pages.filter((p) => p.audience === 'signedIn').map((p) => p.path), '/dev'];
 
 export function isProtectedPath(pathname: string): boolean {
 	return PROTECTED_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));

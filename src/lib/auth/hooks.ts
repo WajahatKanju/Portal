@@ -1,4 +1,6 @@
+import { can } from '../access';
 import { createIamClient } from '../iam/client';
+import { pageFor } from '../pages';
 import { guardRedirect, isPrivatePage } from './guard';
 import type { Owner } from './types';
 
@@ -32,8 +34,19 @@ export async function attachOwner(
 /** A 303 to login (or away from login) when the route rules say so; null lets the request continue. */
 export function guardRequest(event: { url: URL; locals: App.Locals }): Response | null {
 	const to = guardRedirect(event.url, event.locals.owner);
-	if (!to) return null;
+	if (!to) return refuse(event);
 	return new Response(null, { status: 303, headers: { location: to, 'cache-control': 'private, no-store' } });
+}
+
+/** Signed in, but this page is not for them. Hiding the menu item alone would protect nothing. */
+function refuse(event: { url: URL; locals: App.Locals }): Response | null {
+	const { owner } = event.locals;
+	const needed = pageFor(event.url.pathname)?.permission;
+	if (!owner || !needed || can(owner, needed)) return null;
+	return new Response(
+		'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Not available</title><body style="font:16px system-ui;text-align:center;padding:4rem 1rem"><h1>This page isn\u2019t available to you</h1><p>Ask the shop owner if you need it.</p><p><a href="/account">Go to my account</a></p>',
+		{ status: 403, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'private, no-store' } }
+	);
 }
 
 /** Signed-in pages and the login page must not be replayed from the cache after sign-out. */

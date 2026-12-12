@@ -56,11 +56,7 @@
 /* Landing steps and shop cards */
 .step-card { transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s; }
 .shop-card { transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s; }
-@media (hover: hover) {
-	.step-card:hover { transform: translateY(-4px); border-color: var(--border-gold); box-shadow: 0 10px 30px var(--glow); }
-	.step-card:hover .step { animation: pulse-ring 1s ease-out; }
-	.shop-card:hover { transform: translateY(-2px); }
-}
+.step-card:hover .step { animation: pulse-ring 1s ease-out; }
 
 /* Copy feedback */
 .btn.copy.copied { border-color: var(--success); color: var(--success); background: var(--success-tint); }
@@ -86,3 +82,14 @@
 	.celebrate .check path { stroke-dashoffset: 0; }
 	.celebrate .burst { display: none; }
 }
+
+/* ── scroll reveal (see lib/ui/reveal.ts). Stagger with style="--i: n". ── */
+[data-reveal] { transition: opacity 0.6s var(--ease), transform 0.6s var(--ease); transition-delay: calc(var(--i, 0) * 80ms); }
+[data-reveal='pending'] { opacity: 0; transform: translateY(18px); }
+[data-reveal='in'] { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+	[data-reveal] { transition: none; opacity: 1; transform: none; }
+}
+
+/* reveal-pause: infographics inside a not-yet-revealed block wait their turn */
+[data-reveal='pending'] * { animation-play-state: paused !important; }

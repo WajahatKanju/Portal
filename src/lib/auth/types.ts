@@ -5,6 +5,9 @@ export interface Owner {
 	assurance: string;
 	/** The account still has to verify an email before full owner access. */
 	emailVerificationRequired?: boolean;
+	/** For IAM later: see lib/access.ts. Missing means owner. */
+	role?: string;
+	permissions?: string[];
 	/** Only owner accounts can create a recovery code. */
 	accountRecoveryEnabled?: boolean;
 }

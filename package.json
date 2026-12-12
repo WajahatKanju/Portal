@@ -26,7 +26,8 @@
 		"dev:edge": "bash scripts/dev-edge.sh",
 		"dev:stack": "bash scripts/dev-stack.sh",
 		"drive": "playwright test -c playwright.live.config.ts my-shops",
-		"journey": "playwright test -c playwright.live.config.ts journey"
+		"journey": "playwright test -c playwright.live.config.ts journey",
+		"shots": "node scripts/shots.mjs"
 	},
 	"devDependencies": {
 		"@axe-core/playwright": "^4.14.1",
