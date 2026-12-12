@@ -1,10 +1,15 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { onMount } from 'svelte';
+	import { invalidateAll } from '$app/navigation';
+import { onMount } from 'svelte';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 	const KEY = 'portal_message_ids';
+const LABELS: Record<string, string> = {
+queued: 'Waiting to send', sending: 'Sending', sent: 'Sent', delivered: 'Delivered',
+failed: 'Failed', dead: 'Failed', expired: 'Expired, not sent', reconcile: 'Not confirmed'
+};
 	let senderId = $state('');
 	let pending = $state(false);
 	let recent = $state<string[]>([]);
@@ -56,6 +61,7 @@
 					const queued = result.type === 'success' ? (result.data?.queued as { id?: string } | undefined) : undefined;
 					if (queued?.id) remember(queued.id);
 					await update();
+if (result.type === 'failure' && result.status === 409) await invalidateAll();
 					if (queued) senderId = '';
 					pending = false;
 				};
@@ -95,7 +101,7 @@
 			<form method="POST" action="?/status" class="row spread" use:enhance>
 				<input type="hidden" name="id" value={id} />
 				<code>{id}</code>
-				{#if form?.checked?.id === id}<span class="badge">{form.checked.status}</span>{/if}
+				{#if form?.checked?.id === id}<span class="badge">{LABELS[form.checked.status] ?? form.checked.status}</span>{/if}
 				<button class="btn small">Check status</button>
 			</form>
 		{/each}

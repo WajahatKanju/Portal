@@ -20,3 +20,12 @@ describe('messages page', () => {
 		expect(offered()).toEqual(['s2']);
 	});
 });
+
+describe('message status', () => {
+	it('says an unclear send is not confirmed', async () => {
+		localStorage.setItem('portal_message_ids', '["a"]');
+		render(Page, { props: { data: data('tenant-1'), form: { checked: { id: 'a', status: 'reconcile' } } } });
+		expect(await screen.findByText('Not confirmed')).toBeTruthy();
+		localStorage.clear();
+	});
+});
