@@ -26,6 +26,7 @@
 	}
 	@sync path /v1/sync/* /monitor /monitor.js /healthz
 	@platform path /v1/tenants /v1/tenants/* /v1/installations/* /v1/operations/* /v1/shops/*/monitor-access /v1/shops/*/installation-claim-codes /v1/shops/*/installations
+	@owner_messaging path /v1/owner/senders /v1/owner/senders/* /v1/owner/messages /v1/owner/messages/*
 
 	route {
 		request_header -X-Principal-*
@@ -68,6 +69,20 @@
 				reverse_proxy {$POS_PLATFORM_UPSTREAM:127.0.0.1:8085} {
 					header_up -Authorization
 					header_up -Cookie
+				}
+			}
+		}
+		handle @owner_messaging {
+			route {
+				forward_auth {$POS_IAM_UPSTREAM:127.0.0.1:8084} {
+					uri /v1/sessions/verify
+					copy_headers X-Principal-Identity X-Principal-Tenant X-Principal-Roles X-Principal-Platform X-Principal-Assurance
+				}
+				reverse_proxy {$POS_MESSAGING_UPSTREAM:127.0.0.1:8080} {
+					header_up -Authorization
+					header_up -Cookie
+					header_up -X-API-Key
+					header_up X-Edge-Key {$POS_MESSAGING_EDGE_KEY}
 				}
 			}
 		}
