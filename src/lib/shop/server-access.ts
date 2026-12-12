@@ -24,6 +24,11 @@ export async function shopDataFor(
 ): Promise<ApiResult<ShopDataResult>> {
 	const owner = event.locals.owner;
 	if (!owner) return { ok: false, status: 401, code: 'unauthorized', message: 'Sign in again.' };
+	// A password-only session never reaches Sync. Platform also requires MFA; checking here too means
+	// one misconfigured upstream cannot open shop data to a weaker session.
+	if (owner.assurance !== 'mfa') {
+		return { ok: false, status: 403, code: 'mfa_required', message: MFA_REQUIRED_MESSAGE };
+	}
 
 	const cookie = event.request.headers.get('cookie') ?? '';
 	const edge = getEdgeUrl();
@@ -71,4 +76,19 @@ export function apiJson(body: unknown, status = 200): Response {
 		status,
 		headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'private, no-store' }
 	});
+}
+
+export const MFA_REQUIRED_MESSAGE = 'Live shop data needs a sign-in with your authenticator code.';
+
+/**
+ * Gate for owner-only routes: a signed-in owner whose session passed the authenticator.
+ * Returns the response to send when the request must be refused, or null to carry on.
+ * This is in addition to Platform and Sync, which stay the authority on who may see what.
+ */
+export function requireOwnerMfa(owner: App.Locals['owner']): Response | null {
+	if (!owner) return apiJson({ error: { code: 'unauthorized', message: 'Sign in again.' } }, 401);
+	if (owner.assurance !== 'mfa') {
+		return apiJson({ error: { code: 'mfa_required', message: MFA_REQUIRED_MESSAGE } }, 403);
+	}
+	return null;
 }

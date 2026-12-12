@@ -115,10 +115,6 @@
 </section>
 
 <style>
-	.sr-only {
-		position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
-		overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
-	}
 	.guide-table {
 		width: 100%; border-collapse: collapse; font-size: 0.9rem;
 	}
@@ -130,7 +126,4 @@
 	}
 	.guide-table tr:hover { background: var(--alt); }
 	.checklist li { transition: color 0.3s; }
-	.checklist li.done { color: var(--text); }
-	.empty-mark { color: var(--primary); font-size: 2.4rem; animation: float 3s ease-in-out infinite; }
-	@keyframes float { 50% { transform: translateY(-8px) rotate(12deg); } }
 </style>

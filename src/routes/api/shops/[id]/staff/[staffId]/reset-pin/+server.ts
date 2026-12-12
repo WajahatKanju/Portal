@@ -1,12 +1,12 @@
 import type { RequestHandler } from './$types';
 import { getEdgeUrl } from '../../../../../../../lib/iam/runtime';
 import { createManagementClient } from '../../../../../../../lib/shop/management';
-import { apiJson } from '../../../../../../../lib/shop/server-access';
+import { apiJson, requireOwnerMfa } from '../../../../../../../lib/shop/server-access';
 
 /** Clear one staff member's POS PIN so the next sign-in asks for a new one. */
 export const POST: RequestHandler = async (event) => {
-	const owner = event.locals.owner;
-	if (!owner) return apiJson({ error: { code: 'unauthorized', message: 'Sign in again.' } }, 401);
+	const refused = requireOwnerMfa(event.locals.owner);
+	if (refused) return refused;
 
 	const result = await createManagementClient({
 		baseUrl: getEdgeUrl(),
