@@ -10,7 +10,7 @@
 	let sendOk = $state<{ id: string; status: string } | null>(null);
 
 	// Map sender_id -> shop_id (scope_id) for business WhatsApp senders.
-	const senderShopIds = new Map(data.senders.map((s) => [s.id, s.scopeId ?? '']));
+	const senderShopIds = $derived(new Map(data.senders.map((s) => [s.id, s.scopeId ?? ''])));
 
 	// Recent message IDs stored in browser so the owner can re-check status.
 	const STORAGE_KEY = 'portal_message_ids';
@@ -113,8 +113,8 @@
 		<h3>Queue a new message</h3>
 		<form method="POST" action="?/queue" use:enhance onsubmit={handleSend}>
 			<div class="row">
-				<label class="sr-only">Sender</label>
-				<select class="input" name="sender_id" required onchange={handleSenderChange}>
+				<label class="sr-only" for="msg-sender">Sender</label>
+				<select id="msg-sender" class="input" name="sender_id" required onchange={handleSenderChange}>
 					{#each data.senders as s}
 						<option value={s.id} data-shop-id={s.scopeId ?? ''}>{s.phone} · {s.provider} · {s.status}</option>
 					{/each}
@@ -122,24 +122,24 @@
 				<input id="shop-id-input" type="hidden" name="shop_id" />
 			</div>
 			<div class="row">
-				<label class="sr-only">Recipient</label>
-				<input class="input" name="to" type="tel" placeholder="+923XXXXXXXXX" required />
+				<label class="sr-only" for="msg-recipient">Recipient</label>
+				<input id="msg-recipient" class="input" name="to" type="tel" placeholder="+923XXXXXXXXX" required />
 			</div>
 			<div class="row">
-				<label class="sr-only">Message</label>
-				<textarea class="input" name="body_text" rows="4" placeholder="Your message text…" required></textarea>
+				<label class="sr-only" for="msg-message">Message</label>
+				<textarea id="msg-message" class="input" name="body_text" rows="4" placeholder="Your message text…" required></textarea>
 			</div>
 			<div class="row">
-				<label class="sr-only">Purpose</label>
-				<input class="input" name="purpose" value="owner_message" placeholder="e.g. owner_message" />
+				<label class="sr-only" for="msg-purpose">Purpose</label>
+				<input id="msg-purpose" class="input" name="purpose" value="owner_message" placeholder="e.g. owner_message" />
 			</div>
 			<div class="row">
-				<label class="sr-only">Category</label>
-				<input class="input" name="category" value="transactional" placeholder="e.g. transactional" />
+				<label class="sr-only" for="msg-category">Category</label>
+				<input id="msg-category" class="input" name="category" value="transactional" placeholder="e.g. transactional" />
 			</div>
 			<div class="row">
-				<label class="sr-only">Idempotency key (optional)</label>
-				<input class="input" name="idempotency_key" placeholder="auto-generated if blank" />
+				<label class="sr-only" for="msg-idempotency-key-optional">Idempotency key (optional)</label>
+				<input id="msg-idempotency-key-optional" class="input" name="idempotency_key" placeholder="auto-generated if blank" />
 			</div>
 			<div class="row">
 				<button class="btn primary" disabled={pending === 'sending'}>

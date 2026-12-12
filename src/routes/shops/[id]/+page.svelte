@@ -113,6 +113,14 @@
 		</section>
 	{/if}
 
+	<nav class="card enter" style="--i: 3" aria-label="Shop data">
+		<h3>Shop data</h3>
+		<div class="row">
+			<a class="btn small" href="/shops/{data.shop.id}/inventory">Inventory</a>
+			<a class="btn small" href="/shops/{data.shop.id}/orders">Orders</a>
+		</div>
+	</nav>
+
 	<MonitorPanel monitor={data.monitor} />
 {/if}
 

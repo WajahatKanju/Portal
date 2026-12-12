@@ -1,7 +1,7 @@
 import type { RequestHandler } from './$types';
 import { getEdgeUrl } from '../../../../../lib/iam/runtime';
 import { createManagementClient } from '../../../../../lib/shop/management';
-import { apiError, apiJson, shopDataFor } from '../../../../../lib/shop/server-access';
+import { apiError, apiJson, requireOwnerMfa, shopDataFor } from '../../../../../lib/shop/server-access';
 
 /** Read the live stock rows for this shop. */
 export const GET: RequestHandler = async (event) => {
@@ -20,8 +20,8 @@ export const GET: RequestHandler = async (event) => {
  * 501 `not_available` and the UI can hide the control.
  */
 export const POST: RequestHandler = async (event) => {
-	const owner = event.locals.owner;
-	if (!owner) return apiJson({ error: { code: 'unauthorized', message: 'Sign in again.' } }, 401);
+	const refused = requireOwnerMfa(event.locals.owner);
+	if (refused) return refused;
 
 	let body: Record<string, unknown>;
 	try {

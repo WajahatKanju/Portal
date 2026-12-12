@@ -1,0 +1,49 @@
+import { fireEvent, render, screen } from '@testing-library/svelte';
+import { describe, expect, it } from 'vitest';
+import Page from './+page.svelte';
+
+const order = (id: string, status: 'settled' | 'voided', totalMinor: string) => ({
+	orderId: id, shopId: 's1', currency: 'PKR', totalMinor, occurredAt: '2026-12-12T09:00:00Z',
+	status, customer: 'Walk-in', paymentMethod: '', lines: []
+});
+
+const base = {
+	owner: null,
+	shopId: 's1',
+	shop: { id: 's1', name: 'Main Branch', status: 'active', main: true },
+	failure: null as string | null,
+	code: null as string | null,
+	freshness: { status: 'live' as const, asOf: '2026-12-12T10:00:00Z', lastSeenAt: '2026-12-12T09:59:00Z' },
+	orders: [order('ORDER-1001', 'settled', '245000'), order('ORDER-1002', 'voided', '89900')],
+	summary: [{ currency: 'PKR', totalMinor: '334900', orderCount: 2, averageMinor: '167450', itemCount: 0 }]
+};
+
+describe('orders page', () => {
+	it('lists orders with formatted totals and a link to each', () => {
+		render(Page, { props: { data: base } });
+		expect(screen.getByText('PKR 2,450.00')).toBeTruthy();
+		expect(screen.getByRole('link', { name: 'ORDER-1001' }).getAttribute('href')).toBe('/shops/s1/orders/ORDER-1001');
+	});
+
+	it('filters by status', async () => {
+		render(Page, { props: { data: base } });
+		await fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'voided' } });
+		expect(screen.queryByText('ORDER-1001')).toBeNull();
+		expect(screen.getByText('ORDER-1002')).toBeTruthy();
+	});
+
+	it('hides the payment column when no order reports one', () => {
+		render(Page, { props: { data: base } });
+		expect(screen.queryByRole('columnheader', { name: 'Payment' })).toBeNull();
+	});
+
+	it('shows an empty state', () => {
+		render(Page, { props: { data: { ...base, orders: [], summary: [] } } });
+		expect(screen.getByRole('heading', { name: 'No orders yet' })).toBeTruthy();
+	});
+
+	it('shows a failure as an alert', () => {
+		render(Page, { props: { data: { ...base, freshness: null, orders: [], summary: [], failure: 'Platform is down' } } });
+		expect(screen.getByRole('alert').textContent).toContain('Platform is down');
+	});
+});

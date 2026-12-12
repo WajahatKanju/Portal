@@ -1,0 +1,4426 @@
+===== DIRECTORIES =====
+.
+./messaging
+./messaging/android-reminders
+./messaging/android-reminders/res/drawable
+./messaging/android-reminders/src/com/pos/messaging/reminders
+./messaging/android-reminders/test
+./messaging/application/api
+./messaging/application/personal
+./messaging/application/port
+./messaging/application/worker
+./messaging/cmd/messagingadmin
+./messaging/cmd/messagingapi
+./messaging/data
+./messaging/data/test-phone-link
+./messaging/deploy
+./messaging/domain/aggregate
+./messaging/domain/event
+./messaging/domain/valueobject
+./messaging/.github/workflows
+./messaging/infrastructure/adapters/inmemory
+./messaging/infrastructure/adapters/manual
+./messaging/infrastructure/adapters/metacloud
+./messaging/infrastructure/adapters/platform
+./messaging/infrastructure/adapters/postgres
+./messaging/infrastructure/adapters/whatsmeow
+./messaging/migrations
+./messaging/scripts
+./platform
+./platform/api
+./platform/application/command
+./platform/application/port
+./platform/application/process
+./platform/application/query
+./platform/application/relay
+./platform/cmd/mocksvc
+./platform/cmd/platformd
+./platform/cmd/platform-preview
+./platform/cmd/platform-worker
+./platform/deploy
+./platform/docs
+./platform/domain
+./platform/domain/aggregate
+./platform/domain/entity
+./platform/domain/event
+./platform/domain/policy
+./platform/domain/repository
+./platform/domain/service
+./platform/domain/valueobject
+./platform/.github/workflows
+./platform/infrastructure/adapters/iam
+./platform/infrastructure/adapters/messaging
+./platform/infrastructure/adapters/sync
+./platform/infrastructure/persistence/postgres
+./platform/infrastructure/persistence/postgres/migrations
+./platform/infrastructure/telemetry
+./platform/infrastructure/transport/http
+./platform/internal/config
+./platform/internal/preview
+./platform/internal/preview/web
+./platform/internal/preview/web/assets
+./platform/scripts
+./platform/test/integration
+./platform/ui-tests
+./platform/ui-tests/demo-frames
+./platform/ui-tests/playwright-report
+./platform/ui-tests/playwright-report/data
+./platform/ui-tests/test-results
+./platform/ui-tests/test-results/demo-guided-owner-portal-demo-chromium
+./platform/ui-tests/tests
+./portal
+./portal/deploy
+./portal/dev/mock-iam
+./portal/dev/mock-sync
+./portal/.dev-stack
+./portal/e2e
+./portal/e2e/visual.spec.ts-snapshots
+./portal/live
+./portal/playwright-report
+./portal/scripts
+./portal/src
+./portal/src/lib
+./portal/src/lib/assets
+./portal/src/lib/auth
+./portal/src/lib/auth/ui
+./portal/src/lib/dev
+./portal/src/lib/iam
+./portal/src/lib/iam/ui
+./portal/src/lib/shop
+./portal/src/lib/ui
+./portal/src/routes
+./portal/src/routes/account
+./portal/src/routes/api/messages
+./portal/src/routes/api/messages/[id]
+./portal/src/routes/api/messaging/senders
+./portal/src/routes/api/shops/[id]/data
+./portal/src/routes/api/shops/[id]/inventory
+./portal/src/routes/api/shops/[id]/orders
+./portal/src/routes/api/shops/[id]/orders/[orderId]
+./portal/src/routes/api/shops/[id]/staff
+./portal/src/routes/api/shops/[id]/staff/[staffId]
+./portal/src/routes/api/shops/[id]/staff/[staffId]/reset-pin
+./portal/src/routes/api/shops/[id]/summary
+./portal/src/routes/create-storefront
+./portal/src/routes/dashboard
+./portal/src/routes/dashboard/[shopId]
+./portal/src/routes/dev/backend
+./portal/src/routes/docs
+./portal/src/routes/login
+./portal/src/routes/messages
+./portal/src/routes/recover
+./portal/src/routes/register
+./portal/src/routes/shops
+./portal/src/routes/shops/[id]
+./portal/src/routes/shops/[id]/link
+./portal/static
+./portal/test-results
+./portal/tests
+./portal/.upgrade-backup-20261209-033756
+./portal/.upgrade-backup-20261209-033756/src/lib/ui
+./portal/.upgrade-backup-20261209-033756/src/routes
+./portal/.upgrade-backup-20261209-033756/src/routes/create-storefront
+./portal/.upgrade-backup-20261209-035104
+./portal/.upgrade-backup-20261209-035104/e2e
+./portal/.upgrade-backup-20261209-035104/src/routes/dashboard/[shopId]
+./portal/.upgrade-backup-phaseA-step1-20261209-232717
+./portal/.upgrade-backup-phaseA-step1-fix-20261209-233348
+./portal/.vscode
+./storefront
+./storefront/application/command
+./storefront/application/port
+./storefront/application/query
+./storefront/cmd/admin-user
+./storefront/cmd/eclat-preview
+./storefront/cmd/pos-simulator
+./storefront/cmd/server
+./storefront/cmd/server/handler/admin
+./storefront/cmd/server/handler/pos_inbound
+./storefront/cmd/server/handler/public
+./storefront/cmd/server/handler/store
+./storefront/deploy
+./storefront/dist
+./storefront/dist/eclat-preview
+./storefront/dist/eclat-preview/assets
+./storefront/dist/eclat-preview/assets/demo
+./storefront/dist/eclat-preview/assets/fonts
+./storefront/dist/eclat-preview/assets/images
+./storefront/dist/eclat-preview/pages
+./storefront/dist/eclat-preview/products
+./storefront/dist/eclat-web
+./storefront/dist/eclat-web/assets
+./storefront/dist/eclat-web/assets/demo
+./storefront/dist/eclat-web/assets/fonts
+./storefront/dist/eclat-web/assets/images
+./storefront/dist/eclat-web/pages
+./storefront/dist/eclat-web/products
+./storefront/docs
+./storefront/domain
+./storefront/domain/aggregate
+./storefront/domain/entity
+./storefront/domain/event
+./storefront/domain/repository
+./storefront/domain/service
+./storefront/domain/valueobject
+./storefront/.github/workflows
+./storefront/infrastructure/content
+./storefront/infrastructure/email
+./storefront/infrastructure/gateway
+./storefront/infrastructure/persistence/postgres
+./storefront/infrastructure/persistence/postgres/init
+./storefront/infrastructure/persistence/postgres/migrations
+./storefront/infrastructure/session
+./storefront/infrastructure/sms
+./storefront/infrastructure/sync
+./storefront/infrastructure/terminal
+./storefront/middleware
+./storefront/preview/eclat
+./storefront/preview/eclat/images
+./storefront/renderers/go
+./storefront/renderers/go/themes/admin/static
+./storefront/renderers/go/themes/artisan/static
+./storefront/renderers/go/themes/artisan/templates
+./storefront/renderers/go/themes/artisan/templates/admin
+./storefront/renderers/go/themes/eclat
+./storefront/renderers/go/themes/eclat/static
+./storefront/renderers/go/themes/eclat/static/fonts
+./storefront/renderers/go/themes/eclat/static/images
+./storefront/renderers/go/themes/eclat/templates
+./storefront/renderers/go/themes/eclat/templates/admin
+./storefront/renderers/go/themes/editorial/static
+./storefront/renderers/go/themes/editorial/templates
+./storefront/renderers/go/themes/editorial/templates/admin
+./storefront/renderers/go/themes/noir/static
+./storefront/renderers/go/themes/noir/templates
+./storefront/renderers/go/themes/noir/templates/admin
+./storefront/scripts
+./storefront/scripts/__pycache__
+./storefront/test
+./storefront/test/browser
+./storefront/test/browser/eclat_catalog_fixture
+./storefront/test/domain/aggregate
+./storefront/test/domain/entity
+./storefront/test/domain/event
+./storefront/test/domain/service
+./storefront/test/domain/valueobject
+./storefront/test/fakes
+./storefront/test/integration
+./storefront/test/__pycache__
+./sync
+./sync/api
+./sync/application/command
+./sync/application/port
+./sync/application/service
+./sync/application/shopfeed
+./sync/application/shopnotify
+./sync/application/storefront
+./sync/bin
+./sync/cmd/syncadmin
+./sync/cmd/syncd
+./sync/deploy
+./sync/domain
+./sync/domain/aggregate
+./sync/domain/entity
+./sync/domain/repository
+./sync/domain/storefront
+./sync/domain/valueobject
+./sync/.github/workflows
+./sync/infrastructure/persistence/postgres
+./sync/infrastructure/persistence/postgres/migrations
+./sync/infrastructure/transport/https
+./sync/internal/testutil
+./sync/test
+./sync/test/fakes
+
+===== GO MODULES =====
+--- ./messaging/go.mod
+module github.com/wajahatkanju/messaging
+
+go 1.26.0
+
+require (
+	github.com/chzyer/readline v1.5.1
+	github.com/google/uuid v1.6.0
+	github.com/jackc/pgx/v5 v5.6.0
+	github.com/mdp/qrterminal/v3 v3.2.1
+	golang.org/x/term v0.48.0
+	go.mau.fi/whatsmeow v0.0.0-20261116172437-19d61352436f
+	google.golang.org/protobuf v1.36.12
+	modernc.org/sqlite v1.62.0
+	rsc.io/qr v0.2.0
+)
+
+require (
+	filippo.io/edwards25519 v1.2.0 // indirect
+	github.com/beeper/argo-go v1.1.2 // indirect
+	github.com/coder/websocket v1.8.15 // indirect
+	github.com/dustin/go-humanize v1.1.0 // indirect
+	github.com/elliotchance/orderedmap/v3 v3.1.0 // indirect
+	github.com/jackc/pgpassfile v1.0.0 // indirect
+	github.com/jackc/pgservicefile v0.0.0-20221227161230-091c0ba34f0a // indirect
+	github.com/jackc/puddle/v2 v2.2.1 // indirect
+	github.com/mattn/go-colorable v0.1.14 // indirect
+	github.com/mattn/go-isatty v0.0.24 // indirect
+	github.com/ncruces/go-strftime v1.1.0 // indirect
+	github.com/petermattis/goid v0.0.0-20261109124353-7cfa343ad0ab // indirect
+	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
+	github.com/rs/zerolog v1.35.1 // indirect
+	github.com/vektah/gqlparser/v2 v2.5.27 // indirect
+	go.mau.fi/libsignal v0.2.3 // indirect
+	go.mau.fi/util v0.11.1 // indirect
+	golang.org/x/crypto v0.59.0 // indirect
+	golang.org/x/exp v0.0.0-20261113113407-e3970619a1a4 // indirect
+	golang.org/x/net v0.62.0 // indirect
+	golang.org/x/sync v0.25.0 // indirect
+	golang.org/x/sys v0.50.0 // indirect
+	golang.org/x/text v0.44.0 // indirect
+	modernc.org/libc v1.80.1 // indirect
+	modernc.org/mathutil v1.7.1 // indirect
+	modernc.org/memory v1.12.1 // indirect
+)
+--- ./platform/go.mod
+module github.com/wajahatkanju/platform
+
+go 1.26.0
+
+require (
+	github.com/google/uuid v1.6.0
+	github.com/jackc/pgx/v5 v5.6.0
+)
+
+require (
+	github.com/beorn7/perks v1.0.1 // indirect
+	github.com/cespare/xxhash/v2 v2.3.0 // indirect
+	github.com/jackc/pgpassfile v1.0.0 // indirect
+	github.com/jackc/pgservicefile v0.0.0-20221227161230-091c0ba34f0a // indirect
+	github.com/jackc/puddle/v2 v2.2.1 // indirect
+	github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 // indirect
+	github.com/prometheus/client_golang v1.25.0 // indirect
+	github.com/prometheus/client_model v0.6.3 // indirect
+	github.com/prometheus/common v0.72.0 // indirect
+	github.com/prometheus/procfs v0.22.0 // indirect
+	golang.org/x/crypto v0.17.0 // indirect
+	golang.org/x/sync v0.23.0 // indirect
+	golang.org/x/sys v0.48.0 // indirect
+	golang.org/x/text v0.42.0 // indirect
+	google.golang.org/protobuf v1.36.12 // indirect
+)
+--- ./storefront/go.mod
+module github.com/wajahatkanju/storefront
+
+go 1.26.10
+
+require (
+	github.com/google/uuid v1.6.0
+	github.com/jackc/pgx/v5 v5.13.0
+)
+
+require (
+	github.com/jackc/pgpassfile v1.0.0 // indirect
+	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
+	github.com/jackc/puddle/v2 v2.2.3 // indirect
+	golang.org/x/sync v0.22.0 // indirect
+	golang.org/x/text v0.41.0 // indirect
+)
+--- ./sync/go.mod
+module github.com/wajahatkanju/sync
+
+go 1.26.10
+
+require (
+	github.com/coder/websocket v1.8.15
+	github.com/jackc/pgx/v5 v5.13.0
+	github.com/wajahatkanju/posfoundation v0.0.0
+)
+
+require (
+	github.com/jackc/pgpassfile v1.0.0 // indirect
+	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
+	github.com/jackc/puddle/v2 v2.2.3 // indirect
+	golang.org/x/sync v0.22.0 // indirect
+	golang.org/x/text v0.41.0 // indirect
+)
+
+replace github.com/wajahatkanju/posfoundation => ../../local/posfoundation
+
+===== INTERNAL IMPORT GRAPH =====
+github.com/wajahatkanju/messaging/application/api -> github.com/wajahatkanju/messaging/application/personal github.com/wajahatkanju/messaging/application/port github.com/wajahatkanju/messaging/domain/aggregate github.com/wajahatkanju/messaging/domain/valueobject
+github.com/wajahatkanju/messaging/application/personal -> github.com/wajahatkanju/messaging/domain/valueobject
+github.com/wajahatkanju/messaging/application/port -> github.com/wajahatkanju/messaging/domain/aggregate github.com/wajahatkanju/messaging/domain/valueobject
+github.com/wajahatkanju/messaging/application/worker -> github.com/wajahatkanju/messaging/application/port github.com/wajahatkanju/messaging/domain/aggregate github.com/wajahatkanju/messaging/domain/valueobject
+github.com/wajahatkanju/messaging/cmd/messagingadmin -> github.com/wajahatkanju/messaging/application/api github.com/wajahatkanju/messaging/application/personal github.com/wajahatkanju/messaging/application/port github.com/wajahatkanju/messaging/application/worker github.com/wajahatkanju/messaging/domain/aggregate github.com/wajahatkanju/messaging/domain/valueobject github.com/wajahatkanju/messaging/infrastructure/adapters/inmemory github.com/wajahatkanju/messaging/infrastructure/adapters/manual github.com/wajahatkanju/messaging/infrastructure/adapters/metacloud github.com/wajahatkanju/messaging/infrastructure/adapters/platform github.com/wajahatkanju/messaging/infrastructure/adapters/postgres github.com/wajahatkanju/messaging/infrastructure/adapters/whatsmeow
+github.com/wajahatkanju/messaging/cmd/messagingapi -> github.com/wajahatkanju/messaging/application/api github.com/wajahatkanju/messaging/infrastructure/adapters/metacloud github.com/wajahatkanju/messaging/infrastructure/adapters/platform github.com/wajahatkanju/messaging/infrastructure/adapters/postgres
+github.com/wajahatkanju/messaging/domain/aggregate -> github.com/wajahatkanju/messaging/domain/event github.com/wajahatkanju/messaging/domain/valueobject
+github.com/wajahatkanju/messaging/domain/event -> github.com/wajahatkanju/messaging/domain/valueobject
+github.com/wajahatkanju/messaging/domain/valueobject ->
+github.com/wajahatkanju/messaging/infrastructure/adapters/inmemory -> github.com/wajahatkanju/messaging/application/port github.com/wajahatkanju/messaging/domain/aggregate github.com/wajahatkanju/messaging/domain/valueobject
+github.com/wajahatkanju/messaging/infrastructure/adapters/manual -> github.com/wajahatkanju/messaging/application/port github.com/wajahatkanju/messaging/domain/valueobject
+github.com/wajahatkanju/messaging/infrastructure/adapters/metacloud -> github.com/wajahatkanju/messaging/application/port github.com/wajahatkanju/messaging/domain/valueobject
+github.com/wajahatkanju/messaging/infrastructure/adapters/platform -> github.com/wajahatkanju/messaging/application/port github.com/wajahatkanju/messaging/domain/valueobject
+github.com/wajahatkanju/messaging/infrastructure/adapters/postgres -> github.com/wajahatkanju/messaging/application/personal github.com/wajahatkanju/messaging/application/port github.com/wajahatkanju/messaging/domain/aggregate github.com/wajahatkanju/messaging/domain/valueobject
+github.com/wajahatkanju/messaging/infrastructure/adapters/whatsmeow -> github.com/wajahatkanju/messaging/application/port github.com/wajahatkanju/messaging/domain/valueobject
+github.com/wajahatkanju/platform/application/command -> github.com/wajahatkanju/platform/application/port github.com/wajahatkanju/platform/application/process github.com/wajahatkanju/platform/domain github.com/wajahatkanju/platform/domain/aggregate github.com/wajahatkanju/platform/domain/entity github.com/wajahatkanju/platform/domain/event github.com/wajahatkanju/platform/domain/repository github.com/wajahatkanju/platform/domain/service github.com/wajahatkanju/platform/domain/valueobject
+github.com/wajahatkanju/platform/application/port -> github.com/wajahatkanju/platform/domain github.com/wajahatkanju/platform/domain/valueobject
+github.com/wajahatkanju/platform/application/process -> github.com/wajahatkanju/platform/application/port github.com/wajahatkanju/platform/domain github.com/wajahatkanju/platform/domain/aggregate github.com/wajahatkanju/platform/domain/entity github.com/wajahatkanju/platform/domain/repository github.com/wajahatkanju/platform/domain/valueobject
+github.com/wajahatkanju/platform/application/query -> github.com/wajahatkanju/platform/application/port github.com/wajahatkanju/platform/domain github.com/wajahatkanju/platform/domain/repository github.com/wajahatkanju/platform/domain/valueobject
+github.com/wajahatkanju/platform/application/relay ->
+github.com/wajahatkanju/platform/cmd/mocksvc ->
+github.com/wajahatkanju/platform/cmd/platform-preview -> github.com/wajahatkanju/platform/internal/preview
+github.com/wajahatkanju/platform/cmd/platform-worker -> github.com/wajahatkanju/platform/application/port github.com/wajahatkanju/platform/application/process github.com/wajahatkanju/platform/domain/aggregate github.com/wajahatkanju/platform/domain/repository github.com/wajahatkanju/platform/domain/valueobject github.com/wajahatkanju/platform/infrastructure/adapters/sync github.com/wajahatkanju/platform/infrastructure/persistence/postgres github.com/wajahatkanju/platform/internal/config
+github.com/wajahatkanju/platform/cmd/platformd -> github.com/wajahatkanju/platform/application/command github.com/wajahatkanju/platform/application/port github.com/wajahatkanju/platform/application/query github.com/wajahatkanju/platform/domain/service github.com/wajahatkanju/platform/infrastructure/adapters/iam github.com/wajahatkanju/platform/infrastructure/adapters/messaging github.com/wajahatkanju/platform/infrastructure/adapters/sync github.com/wajahatkanju/platform/infrastructure/persistence/postgres github.com/wajahatkanju/platform/infrastructure/transport/http github.com/wajahatkanju/platform/internal/config
+github.com/wajahatkanju/platform/domain ->
+github.com/wajahatkanju/platform/domain/aggregate -> github.com/wajahatkanju/platform/domain github.com/wajahatkanju/platform/domain/entity github.com/wajahatkanju/platform/domain/event github.com/wajahatkanju/platform/domain/valueobject
+github.com/wajahatkanju/platform/domain/entity -> github.com/wajahatkanju/platform/domain github.com/wajahatkanju/platform/domain/valueobject
+github.com/wajahatkanju/platform/domain/event ->
+github.com/wajahatkanju/platform/domain/policy ->
+github.com/wajahatkanju/platform/domain/repository -> github.com/wajahatkanju/platform/domain/aggregate github.com/wajahatkanju/platform/domain/entity github.com/wajahatkanju/platform/domain/event github.com/wajahatkanju/platform/domain/valueobject
+github.com/wajahatkanju/platform/domain/service -> github.com/wajahatkanju/platform/domain/aggregate github.com/wajahatkanju/platform/domain/valueobject
+github.com/wajahatkanju/platform/domain/valueobject ->
+github.com/wajahatkanju/platform/infrastructure/adapters/iam -> github.com/wajahatkanju/platform/application/port github.com/wajahatkanju/platform/infrastructure/telemetry
+github.com/wajahatkanju/platform/infrastructure/adapters/messaging -> github.com/wajahatkanju/platform/application/port github.com/wajahatkanju/platform/infrastructure/telemetry
+github.com/wajahatkanju/platform/infrastructure/adapters/sync -> github.com/wajahatkanju/platform/application/port github.com/wajahatkanju/platform/infrastructure/telemetry
+github.com/wajahatkanju/platform/infrastructure/persistence/postgres -> github.com/wajahatkanju/platform/application/port github.com/wajahatkanju/platform/domain github.com/wajahatkanju/platform/domain/aggregate github.com/wajahatkanju/platform/domain/entity github.com/wajahatkanju/platform/domain/event github.com/wajahatkanju/platform/domain/repository github.com/wajahatkanju/platform/domain/valueobject
+github.com/wajahatkanju/platform/infrastructure/telemetry ->
+github.com/wajahatkanju/platform/infrastructure/transport/http -> github.com/wajahatkanju/platform/application/command github.com/wajahatkanju/platform/application/port github.com/wajahatkanju/platform/application/query github.com/wajahatkanju/platform/application/relay github.com/wajahatkanju/platform/domain github.com/wajahatkanju/platform/domain/repository github.com/wajahatkanju/platform/domain/valueobject github.com/wajahatkanju/platform/infrastructure/telemetry
+github.com/wajahatkanju/platform/internal/config ->
+github.com/wajahatkanju/platform/internal/preview ->
+github.com/wajahatkanju/storefront/application/command -> github.com/wajahatkanju/storefront/application/port github.com/wajahatkanju/storefront/domain github.com/wajahatkanju/storefront/domain/aggregate github.com/wajahatkanju/storefront/domain/entity github.com/wajahatkanju/storefront/domain/repository github.com/wajahatkanju/storefront/domain/service github.com/wajahatkanju/storefront/domain/valueobject
+github.com/wajahatkanju/storefront/application/port -> github.com/wajahatkanju/storefront/domain/aggregate github.com/wajahatkanju/storefront/domain/entity github.com/wajahatkanju/storefront/domain/repository github.com/wajahatkanju/storefront/domain/valueobject
+github.com/wajahatkanju/storefront/application/query -> github.com/wajahatkanju/storefront/application/port github.com/wajahatkanju/storefront/domain github.com/wajahatkanju/storefront/domain/aggregate github.com/wajahatkanju/storefront/domain/repository github.com/wajahatkanju/storefront/domain/valueobject
+github.com/wajahatkanju/storefront/cmd/admin-user -> github.com/wajahatkanju/storefront/application/command github.com/wajahatkanju/storefront/infrastructure/persistence/postgres
+github.com/wajahatkanju/storefront/cmd/eclat-preview -> github.com/wajahatkanju/storefront/application/port github.com/wajahatkanju/storefront/renderers/go
+github.com/wajahatkanju/storefront/cmd/pos-simulator ->
+github.com/wajahatkanju/storefront/cmd/server -> github.com/wajahatkanju/storefront/application/command github.com/wajahatkanju/storefront/application/port github.com/wajahatkanju/storefront/application/query github.com/wajahatkanju/storefront/cmd/server/handler/admin github.com/wajahatkanju/storefront/cmd/server/handler/pos_inbound github.com/wajahatkanju/storefront/cmd/server/handler/public github.com/wajahatkanju/storefront/cmd/server/handler/store github.com/wajahatkanju/storefront/domain/valueobject github.com/wajahatkanju/storefront/infrastructure/content github.com/wajahatkanju/storefront/infrastructure/gateway github.com/wajahatkanju/storefront/infrastructure/persistence/postgres github.com/wajahatkanju/storefront/infrastructure/sync github.com/wajahatkanju/storefront/infrastructure/terminal github.com/wajahatkanju/storefront/middleware github.com/wajahatkanju/storefront/renderers/go
+github.com/wajahatkanju/storefront/cmd/server/handler/admin -> github.com/wajahatkanju/storefront/application/command github.com/wajahatkanju/storefront/application/port github.com/wajahatkanju/storefront/application/query github.com/wajahatkanju/storefront/domain/valueobject github.com/wajahatkanju/storefront/infrastructure/content github.com/wajahatkanju/storefront/middleware github.com/wajahatkanju/storefront/renderers/go
+github.com/wajahatkanju/storefront/cmd/server/handler/pos_inbound -> github.com/wajahatkanju/storefront/application/command github.com/wajahatkanju/storefront/domain/repository github.com/wajahatkanju/storefront/domain/valueobject github.com/wajahatkanju/storefront/infrastructure/sync
+github.com/wajahatkanju/storefront/cmd/server/handler/public -> github.com/wajahatkanju/storefront/application/command github.com/wajahatkanju/storefront/application/port github.com/wajahatkanju/storefront/application/query github.com/wajahatkanju/storefront/domain github.com/wajahatkanju/storefront/domain/repository github.com/wajahatkanju/storefront/domain/valueobject github.com/wajahatkanju/storefront/middleware
+github.com/wajahatkanju/storefront/cmd/server/handler/store -> github.com/wajahatkanju/storefront/application/command github.com/wajahatkanju/storefront/application/port github.com/wajahatkanju/storefront/application/query github.com/wajahatkanju/storefront/cmd/server/handler/admin github.com/wajahatkanju/storefront/domain/aggregate github.com/wajahatkanju/storefront/domain/repository github.com/wajahatkanju/storefront/domain/valueobject github.com/wajahatkanju/storefront/infrastructure/session github.com/wajahatkanju/storefront/middleware github.com/wajahatkanju/storefront/renderers/go
+github.com/wajahatkanju/storefront/domain ->
+github.com/wajahatkanju/storefront/domain/aggregate -> github.com/wajahatkanju/storefront/domain github.com/wajahatkanju/storefront/domain/entity github.com/wajahatkanju/storefront/domain/event github.com/wajahatkanju/storefront/domain/valueobject
+github.com/wajahatkanju/storefront/domain/entity -> github.com/wajahatkanju/storefront/domain github.com/wajahatkanju/storefront/domain/valueobject
+github.com/wajahatkanju/storefront/domain/event -> github.com/wajahatkanju/storefront/domain/valueobject
+github.com/wajahatkanju/storefront/domain/repository -> github.com/wajahatkanju/storefront/domain github.com/wajahatkanju/storefront/domain/aggregate github.com/wajahatkanju/storefront/domain/valueobject
+github.com/wajahatkanju/storefront/domain/service -> github.com/wajahatkanju/storefront/domain github.com/wajahatkanju/storefront/domain/aggregate github.com/wajahatkanju/storefront/domain/entity github.com/wajahatkanju/storefront/domain/repository github.com/wajahatkanju/storefront/domain/valueobject
+github.com/wajahatkanju/storefront/domain/valueobject -> github.com/wajahatkanju/storefront/domain
+github.com/wajahatkanju/storefront/infrastructure/content -> github.com/wajahatkanju/storefront/application/port github.com/wajahatkanju/storefront/domain/repository github.com/wajahatkanju/storefront/domain/valueobject
+github.com/wajahatkanju/storefront/infrastructure/email ->
+github.com/wajahatkanju/storefront/infrastructure/gateway -> github.com/wajahatkanju/storefront/application/port github.com/wajahatkanju/storefront/domain/valueobject
+github.com/wajahatkanju/storefront/infrastructure/persistence/postgres -> github.com/wajahatkanju/storefront/application/port github.com/wajahatkanju/storefront/domain github.com/wajahatkanju/storefront/domain/aggregate github.com/wajahatkanju/storefront/domain/entity github.com/wajahatkanju/storefront/domain/repository github.com/wajahatkanju/storefront/domain/valueobject
+github.com/wajahatkanju/storefront/infrastructure/session -> github.com/wajahatkanju/storefront/domain/valueobject
+github.com/wajahatkanju/storefront/infrastructure/sms ->
+github.com/wajahatkanju/storefront/infrastructure/sync ->
+github.com/wajahatkanju/storefront/infrastructure/terminal -> github.com/wajahatkanju/storefront/application/port github.com/wajahatkanju/storefront/domain/repository github.com/wajahatkanju/storefront/domain/valueobject
+github.com/wajahatkanju/storefront/middleware -> github.com/wajahatkanju/storefront/domain/valueobject github.com/wajahatkanju/storefront/infrastructure/session
+github.com/wajahatkanju/storefront/renderers/go ->
+github.com/wajahatkanju/storefront/test ->
+github.com/wajahatkanju/storefront/test/browser/eclat_catalog_fixture -> github.com/wajahatkanju/storefront/application/query github.com/wajahatkanju/storefront/cmd/server/handler/store github.com/wajahatkanju/storefront/domain/repository github.com/wajahatkanju/storefront/domain/valueobject github.com/wajahatkanju/storefront/middleware github.com/wajahatkanju/storefront/renderers/go github.com/wajahatkanju/storefront/test/fakes
+github.com/wajahatkanju/storefront/test/domain/aggregate ->
+github.com/wajahatkanju/storefront/test/domain/entity ->
+github.com/wajahatkanju/storefront/test/domain/event ->
+github.com/wajahatkanju/storefront/test/domain/service ->
+github.com/wajahatkanju/storefront/test/domain/valueobject ->
+github.com/wajahatkanju/storefront/test/fakes -> github.com/wajahatkanju/storefront/domain github.com/wajahatkanju/storefront/domain/aggregate github.com/wajahatkanju/storefront/domain/repository github.com/wajahatkanju/storefront/domain/valueobject
+github.com/wajahatkanju/storefront/test/integration ->
+github.com/wajahatkanju/sync/application/command -> github.com/wajahatkanju/sync/application/port github.com/wajahatkanju/sync/domain github.com/wajahatkanju/sync/domain/aggregate github.com/wajahatkanju/sync/domain/repository github.com/wajahatkanju/sync/domain/valueobject
+github.com/wajahatkanju/sync/application/port ->
+github.com/wajahatkanju/sync/application/service -> github.com/wajahatkanju/sync/application/port github.com/wajahatkanju/sync/domain github.com/wajahatkanju/sync/domain/aggregate github.com/wajahatkanju/sync/domain/entity github.com/wajahatkanju/sync/domain/repository github.com/wajahatkanju/sync/domain/valueobject
+github.com/wajahatkanju/sync/application/shopfeed ->
+github.com/wajahatkanju/sync/application/shopnotify ->
+github.com/wajahatkanju/sync/application/storefront -> github.com/wajahatkanju/sync/application/port github.com/wajahatkanju/sync/domain/storefront github.com/wajahatkanju/sync/domain/valueobject
+github.com/wajahatkanju/sync/cmd/syncadmin -> github.com/wajahatkanju/sync/domain/aggregate github.com/wajahatkanju/sync/domain/valueobject github.com/wajahatkanju/sync/infrastructure/persistence/postgres
+github.com/wajahatkanju/sync/cmd/syncd -> github.com/wajahatkanju/sync/application/command github.com/wajahatkanju/sync/application/port github.com/wajahatkanju/sync/application/shopnotify github.com/wajahatkanju/sync/application/storefront github.com/wajahatkanju/sync/infrastructure/persistence/postgres github.com/wajahatkanju/sync/infrastructure/transport/https
+github.com/wajahatkanju/sync/domain ->
+github.com/wajahatkanju/sync/domain/aggregate -> github.com/wajahatkanju/sync/domain github.com/wajahatkanju/sync/domain/valueobject
+github.com/wajahatkanju/sync/domain/entity -> github.com/wajahatkanju/sync/domain github.com/wajahatkanju/sync/domain/valueobject
+github.com/wajahatkanju/sync/domain/repository -> github.com/wajahatkanju/sync/domain/aggregate github.com/wajahatkanju/sync/domain/entity github.com/wajahatkanju/sync/domain/valueobject
+github.com/wajahatkanju/sync/domain/storefront -> github.com/wajahatkanju/sync/domain/valueobject
+github.com/wajahatkanju/sync/domain/valueobject ->
+github.com/wajahatkanju/sync/infrastructure/persistence/postgres -> github.com/wajahatkanju/sync/application/command github.com/wajahatkanju/sync/application/shopfeed github.com/wajahatkanju/sync/application/shopnotify github.com/wajahatkanju/sync/domain github.com/wajahatkanju/sync/domain/aggregate github.com/wajahatkanju/sync/domain/entity github.com/wajahatkanju/sync/domain/storefront github.com/wajahatkanju/sync/domain/valueobject
+github.com/wajahatkanju/sync/infrastructure/transport/https -> github.com/wajahatkanju/sync/application/command github.com/wajahatkanju/sync/application/port github.com/wajahatkanju/sync/application/service github.com/wajahatkanju/sync/application/shopfeed github.com/wajahatkanju/sync/application/shopnotify github.com/wajahatkanju/sync/application/storefront github.com/wajahatkanju/sync/domain github.com/wajahatkanju/sync/domain/aggregate github.com/wajahatkanju/sync/domain/repository github.com/wajahatkanju/sync/domain/storefront github.com/wajahatkanju/sync/domain/valueobject
+github.com/wajahatkanju/sync/internal/testutil ->
+github.com/wajahatkanju/sync/test ->
+github.com/wajahatkanju/sync/test/fakes -> github.com/wajahatkanju/sync/domain github.com/wajahatkanju/sync/domain/aggregate github.com/wajahatkanju/sync/domain/entity github.com/wajahatkanju/sync/domain/valueobject
+
+===== FILES =====
+
+########## ./portal/dev/mock-iam/handler.test.ts
+import { beforeEach, describe, expect, it } from 'vitest';
+import { COOKIE_NAME, createMockEdge, OWNERS, PASSWORD, TOTP_CODE } from './handler';
+
+const [plain, withTotp] = OWNERS;
+let edge = createMockEdge();
+beforeEach(() => {
+	edge = createMockEdge();
+});
+
+const post = (path: string, body: unknown, extra: { cookie?: string; contentType?: string } = {}) =>
+	edge.handle({
+		method: 'POST',
+		path,
+		contentType: extra.contentType ?? 'application/json',
+		cookie: extra.cookie,
+		body: JSON.stringify(body)
+	});
+
+const signIn = (o: (typeof OWNERS)[number], extra: Record<string, unknown> = {}) =>
+	post('/v1/sign-in', { tenant_id: o.tenantId, phone: o.phone, password: PASSWORD, ...extra });
+
+const cookieOf = (res: { headers?: Record<string, string> }) => (res.headers?.['Set-Cookie'] ?? '').split(';')[0];
+
+describe('tenant-by-phone', () => {
+	const lookup = (phone: string) =>
+		edge.handle({ method: 'GET', path: '/pos/v1/tenant-by-phone', query: `phone=${encodeURIComponent(phone)}` });
+
+	it('resolves a known owner', () => {
+		expect(lookup(plain.phone)).toMatchObject({ status: 200, json: { tenant_id: plain.tenantId } });
+	});
+	it('404s an unknown number and 400s a malformed one', () => {
+		expect(lookup('+923009999999').status).toBe(404);
+		expect(lookup('0300').status).toBe(400);
+	});
+});
+
+describe('sign-in', () => {
+	it('signs in and sets an http-only strict cookie', () => {
+		const res = signIn(plain);
+		expect(res.status).toBe(200);
+		expect(res.headers?.['Set-Cookie']).toMatch(new RegExp(`^${COOKIE_NAME}=.+HttpOnly.+SameSite=Strict`));
+		expect(res.json).toMatchObject({ step_up_required: false, assurance: 'password' });
+	});
+	it('requires JSON', () => {
+		expect(post('/v1/sign-in', {}, { contentType: 'text/plain' }).status).toBe(415);
+	});
+	it('rejects a wrong password and a wrong tenant the same way', () => {
+		const wrongPw = post('/v1/sign-in', { tenant_id: plain.tenantId, phone: plain.phone, password: 'nope' });
+		const wrongTenant = post('/v1/sign-in', { tenant_id: withTotp.tenantId, phone: plain.phone, password: PASSWORD });
+		expect(wrongPw).toEqual(wrongTenant);
+		expect(wrongPw).toMatchObject({ status: 401, json: { error: 'invalid_credentials' } });
+	});
+	it('asks for the authenticator code, then accepts it', () => {
+		expect(signIn(withTotp)).toMatchObject({ status: 401, json: { error: 'authenticator_required' } });
+		expect(signIn(withTotp, { totp_code: '000000' }).status).toBe(401);
+		const ok = signIn(withTotp, { totp_code: TOTP_CODE });
+		expect(ok).toMatchObject({ status: 200, json: { assurance: 'mfa' } });
+	});
+	it('locks after repeated failures until reset', () => {
+		for (let i = 0; i < 5; i++) post('/v1/sign-in', { tenant_id: plain.tenantId, phone: plain.phone, password: 'x' });
+		expect(signIn(plain)).toMatchObject({ status: 429, json: { error: 'try_again' } });
+		edge.handle({ method: 'POST', path: '/__mock/reset' });
+		expect(signIn(plain).status).toBe(200);
+	});
+});
+
+describe('session', () => {
+	it('is 401 without a cookie and 200 with one', () => {
+		expect(edge.handle({ method: 'GET', path: '/v1/sessions/current' }).status).toBe(401);
+		const cookie = cookieOf(signIn(plain));
+		expect(edge.handle({ method: 'GET', path: '/v1/sessions/current', cookie })).toMatchObject({
+			status: 200,
+			json: { tenant_id: plain.tenantId, assurance: 'password' }
+		});
+	});
+	it('logout ends the session and clears the cookie', () => {
+		const cookie = cookieOf(signIn(plain));
+		const out = edge.handle({ method: 'POST', path: '/v1/sessions/logout', cookie });
+		expect(out.status).toBe(204);
+		expect(out.headers?.['Set-Cookie']).toContain('Max-Age=0');
+		expect(edge.handle({ method: 'GET', path: '/v1/sessions/current', cookie }).status).toBe(401);
+	});
+});
+
+describe('tenant', () => {
+	it('needs a session and only shows your own tenant', () => {
+		const get = (id: string, cookie?: string) => edge.handle({ method: 'GET', path: `/v1/tenants/${id}`, cookie });
+		expect(get(plain.tenantId).status).toBe(401);
+		const cookie = cookieOf(signIn(plain));
+		expect(get(plain.tenantId, cookie)).toMatchObject({
+			status: 200,
+			json: { display_name: 'Mock General Store', shops: [{ main: true }] }
+		});
+		expect(get(withTotp.tenantId, cookie).status).toBe(403);
+	});
+});
+
+// step1: shop creation through Platform (POST /v1/shops)
+describe('create shop', () => {
+	const create = (cookie: string | undefined, body: unknown, key?: string, contentType = 'application/json') =>
+		edge.handle({
+			method: 'POST',
+			path: '/v1/shops',
+			contentType,
+			cookie,
+			idempotencyKey: key,
+			body: JSON.stringify(body)
+		});
+	const draft = { name: 'Corner Shop', domain_type: 'subdomain' };
+	const tenantShops = (cookie: string) =>
+		(edge.handle({ method: 'GET', path: `/v1/tenants/${plain.tenantId}`, cookie }).json as {
+			shops: { id: string; name: string }[];
+		}).shops;
+
+	it('needs a session', () => {
+		expect(create(undefined, draft).status).toBe(401);
+	});
+
+	it('creates a shop that then shows on the tenant', () => {
+		const cookie = cookieOf(signIn(plain));
+		const res = create(cookie, draft);
+		expect(res).toMatchObject({
+			status: 201,
+			json: { name: 'Corner Shop', status: 'active', storefront_url: 'https://corner-shop.portal.test' }
+		});
+		const id = (res.json as { shop_id: string }).shop_id;
+		expect(tenantShops(cookie).map((s) => s.id)).toContain(id);
+	});
+
+	it('refuses a taken address with 409', () => {
+		const cookie = cookieOf(signIn(plain));
+		create(cookie, draft);
+		expect(create(cookie, draft)).toMatchObject({ status: 409, json: { error: 'already_exists' } });
+	});
+
+	it('answers a replayed idempotency key with the same shop and creates nothing new', () => {
+		const cookie = cookieOf(signIn(plain));
+		const key = '3f6c1c52-8a3e-4c9e-9a53-6d2b1a0f7e11';
+		const first = create(cookie, draft, key);
+		const second = create(cookie, draft, key);
+		expect(second).toEqual(first);
+		expect(tenantShops(cookie)).toHaveLength(2); // the main shop + one new
+	});
+
+	it.each([
+		['blank name', { name: ' ', domain_type: 'subdomain' }],
+		['unknown domain_type', { name: 'A', domain_type: 'ftp' }],
+		['custom without domain', { name: 'A', domain_type: 'custom' }]
+	])('400 for %s', (_label, body) => {
+		const cookie = cookieOf(signIn(plain));
+		expect(create(cookie, body).status).toBe(400);
+	});
+
+	it('requires JSON', () => {
+		const cookie = cookieOf(signIn(plain));
+		expect(create(cookie, draft, undefined, 'text/plain').status).toBe(415);
+	});
+
+	it('reset forgets created shops and frees their addresses', () => {
+		const cookie = cookieOf(signIn(plain));
+		create(cookie, draft);
+		edge.handle({ method: 'POST', path: '/__mock/reset' });
+		const again = cookieOf(signIn(plain));
+		expect(create(again, draft).status).toBe(201);
+	});
+});
+
+// step3: one-time POS claim codes
+import { CLAIM_TTL_MS } from './handler';
+
+describe('claim codes', () => {
+	const clock = { t: 0 };
+	beforeEach(() => {
+		clock.t = Date.parse('2026-12-10T10:00:00Z');
+		edge = createMockEdge({ now: () => clock.t });
+	});
+
+	const shopsOf = (cookie: string) =>
+		(edge.handle({ method: 'GET', path: `/v1/tenants/${plain.tenantId}`, cookie }).json as {
+			shops: { id: string; main: boolean }[];
+		}).shops;
+	const mainShop = (cookie: string) => shopsOf(cookie).find((s) => s.main)!.id;
+	const issue = (cookie: string | undefined, shopId: string) =>
+		edge.handle({ method: 'POST', path: `/v1/shops/${shopId}/installation-claim-codes`, cookie });
+	const redeem = (body: unknown, contentType = 'application/json') =>
+		edge.handle({
+			method: 'POST',
+			path: '/v1/installations/redeem-claim-code',
+			contentType,
+			body: typeof body === 'string' ? body : JSON.stringify(body)
+		});
+	const proof = 'a'.repeat(64);
+	const codeOf = (res: { json?: unknown }) => (res.json as { claim_code: string }).claim_code;
+
+	it('needs a session to issue a code', () => {
+		expect(issue(undefined, 'whatever').status).toBe(401);
+	});
+
+	it('404s an unknown shop and 403s a shop that belongs to another business', () => {
+		const cookie = cookieOf(signIn(plain));
+		expect(issue(cookie, '00000000-0000-4000-8000-000000000000').status).toBe(404);
+		const othersMain = `${withTotp.tenantId.slice(0, 2)}000000-0000-4000-8000-000000000001`;
+		expect(issue(cookie, othersMain)).toMatchObject({ status: 403, json: { error: 'forbidden' } });
+	});
+
+	it('issues the production-compatible 32-character hexadecimal code that expires in five minutes', () => {
+		const cookie = cookieOf(signIn(plain));
+		const res = issue(cookie, mainShop(cookie));
+		expect(res.status).toBe(201);
+		expect(codeOf(res)).toMatch(/^[a-f0-9]{32}$/);
+		expect((res.json as { expires_at: string }).expires_at).toBe(new Date(clock.t + CLAIM_TTL_MS).toISOString());
+	});
+
+	it('works for a shop created through Platform too', () => {
+		const cookie = cookieOf(signIn(plain));
+		const made = edge.handle({
+			method: 'POST',
+			path: '/v1/shops',
+			contentType: 'application/json',
+			cookie,
+			body: JSON.stringify({ name: 'Second Shop', domain_type: 'subdomain' })
+		});
+		const id = (made.json as { shop_id: string }).shop_id;
+		expect(issue(cookie, id).status).toBe(201);
+	});
+
+	it('binds a terminal proof idempotently, without a cookie', () => {
+		const cookie = cookieOf(signIn(plain));
+		const shopId = mainShop(cookie);
+		const code = codeOf(issue(cookie, shopId));
+		const first = redeem({ claim_code: code, request_secret: proof });
+		expect(first).toMatchObject({ status: 200, json: { shop_id: shopId } });
+		expect((first.json as { installation_id: string }).installation_id).toHaveLength(36);
+		expect(redeem({ claim_code: code, request_secret: proof })).toMatchObject({ status: 200, json: { shop_id: shopId } });
+		expect(redeem({ claim_code: code, request_secret: 'b'.repeat(64) })).toMatchObject({ status: 403 });
+	});
+
+	it('accepts the code typed in lower case with spaces around it', () => {
+		const cookie = cookieOf(signIn(plain));
+		const code = codeOf(issue(cookie, mainShop(cookie)));
+		expect(redeem({ claim_code: `  ${code.toLowerCase()} `, request_secret: proof }).status).toBe(200);
+	});
+
+	it('refuses an expired code', () => {
+		const cookie = cookieOf(signIn(plain));
+		const code = codeOf(issue(cookie, mainShop(cookie)));
+		clock.t += CLAIM_TTL_MS + 1;
+		expect(redeem({ claim_code: code, request_secret: proof }).status).toBe(410);
+	});
+
+	it('still accepts a code right up to its expiry', () => {
+		const cookie = cookieOf(signIn(plain));
+		const code = codeOf(issue(cookie, mainShop(cookie)));
+		clock.t += CLAIM_TTL_MS;
+		expect(redeem({ claim_code: code, request_secret: proof }).status).toBe(200);
+	});
+
+	it('404s an unknown code, 400s a bad body, 415s a non-JSON request', () => {
+		expect(redeem({ claim_code: 'a'.repeat(32), request_secret: proof }).status).toBe(404);
+		expect(redeem({}).status).toBe(400);
+		expect(redeem('nope').status).toBe(400);
+		expect(redeem({ claim_code: 'a'.repeat(32), request_secret: proof }, 'text/plain').status).toBe(415);
+	});
+
+	it('reset forgets issued codes', () => {
+		const cookie = cookieOf(signIn(plain));
+		const code = codeOf(issue(cookie, mainShop(cookie)));
+		edge.handle({ method: 'POST', path: '/__mock/reset' });
+		expect(redeem({ claim_code: code, request_secret: proof }).status).toBe(404);
+	});
+});
+
+// step5: authenticator enrolment
+describe('authenticator enrolment', () => {
+	const start = (cookie?: string) => post('/v1/mfa/totp/start', {}, { cookie });
+	const confirm = (cookie: string | undefined, code: string) => post('/v1/mfa/totp/confirm', { code }, { cookie });
+	const current = (cookie: string) => edge.handle({ method: 'GET', path: '/v1/sessions/current', cookie });
+
+	it('needs a session to start', () => {
+		expect(start().status).toBe(401);
+	});
+
+	it('starts with an otpauth URI that carries a secret', () => {
+		const cookie = cookieOf(signIn(plain));
+		const res = start(cookie);
+		expect(res.status).toBe(200);
+		const uri = (res.json as { otpauth_uri: string }).otpauth_uri;
+		expect(uri).toMatch(/^otpauth:\/\/totp\//);
+		expect(new URL(uri).searchParams.get('secret')).toMatch(/^[A-Z2-7]+$/);
+	});
+
+	it('refuses to confirm before enrolment has started', () => {
+		const cookie = cookieOf(signIn(plain));
+		expect(confirm(cookie, TOTP_CODE).status).toBe(400);
+	});
+
+	it('rejects a wrong code with 401 and leaves the session at password level', () => {
+		const cookie = cookieOf(signIn(plain));
+		start(cookie);
+		expect(confirm(cookie, '000000')).toMatchObject({ status: 401, json: { error: 'invalid_credentials' } });
+		expect(current(cookie).json).toMatchObject({ assurance: 'password' });
+	});
+
+	it('rejects a code that is not six digits with 400', () => {
+		const cookie = cookieOf(signIn(plain));
+		start(cookie);
+		expect(confirm(cookie, '12ab').status).toBe(400);
+	});
+
+	it('accepts the right code, upgrades the session and swaps the cookie', () => {
+		const old = cookieOf(signIn(plain));
+		start(old);
+		const res = confirm(old, TOTP_CODE);
+		expect(res).toMatchObject({ status: 200, json: { assurance: 'mfa' } });
+		const fresh = cookieOf(res);
+		expect(fresh).not.toBe(old);
+		expect(current(old).status).toBe(401);
+		expect(current(fresh).json).toMatchObject({ assurance: 'mfa' });
+	});
+
+	it('asks for the authenticator code at the next sign-in once enrolled', () => {
+		const cookie = cookieOf(signIn(plain));
+		start(cookie);
+		confirm(cookie, TOTP_CODE);
+		expect(signIn(plain)).toMatchObject({ status: 401, json: { error: 'authenticator_required' } });
+		expect(signIn(plain, { totp_code: TOTP_CODE })).toMatchObject({ status: 200, json: { assurance: 'mfa' } });
+	});
+
+	it('reset forgets the enrolment', () => {
+		const cookie = cookieOf(signIn(plain));
+		start(cookie);
+		confirm(cookie, TOTP_CODE);
+		edge.handle({ method: 'POST', path: '/__mock/reset' });
+		expect(signIn(plain).status).toBe(200);
+	});
+});
+
+// Platform's real route: the tenant is in the path, the body carries only the shop name.
+describe('create shop under a tenant', () => {
+	const create = (tenantId: string, cookie: string | undefined, body: unknown, key?: string) =>
+		edge.handle({
+			method: 'POST',
+			path: `/v1/tenants/${tenantId}/shops`,
+			contentType: 'application/json',
+			cookie,
+			idempotencyKey: key,
+			body: JSON.stringify(body)
+		});
+
+	it('needs a session', () => {
+		expect(create(plain.tenantId, undefined, { name: 'Corner Shop' }).status).toBe(401);
+	});
+
+	it('refuses another business as 403', () => {
+		const cookie = cookieOf(signIn(plain));
+		expect(create(withTotp.tenantId, cookie, { name: 'Corner Shop' }).status).toBe(403);
+	});
+
+	it('creates a shop that then shows on the tenant', () => {
+		const cookie = cookieOf(signIn(plain));
+		const res = create(plain.tenantId, cookie, { name: 'Corner Shop' });
+		expect(res).toMatchObject({ status: 201, json: { name: 'Corner Shop', status: 'active' } });
+		const id = (res.json as { shop_id: string }).shop_id;
+		const tenant = edge.handle({ method: 'GET', path: `/v1/tenants/${plain.tenantId}`, cookie });
+		expect((tenant.json as { shops: { id: string }[] }).shops.map((s) => s.id)).toContain(id);
+	});
+
+	it('refuses a taken name with 409', () => {
+		const cookie = cookieOf(signIn(plain));
+		create(plain.tenantId, cookie, { name: 'Corner Shop' });
+		expect(create(plain.tenantId, cookie, { name: 'Corner Shop' }).status).toBe(409);
+	});
+
+	it('answers a replayed idempotency key with the same shop', () => {
+		const cookie = cookieOf(signIn(plain));
+		const key = '3f6c1c52-8a3e-4c9e-9a53-6d2b1a0f7e11';
+		const first = create(plain.tenantId, cookie, { name: 'Corner Shop' }, key);
+		expect(create(plain.tenantId, cookie, { name: 'Corner Shop' }, key)).toEqual(first);
+	});
+
+	it('400s a blank name', () => {
+		const cookie = cookieOf(signIn(plain));
+		expect(create(plain.tenantId, cookie, { name: ' ' }).status).toBe(400);
+	});
+});
+
+########## ./portal/dev/mock-iam/handler.ts
+/**
+ * In-memory stand-in for the edge in front of IAM + Platform, for developing
+ * the portal without the whole stack.
+ *
+ * Mirrors what the real services answer for:
+ *   GET  /pos/v1/tenant-by-phone?phone=   (Platform, public)
+ *   POST /v1/sign-in                      (IAM)
+ *   GET  /v1/sessions/current             (IAM)
+ *   POST /v1/sessions/logout              (IAM)
+ *   GET  /v1/tenants/{id}                 (Platform, needs a session)
+ * Error bodies use the real shapes: IAM { error }, Platform { error, message }.
+ * handler.test.ts is the contract check; update both when IAM or Platform change.
+ *
+ * Lives outside src/ so it can never end up in the portal bundle.
+ */
+import { randomBytes, randomInt, randomUUID } from 'node:crypto'; // step3
+import { normalizeHost, previewSlug, validateDraft } from '../../src/lib/shop/domain'; // step1
+
+export const COOKIE_NAME = 'mock-iam-session';
+export const PASSWORD = 'correct-horse';
+export const TOTP_CODE = '123456';
+
+// step3: claim codes are one-time and short-lived, like Platform's.
+export const CLAIM_TTL_MS = 5 * 60_000;
+
+interface Owner {
+	phone: string;
+	tenantId: string;
+	totp: boolean;
+	storeName: string;
+}
+
+export const OWNERS: readonly Owner[] = [
+	{ phone: '+923001234567', tenantId: 'a1111111-1111-4111-8111-111111111111', totp: false, storeName: 'Mock General Store' },
+	{ phone: '+923451234567', tenantId: 'b2222222-2222-4222-8222-222222222222', totp: true, storeName: 'Mock Boutique' }
+];
+
+// ---- local demo data -------------------------------------------------------
+// The mock carries a richer shape than Sync's confirmed sale contract so the UI
+// can be built and reviewed locally. The extra fields are optional everywhere
+// the portal reads them; production simply does not send them yet.
+interface OrderLineRecord {
+	sku: string;
+	name: string;
+	quantity: number;
+	unit_price_minor: string;
+}
+interface OrderRecord {
+	order_id: string;
+	customer: string;
+	status: 'settled' | 'correction' | 'voided';
+	currency: string;
+	total_minor: string;
+	occurred_at: string;
+	payment_method: string;
+	lines: OrderLineRecord[];
+}
+interface StockRecord {
+	sku: string;
+	name: string;
+	location: string;
+	on_hand: string;
+	reserved: string;
+	available: string;
+	updated_at: string;
+}
+interface StaffRecord {
+	id: string;
+	name: string;
+	phone: string;
+	role: string;
+	shop_ids: string[];
+	active: boolean;
+	pin_set: boolean;
+	added_at: string;
+}
+interface InstallationRecord {
+	installation_id: string;
+	status: string;
+}
+
+export interface MockRequest {
+	method: string;
+	path: string;
+	query?: string;
+	contentType?: string;
+	cookie?: string;
+	body?: string;
+	/** Idempotency-Key header, when the caller sent one. */ // step1
+	idempotencyKey?: string;
+}
+export interface MockResponse {
+	status: number;
+	json?: unknown;
+	headers?: Record<string, string>;
+}
+
+const iamError = (status: number, error: string): MockResponse => ({ status, json: { error } });
+const platformError = (status: number, error: string, message: string): MockResponse => ({
+	status,
+	json: { error, message }
+});
+
+const E164 = /^\+[1-9]\d{7,14}$/;
+const MAX_FAILURES = 5;
+
+function sessionIdFrom(cookie: string | undefined): string | null {
+	for (const part of (cookie ?? '').split(';')) {
+		const [name, ...rest] = part.trim().split('=');
+		if (name === COOKIE_NAME) return rest.join('=') || null;
+	}
+	return null;
+}
+
+export function createMockEdge(options: { now?: () => number } = {}) {
+	const now = options.now ?? Date.now; // step3: tests move this clock to expire claim codes
+	const sessions = new Map<string, { tenantId: string; assurance: string }>();
+	const failures = new Map<string, number>();
+	// step1: shops added through POST /v1/shops (per tenant), the addresses they took, and the
+	// answers already given for an Idempotency-Key, so a retry returns the same shop.
+	const shopsByTenant = new Map<string, Array<{ id: string; name: string; status: string; main: boolean }>>();
+	const takenAddresses = new Set<string>();
+	const replays = new Map<string, MockResponse>();
+	// step3: one-time POS claim codes, keyed by code
+	const claims = new Map<string, { shopId: string; tenantId: string; expiresAt: number; installationId?: string; requestSecret?: string; apiKey?: string }>();
+	// step5: TOTP enrolment state per tenant
+	const totpSecrets = new Map<string, string>(); // tenantId -> base32 secret
+	const totpEnabled = new Map<string, boolean>(); // tenantId -> MFA enabled
+	// step5: WhatsApp state per tenant
+	const whatsappStatus = new Map<string, { configured: boolean; enabled: boolean; linkedDevice: boolean; pairingAvailable: boolean }>();
+	const whatsappPairing = new Map<string, { state: string; qrPng: string | null; polling: boolean }>();
+	// step5: WhatsApp message queue per shop (mock only — preview of queued/sent/delivered)
+	const messageQueue = new Map<string, Array<{ eventId: string; orderId: string; kind: string; status: string; recipientHint: string; dispatchedAt: string | null; expiresAt: string; createdAt: string }>>();
+	// step6: shop data the local UI needs: orders (sales), stock, staff, linked hosts.
+	const orderBook = new Map<string, OrderRecord[]>();
+	const stockBook = new Map<string, StockRecord[]>();
+	const staffBook = new Map<string, StaffRecord[]>();
+	const installationsByShop = new Map<string, InstallationRecord[]>();
+	let revision = 0; // bumped whenever a snapshot-visible value changes
+
+	function reset() {
+		sessions.clear();
+		failures.clear();
+		shopsByTenant.clear();
+		takenAddresses.clear();
+		replays.clear();
+		claims.clear();
+		totpSecrets.clear();
+		totpEnabled.clear();
+		whatsappStatus.clear();
+		whatsappPairing.clear();
+		messageQueue.clear(); // step5
+		orderBook.clear(); // step6
+		stockBook.clear();
+		staffBook.clear();
+		installationsByShop.clear();
+		revision = 0;
+	}
+
+	function signIn(req: MockRequest): MockResponse {
+		if (!(req.contentType ?? '').toLowerCase().startsWith('application/json')) {
+			return iamError(415, 'json_required');
+		}
+		let input: Record<string, unknown>;
+		try {
+			const parsed: unknown = JSON.parse(req.body ?? '');
+			if (typeof parsed !== 'object' || parsed === null) throw new Error('not an object');
+			input = parsed as Record<string, unknown>;
+		} catch {
+			return iamError(400, 'invalid_request');
+		}
+		const tenantId = typeof input.tenant_id === 'string' ? input.tenant_id : '';
+		const phone = typeof input.phone === 'string' ? input.phone : '';
+		const password = typeof input.password === 'string' ? input.password : '';
+		const totp = typeof input.totp_code === 'string' ? input.totp_code : '';
+		if (!tenantId || !phone || !password) return iamError(400, 'invalid_request');
+
+		if ((failures.get(phone) ?? 0) >= MAX_FAILURES) return iamError(429, 'try_again');
+		const bad = () => {
+			failures.set(phone, (failures.get(phone) ?? 0) + 1);
+			return iamError(401, 'invalid_credentials');
+		};
+
+		const owner = OWNERS.find((o) => o.phone === phone && o.tenantId === tenantId);
+		if (!owner || password !== PASSWORD) return bad();
+		const needsTotp = owner.totp || totpEnabled.get(owner.tenantId) === true;
+		if (needsTotp) {
+			if (!totp) return iamError(401, 'authenticator_required');
+			if (totp !== TOTP_CODE) return bad();
+		}
+
+		failures.delete(phone);
+		const id = randomUUID();
+		const assurance = needsTotp ? 'mfa' : 'password';
+		sessions.set(id, { tenantId: owner.tenantId, assurance });
+		return {
+			status: 200,
+			json: {
+				access_token: `mock-${id}`,
+				expires_at: new Date(Date.now() + 8 * 3600_000).toISOString(),
+				step_up_required: false,
+				assurance
+			},
+			headers: { 'Set-Cookie': `${COOKIE_NAME}=${id}; Path=/; HttpOnly; SameSite=Strict` }
+		};
+	}
+
+	/** POST /v1/shops. The tenant comes from the session, never from the body. */
+	function createShop(req: MockRequest, tenantId: string): MockResponse {
+		if (!(req.contentType ?? '').toLowerCase().startsWith('application/json')) {
+			return platformError(415, 'invalid_request', 'Content-Type must be application/json');
+		}
+		const replayKey = req.idempotencyKey ? `${tenantId}:${req.idempotencyKey}` : '';
+		const replay = replayKey ? replays.get(replayKey) : undefined;
+		if (replay) return replay;
+
+		let input: Record<string, unknown>;
+		try {
+			const parsed: unknown = JSON.parse(req.body ?? '');
+			if (typeof parsed !== 'object' || parsed === null) throw new Error('not an object');
+			input = parsed as Record<string, unknown>;
+		} catch {
+			return platformError(400, 'invalid_request', 'invalid JSON');
+		}
+		const name = typeof input.name === 'string' ? input.name : '';
+		const domain = typeof input.domain === 'string' ? input.domain : '';
+		const domainType = input.domain_type;
+		if (domainType !== 'subdomain' && domainType !== 'custom') {
+			return platformError(400, 'invalid_request', 'domain_type must be subdomain or custom');
+		}
+		const errors = validateDraft({ name, domainType, customDomain: domain });
+		const invalid = errors.name ?? errors.customDomain;
+		if (invalid) return platformError(400, 'invariant_violated', invalid);
+
+		const address = domainType === 'custom' ? normalizeHost(domain) : `${previewSlug(name)}.portal.test`;
+		if (takenAddresses.has(address)) return platformError(409, 'already_exists', 'that address is already taken');
+		takenAddresses.add(address);
+
+		const id = randomUUID();
+		const shop = { id, name: name.trim(), status: 'active', main: false };
+		shopsByTenant.set(tenantId, [...(shopsByTenant.get(tenantId) ?? []), shop]);
+		ensureDemo(id); // step6: a new shop starts with readable demo data locally
+		const response: MockResponse = {
+			status: 201,
+			json: { shop_id: id, name: shop.name, status: shop.status, storefront_url: `https://${address}` }
+		};
+		if (replayKey) replays.set(replayKey, response);
+		return response;
+	}
+
+	const mainShopOf = (owner: Owner) => `${owner.tenantId.slice(0, 2)}000000-0000-4000-8000-000000000001`;
+
+	/** Which tenant owns this shop (main shop or one created through POST /v1/shops), or null. */
+	function tenantOfShop(shopId: string): string | null {
+		for (const o of OWNERS) {
+			if (mainShopOf(o) === shopId) return o.tenantId;
+			if (shopsByTenant.get(o.tenantId)?.some((s) => s.id === shopId)) return o.tenantId;
+		}
+		return null;
+	}
+
+	function newClaimCode(): string {
+		// This matches Platform's production contract: 16 random bytes encoded as
+		// 32 lowercase hex characters. Desktop and terminal-host both validate it.
+		return randomBytes(16).toString('hex');
+	}
+
+	// step5: base32 (RFC 4648) for TOTP secrets
+	const BASE32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+	function toBase32(bytes: number[]): string {
+		let out = '';
+		let buffer = 0;
+		let bitsLeft = 0;
+		for (const byte of bytes) {
+			buffer = (buffer << 8) | byte;
+			bitsLeft += 8;
+			while (bitsLeft >= 5) {
+				out += BASE32[(buffer >> (bitsLeft - 5)) & 31];
+				bitsLeft -= 5;
+			}
+		}
+		if (bitsLeft > 0) out += BASE32[(buffer << (5 - bitsLeft)) & 31];
+		return out;
+	}
+	function randomByteList(n: number): number[] {
+		const out: number[] = [];
+		for (let i = 0; i < n; i++) out.push(randomInt(256));
+		return out;
+	}
+	function totpUri(tenantId: string, secret: string): string {
+		const issuer = encodeURIComponent('Portal');
+		const account = encodeURIComponent(tenantId);
+		return `otpauth://totp/${issuer}:${account}?secret=${secret}&issuer=${issuer}`;
+	}
+
+	// step5: TOTP start — generates a secret and returns the otpauth URI
+	function totpStart(tenantId: string): MockResponse {
+		const secret = toBase32(randomByteList(20));
+		totpSecrets.set(tenantId, secret);
+		return { status: 200, json: { otpauth_uri: totpUri(tenantId, secret) } };
+	}
+
+	// step5: TOTP confirm — accepts only TOTP_CODE, upgrades the session to MFA
+	function totpConfirm(sessionId: string, code: string): MockResponse {
+		const session = sessions.get(sessionId);
+		if (!session) return iamError(401, 'invalid_credentials');
+		if (!/^\d{6}$/.test(code)) return iamError(400, 'invalid_request');
+		if (!totpSecrets.has(session.tenantId)) return iamError(400, 'invalid_request');
+		if (code !== TOTP_CODE) return iamError(401, 'invalid_credentials');
+		totpEnabled.set(session.tenantId, true);
+		const id = randomUUID();
+		sessions.set(id, { tenantId: session.tenantId, assurance: 'mfa' });
+		sessions.delete(sessionId);
+		return {
+			status: 200,
+			json: { assurance: 'mfa' },
+			headers: { 'Set-Cookie': `${COOKIE_NAME}=${id}; Path=/; HttpOnly; SameSite=Strict` }
+		};
+	}
+
+	// step5: WhatsApp status for a tenant
+	function whatsAppStatusOf(tenantId: string): MockResponse {
+		const st = whatsappStatus.get(tenantId);
+		if (!st) {
+			// default: not configured, pairing available
+			const def = { configured: false, enabled: false, linkedDevice: false, pairingAvailable: true };
+			whatsappStatus.set(tenantId, def);
+			return { status: 200, json: def };
+		}
+		return { status: 200, json: st };
+	}
+
+	// step5: WhatsApp update — toggle enabled and consent flags
+	function whatsAppUpdate(tenantId: string, body: { enabled?: boolean; transactional_consent?: boolean; opt_out_policy?: boolean }): MockResponse {
+		const st = whatsappStatus.get(tenantId) ?? { configured: false, enabled: false, linkedDevice: false, pairingAvailable: true };
+		const next = { ...st, enabled: body.enabled ?? st.enabled, configured: true };
+		whatsappStatus.set(tenantId, next);
+		return { status: 200, json: next };
+	}
+
+	// step5: WhatsApp pairing status — returns current pairing state and QR
+	function whatsAppPairingStatus(tenantId: string): MockResponse {
+		const pairing = whatsappPairing.get(tenantId);
+		if (!pairing) {
+			const def = { state: 'idle', qrPng: null };
+			whatsappPairing.set(tenantId, def);
+			return { status: 200, json: def };
+		}
+		return { status: 200, json: { state: pairing.state, qrPng: pairing.qrPng } };
+	}
+
+	// step5: WhatsApp start pairing — creates a pairing session with a QR code
+	function whatsAppStartPairing(tenantId: string): MockResponse {
+		// generate a fake QR payload (base64 PNG placeholder — a real QR would be rendered client-side from the otpauth-style URI)
+		const qrPayload = `whatsapp-pairing:${tenantId}:${randomUUID()}`;
+		const qrPng = Buffer.from(qrPayload).toString('base64');
+		whatsappPairing.set(tenantId, { state: 'pairing', qrPng, polling: true });
+		return { status: 200, json: { state: 'pairing', qrPng } };
+	}
+
+	// step5: WhatsApp unlink — clears pairing and configured state
+	function whatsAppUnlink(tenantId: string): MockResponse {
+		whatsappPairing.delete(tenantId);
+		whatsappStatus.set(tenantId, { configured: false, enabled: false, linkedDevice: false, pairingAvailable: true });
+		return { status: 200, json: { ok: true } };
+	}
+
+	// step5: push a mock WhatsApp message into a shop's queue
+	function enqueueMockMessage(shopId: string, kind: string, orderId: string, recipient: string): void {
+		const list = messageQueue.get(shopId) ?? [];
+		const eventId = randomUUID();
+		list.unshift({
+			eventId,
+			orderId,
+			kind,
+			status: 'queued',
+			recipientHint: recipient.length >= 7 ? `•••• ${recipient.slice(-4)}` : '',
+			dispatchedAt: null,
+			expiresAt: new Date(now() + 24 * 3600_000).toISOString(),
+			createdAt: new Date(now()).toISOString()
+		});
+		messageQueue.set(shopId, list);
+	}
+
+	// step5: list a shop's WhatsApp message queue (mock preview)
+	function messageQueueOf(shopId: string): MockResponse {
+		const list = messageQueue.get(shopId) ?? [];
+		return { status: 200, json: { messages: list } };
+	}
+
+	// step5: advance a queued message to sent/delivered (mock only — simulates delivery)
+	function advanceMockMessage(shopId: string, eventId: string, status: 'sent' | 'delivered' | 'failed'): MockResponse {
+		const list = messageQueue.get(shopId);
+		if (!list) return { status: 404, json: { error: 'not_found', message: 'message not found' } };
+		const idx = list.findIndex((m) => m.eventId === eventId);
+		if (idx < 0) return { status: 404, json: { error: 'not_found', message: 'message not found' } };
+		list[idx].status = status;
+		if (status === 'sent' || status === 'delivered') list[idx].dispatchedAt = new Date(now()).toISOString();
+		return { status: 200, json: { ok: true } };
+	}
+
+	/** POST /v1/shops/{id}/installation-claim-codes. Session required, and the shop must be the caller's. */
+	function issueClaim(tenantId: string, shopId: string): MockResponse {
+		const owner = tenantOfShop(shopId);
+		if (!owner) return platformError(404, 'not_found', 'not found');
+		if (owner !== tenantId) return platformError(403, 'forbidden', 'forbidden');
+		let code = newClaimCode();
+		while (claims.has(code)) code = newClaimCode();
+		const expiresAt = now() + CLAIM_TTL_MS;
+		claims.set(code, { shopId, tenantId, expiresAt });
+		return { status: 201, json: { claim_code: code, expires_at: new Date(expiresAt).toISOString() } };
+	}
+
+	/** POST /v1/installations/redeem-claim-code. This is the POS calling, so there is no cookie. */
+	function redeemClaim(req: MockRequest): MockResponse {
+		if (!(req.contentType ?? '').toLowerCase().startsWith('application/json')) {
+			return platformError(415, 'invalid_request', 'Content-Type must be application/json');
+		}
+		let raw = '';
+		let requestSecret = '';
+		try {
+			const parsed: unknown = JSON.parse(req.body ?? '');
+			if (typeof parsed !== 'object' || parsed === null) throw new Error('not an object');
+			const value = (parsed as Record<string, unknown>).claim_code;
+			const proof = (parsed as Record<string, unknown>).request_secret;
+			if (typeof value !== 'string' || !/^[a-f0-9]{32}$/i.test(value.trim())) throw new Error('missing code');
+			if (typeof proof !== 'string' || !/^[a-f0-9]{64}$/i.test(proof)) throw new Error('missing proof');
+			raw = value;
+			requestSecret = proof;
+		} catch {
+			return platformError(400, 'invalid_request', 'claim_code is required');
+		}
+		const claim = claims.get(raw.trim().toLowerCase());
+		if (!claim) return platformError(404, 'not_found', 'not found');
+		if (now() > claim.expiresAt) {
+			return platformError(410, 'gone', 'claim code expired or already used');
+		}
+		// Platform's Bind is idempotent for the same proof: a POS retry gets the same
+		// installation. A different proof cannot take the code over.
+		if (claim.requestSecret && claim.requestSecret !== requestSecret) {
+			return platformError(403, 'forbidden', 'not found');
+		}
+		claim.requestSecret = requestSecret;
+		claim.installationId ??= randomUUID();
+		const owner = OWNERS.find((candidate) => candidate.tenantId === claim.tenantId)!;
+		const hosts = installationsByShop.get(claim.shopId) ?? [];
+		if (!hosts.some((row) => row.installation_id === claim.installationId)) {
+			hosts.push({ installation_id: claim.installationId!, status: 'active' });
+			installationsByShop.set(claim.shopId, hosts);
+			revision += 1;
+		}
+		return {
+			status: 200,
+			json: {
+				installation_id: claim.installationId,
+				tenant_id: claim.tenantId,
+				shop_id: claim.shopId,
+				shop_name: shopsByTenant.get(claim.tenantId)?.find((shop) => shop.id === claim.shopId)?.name ?? owner.storeName,
+				main_shop_id: mainShopOf(owner),
+				is_main_shop: mainShopOf(owner) === claim.shopId
+			}
+		};
+	}
+
+	/** The second half of terminal-host's managed pairing flow. */
+	function claimInstallation(req: MockRequest, installationId: string): MockResponse {
+		let requestSecret = '';
+		try {
+			const parsed = JSON.parse(req.body ?? '') as Record<string, unknown>;
+			if (typeof parsed.request_secret !== 'string' || !/^[a-f0-9]{64}$/i.test(parsed.request_secret)) throw new Error('bad proof');
+			requestSecret = parsed.request_secret;
+		} catch {
+			return platformError(400, 'invalid_request', 'request_secret is required');
+		}
+		const claim = [...claims.values()].find((candidate) => candidate.installationId === installationId);
+		if (!claim || claim.requestSecret !== requestSecret) return platformError(403, 'forbidden', 'not found');
+		claim.apiKey ??= randomBytes(24).toString('hex');
+		return { status: 200, json: { installation_id: installationId, api_key: claim.apiKey } };
+	}
+
+	// step4: what Sync's /v1/sync/monitor/scope answers. Sync forwards the cookie to Platform's
+	// monitor-access: it needs MFA and a shop of the session's own tenant. Anything else is a 403.
+	function monitorScope(cookie: string | undefined, shopId: string) {
+		const session = sessions.get(sessionIdFrom(cookie) ?? '');
+		if (!session || session.assurance !== 'mfa') return null;
+		if (tenantOfShop(shopId) !== session.tenantId) return null;
+		return { tenant: session.tenantId, shop: shopId, stream: 'monitor' };
+	}
+
+	const ownerOfShop = (shopId: string): Owner | undefined =>
+		OWNERS.find((owner) => mainShopOf(owner) === shopId) ??
+		OWNERS.find((owner) => shopsByTenant.get(owner.tenantId)?.some((shop) => shop.id === shopId));
+
+	const shopNameOf = (shopId: string): string => {
+		for (const owner of OWNERS) {
+			if (mainShopOf(owner) === shopId) return owner.storeName;
+			const created = shopsByTenant.get(owner.tenantId)?.find((shop) => shop.id === shopId);
+			if (created) return created.name;
+		}
+		return 'Mock Shop';
+	};
+
+	/** Deterministic demo data, anchored to the mock clock. Idempotent per shop. */
+	function ensureDemo(shopId: string): void {
+		const owner = ownerOfShop(shopId);
+		if (!owner) return; // never invent data for an unknown shop
+		if (orderBook.has(shopId) || stockBook.has(shopId)) return;
+
+		const at = (minutesAgo: number) => new Date(now() - minutesAgo * 60_000).toISOString();
+		const line = (sku: string, name: string, quantity: number, unit: number): OrderLineRecord => ({
+			sku,
+			name,
+			quantity,
+			unit_price_minor: String(unit)
+		});
+		let seq = 1000;
+		const order = (
+			minutesAgo: number,
+			lines: OrderLineRecord[],
+			status: OrderRecord['status'],
+			payment: string,
+			customer = 'Walk-in'
+		): OrderRecord => {
+			seq += 1;
+			const total = lines.reduce((sum, item) => sum + BigInt(item.quantity) * BigInt(item.unit_price_minor), 0n);
+			return {
+				order_id: `ORD-${seq}`,
+				customer,
+				status,
+				currency: 'PKR',
+				total_minor: total.toString(),
+				occurred_at: at(minutesAgo),
+				payment_method: payment,
+				lines
+			};
+		};
+
+		orderBook.set(shopId, [
+			order(3, [line('NB-A5', 'A5 notebook', 2, 500), line('PEN-B2', 'Ballpoint pen', 1, 300)], 'settled', 'Cash'),
+			order(14, [line('TEA-500', 'Tea 500 g', 1, 1850)], 'settled', 'Card', 'Sana'),
+			order(26, [line('A4-REAM', 'A4 paper ream', 1, 1800), line('PEN-B2', 'Ballpoint pen', 3, 300)], 'settled', 'Cash'),
+			order(38, [line('STAPLER', 'Stapler', 1, 900)], 'correction', 'Cash', 'Bilal'),
+			order(51, [line('MUG-CER', 'Ceramic mug', 2, 650), line('TEA-500', 'Tea 500 g', 1, 1850)], 'settled', 'Card'),
+			order(74, [line('A5-NOTE', 'A5 notebook', 4, 500)], 'settled', 'Credit', 'Account customer')
+		]);
+
+		stockBook.set(shopId, [
+			{ sku: 'NB-A5', name: 'A5 notebook', location: 'Main shelf', on_hand: '42', reserved: '0', available: '42', updated_at: at(3) },
+			{ sku: 'PEN-B2', name: 'Ballpoint pen', location: 'Counter', on_hand: '3', reserved: '0', available: '3', updated_at: at(14) },
+			{ sku: 'TEA-500', name: 'Tea 500 g', location: 'Main shelf', on_hand: '18', reserved: '2', available: '16', updated_at: at(14) },
+			{ sku: 'A4-REAM', name: 'A4 paper ream', location: 'Store room', on_hand: '25', reserved: '0', available: '25', updated_at: at(26) },
+			{ sku: 'STAPLER', name: 'Stapler', location: 'Counter', on_hand: '7', reserved: '0', available: '7', updated_at: at(38) },
+			{ sku: 'MUG-CER', name: 'Ceramic mug', location: 'Main shelf', on_hand: '1', reserved: '0', available: '1', updated_at: at(51) },
+			{ sku: 'A5-NOTE', name: 'A5 notebook', location: 'Store room', on_hand: '12', reserved: '0', available: '12', updated_at: at(74) }
+		]);
+
+		staffBook.set(shopId, [
+			{ id: `stf-${shopId.slice(0, 8)}-1`, name: 'Bilal Ahmed', phone: '+923001112233', role: 'manager', shop_ids: [shopId], active: true, pin_set: true, added_at: at(60 * 24 * 120) },
+			{ id: `stf-${shopId.slice(0, 8)}-2`, name: 'Sana Iqbal', phone: '+923004445566', role: 'cashier', shop_ids: [shopId], active: true, pin_set: true, added_at: at(60 * 24 * 40) },
+			{ id: `stf-${shopId.slice(0, 8)}-3`, name: 'Omar Farooq', phone: '+923007778899', role: 'cashier', shop_ids: [shopId], active: false, pin_set: false, added_at: at(60 * 24 * 12) }
+		]);
+		installationsByShop.set(shopId, installationsByShop.get(shopId) ?? []);
+		revision += 1;
+	}
+
+	function wireStock(shopId: string): unknown[] {
+		ensureDemo(shopId);
+		return (stockBook.get(shopId) ?? []).map((row) => ({
+			sku: row.sku,
+			name: row.name,
+			location: row.location,
+			on_hand: row.on_hand,
+			reserved: row.reserved,
+			available: row.available,
+			updated_at: row.updated_at
+		}));
+	}
+
+	function wireSales(shopId: string): unknown[] {
+		ensureDemo(shopId);
+		return (orderBook.get(shopId) ?? []).slice(0, 50);
+	}
+
+	function snapshotFor(shopId: string) {
+		ensureDemo(shopId);
+		const list = orderBook.get(shopId) ?? [];
+		const totals: Record<string, string> = {};
+		for (const sale of list) {
+			totals[sale.currency] = (BigInt(totals[sale.currency] ?? '0') + BigInt(sale.total_minor)).toString();
+		}
+		const notes = (messageQueue.get(shopId) ?? []).slice(0, 20).map((message) => ({
+			event_id: message.eventId,
+			order_id: message.orderId,
+			kind: message.kind,
+			status: message.status,
+			recipient_hint: message.recipientHint,
+			dispatched_at: message.dispatchedAt,
+			expires_at: message.expiresAt
+		}));
+		return {
+			generation: 'mock-gen',
+			cursor: `${revision}/${list.length}/live`,
+			body: {
+				status: 'live',
+				stock: wireStock(shopId),
+				recent_sales: wireSales(shopId),
+				sales_totals_minor: totals,
+				last_seen_at: new Date(now()).toISOString(),
+				...(list[0] ? { as_of: list[0].occurred_at } : {}),
+				...(notes.length ? { recent_notifications: notes } : {})
+			}
+		};
+	}
+
+	function pushSale(req: MockRequest): MockResponse {
+		let input: Record<string, unknown>;
+		try {
+			const parsed: unknown = JSON.parse(req.body ?? '');
+			if (typeof parsed !== 'object' || parsed === null) throw new Error('not an object');
+			input = parsed as Record<string, unknown>;
+		} catch {
+			return platformError(400, 'invalid_request', 'invalid JSON');
+		}
+		const { shop_id, order_id, currency, total_minor } = input;
+		if (
+			typeof shop_id !== 'string' || typeof order_id !== 'string' || !order_id ||
+			typeof currency !== 'string' || currency.length !== 3 ||
+			typeof total_minor !== 'string' || !/^-?\d+$/.test(total_minor)
+		) {
+			return platformError(400, 'invalid_request', 'shop_id, order_id, currency and total_minor are required');
+		}
+		// Only the shop's own tenant can push its data, exactly as Sync checks the device key's scope.
+		const owner = ownerOfShop(shop_id);
+		if (!owner) return platformError(404, 'not_found', 'shop not found');
+
+		ensureDemo(shop_id);
+		const list = orderBook.get(shop_id) ?? [];
+		if (list.some((sale) => sale.order_id === order_id)) {
+			return { status: 201, json: { ok: true, duplicate: true } };
+		}
+
+		const occurredAt = typeof input.occurred_at === 'string' && !Number.isNaN(Date.parse(input.occurred_at))
+			? new Date(input.occurred_at).toISOString()
+			: new Date(now()).toISOString();
+		const rawLines = Array.isArray(input.lines) ? input.lines : [];
+		const lines: OrderLineRecord[] = rawLines.flatMap((raw) => {
+			if (typeof raw !== 'object' || raw === null) return [];
+			const line = raw as Record<string, unknown>;
+			const sku = typeof line.sku === 'string' ? line.sku : '';
+			const name = typeof line.name === 'string' ? line.name : sku;
+			const quantity = typeof line.quantity === 'number' && Number.isInteger(line.quantity) ? line.quantity : 0;
+			const unit = typeof line.unit_price_minor === 'string' ? line.unit_price_minor : '';
+			if (!sku || quantity <= 0 || !/^-?\d+$/.test(unit)) return [];
+			return [{ sku, name, quantity, unit_price_minor: unit }];
+		});
+		const status = input.status === 'correction' || input.status === 'voided' ? input.status : 'settled';
+		list.unshift({
+			order_id,
+			customer: typeof input.customer === 'string' && input.customer ? input.customer : 'Walk-in',
+			status,
+			currency,
+			total_minor,
+			occurred_at: occurredAt,
+			payment_method: typeof input.payment_method === 'string' ? input.payment_method : '',
+			lines
+		});
+		orderBook.set(shop_id, list);
+
+		// A completed sale takes stock off the shelf, like a projected stock event would.
+		if (status !== 'voided' && lines.length) {
+			const rows = stockBook.get(shop_id) ?? [];
+			for (const line of lines) {
+				const row = rows.find((candidate) => candidate.sku === line.sku);
+				if (!row) continue;
+				const onHand = Math.max(0, Number(row.on_hand) - line.quantity);
+				const reserved = Number(row.reserved);
+				row.on_hand = String(onHand);
+				row.available = String(Math.max(0, onHand - reserved));
+				row.updated_at = occurredAt;
+			}
+			stockBook.set(shop_id, rows);
+		}
+		revision += 1;
+		return { status: 201, json: { ok: true, order_id } };
+	}
+
+	/** The shop exists and belongs to the signed-in tenant? Null means yes. */
+	function shopAccess(session: { tenantId: string } | undefined, shopId: string): MockResponse | null {
+		if (!session) return iamError(401, 'unauthorized');
+		const tenant = tenantOfShop(shopId);
+		if (!tenant) return platformError(404, 'not_found', 'shop not found');
+		if (tenant !== session.tenantId) return platformError(403, 'forbidden', 'forbidden');
+		return null;
+	}
+
+	function staffList(shopId: string): MockResponse {
+		ensureDemo(shopId);
+		return { status: 200, json: { staff: staffBook.get(shopId) ?? [] } };
+	}
+
+	function staffResetPin(shopId: string, staffId: string): MockResponse {
+		ensureDemo(shopId);
+		const rows = staffBook.get(shopId) ?? [];
+		const member = rows.find((row) => row.id === staffId);
+		if (!member) return platformError(404, 'not_found', 'staff member not found');
+		// The mock models a reset by clearing the stored PIN so the next sign-in asks for a new one.
+		member.pin_set = false;
+		revision += 1;
+		return { status: 200, json: { ok: true, staff: member } };
+	}
+
+	function staffSetActive(shopId: string, staffId: string, active: boolean): MockResponse {
+		ensureDemo(shopId);
+		const rows = staffBook.get(shopId) ?? [];
+		const member = rows.find((row) => row.id === staffId);
+		if (!member) return platformError(404, 'not_found', 'staff member not found');
+		member.active = active;
+		revision += 1;
+		return { status: 200, json: { ok: true, staff: member } };
+	}
+
+	function adjustStock(shopId: string, sku: string, body: Record<string, unknown>): MockResponse {
+		ensureDemo(shopId);
+		const rows = stockBook.get(shopId) ?? [];
+		const row = rows.find((candidate) => candidate.sku === sku);
+		if (!row) return platformError(404, 'not_found', 'stock item not found');
+		const delta = typeof body.delta === 'number' && Number.isSafeInteger(body.delta) ? body.delta : null;
+		const set = typeof body.set === 'number' && Number.isSafeInteger(body.set) ? body.set : null;
+		if (delta === null && set === null) return platformError(400, 'invalid_request', 'delta or set is required');
+		if (set !== null && set < 0) return platformError(400, 'invalid_request', 'set cannot be negative');
+		const onHand = set !== null ? set : Number(row.on_hand) + delta!;
+		if (onHand < 0) return platformError(409, 'conflict', 'stock cannot go below zero');
+		const reserved = Number(row.reserved);
+		row.on_hand = String(onHand);
+		row.available = String(Math.max(0, onHand - reserved));
+		row.updated_at = new Date(now()).toISOString();
+		revision += 1;
+		return { status: 200, json: { ok: true, item: row } };
+	}
+
+	function installationsOf(shopId: string): MockResponse {
+		return { status: 200, json: { installations: installationsByShop.get(shopId) ?? [] } };
+	}
+
+	function revokeInstallation(installationId: string): MockResponse {
+		for (const rows of installationsByShop.values()) {
+			const row = rows.find((candidate) => candidate.installation_id === installationId);
+			if (!row) continue;
+			row.status = 'revocation_pending';
+			revision += 1;
+			return { status: 200, json: { ok: true, installation_id: installationId, status: row.status } };
+		}
+		return platformError(404, 'not_found', 'installation not found');
+	}
+
+	function bodyOf(raw: string | undefined): Record<string, unknown> {
+		try {
+			const parsed: unknown = JSON.parse(raw ?? '{}');
+			return typeof parsed === 'object' && parsed !== null ? (parsed as Record<string, unknown>) : {};
+		} catch {
+			return {};
+		}
+	}
+
+	function handle(req: MockRequest): MockResponse {
+		const method = req.method.toUpperCase();
+		const session = sessions.get(sessionIdFrom(req.cookie) ?? '');
+
+		if (method === 'POST' && req.path === '/__mock/reset') {
+			reset();
+			return { status: 200, json: { ok: true } };
+		}
+
+		if (method === 'GET' && req.path === '/pos/v1/tenant-by-phone') {
+			const phone = new URLSearchParams(req.query ?? '').get('phone') ?? '';
+			if (!E164.test(phone)) return platformError(400, 'invariant_violated', 'invalid phone number');
+			const owner = OWNERS.find((o) => o.phone === phone);
+			if (!owner) return platformError(404, 'not_found', 'not found');
+			return { status: 200, json: { tenant_id: owner.tenantId, phone } };
+		}
+
+		if (method === 'POST' && req.path === '/v1/sign-in') return signIn(req);
+
+		if (method === 'GET' && req.path === '/v1/sessions/current') {
+			if (!session) return iamError(401, 'unauthorized');
+			return {
+				status: 200,
+				json: {
+					tenant_id: session.tenantId,
+					assurance: session.assurance,
+					email_verification_required: false,
+					account_recovery_enabled: true
+				}
+			};
+		}
+
+		if (method === 'POST' && req.path === '/v1/sessions/logout') {
+			const id = sessionIdFrom(req.cookie);
+			if (id) sessions.delete(id);
+			return {
+				status: 204,
+				headers: { 'Set-Cookie': `${COOKIE_NAME}=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict` }
+			};
+		}
+
+		if (method === 'POST' && req.path === '/v1/shops') {
+			if (!session) return iamError(401, 'unauthorized');
+			return createShop(req, session.tenantId);
+		}
+
+		// Platform's real route: tenant in the path, body carries only the shop name.
+		const tenantShopsMatch = /^\/v1\/tenants\/([^/]+)\/shops$/.exec(req.path);
+		if (method === 'POST' && tenantShopsMatch) {
+			if (!session) return iamError(401, 'unauthorized');
+			let tenantId = tenantShopsMatch[1];
+			try {
+				tenantId = decodeURIComponent(tenantId);
+			} catch {
+				// keep the raw id: it will not match the session
+			}
+			if (tenantId !== session.tenantId) return platformError(403, 'forbidden', 'forbidden');
+			let named: Record<string, unknown> = {};
+			try {
+				const parsed: unknown = JSON.parse(req.body ?? '{}');
+				if (typeof parsed === 'object' && parsed !== null) named = parsed as Record<string, unknown>;
+			} catch {
+				return platformError(400, 'invalid_request', 'invalid JSON');
+			}
+			return createShop(
+				{ ...req, body: JSON.stringify({ name: named.name, domain_type: 'subdomain' }) },
+				session.tenantId
+			);
+		}
+
+		// step3
+		const claimMatch = /^\/v1\/shops\/([^/]+)\/installation-claim-codes$/.exec(req.path);
+		if (method === 'POST' && claimMatch) {
+			if (!session) return iamError(401, 'unauthorized');
+			let shopId = claimMatch[1];
+			try {
+				shopId = decodeURIComponent(shopId);
+			} catch {
+				// keep the raw id: it will simply not be found
+			}
+			return issueClaim(session.tenantId, shopId);
+		}
+		if (method === 'POST' && req.path === '/v1/installations/redeem-claim-code') return redeemClaim(req);
+		const installationClaimMatch = /^\/v1\/installations\/([^/]+)\/claim$/.exec(req.path);
+		if (method === 'POST' && installationClaimMatch) return claimInstallation(req, installationClaimMatch[1]);
+
+		// step5: TOTP enrolment
+		if (method === 'POST' && req.path === '/v1/mfa/totp/start') {
+			if (!session) return iamError(401, 'unauthorized');
+			return totpStart(session.tenantId);
+		}
+		if (method === 'POST' && req.path === '/v1/mfa/totp/confirm') {
+			if (!session) return iamError(401, 'unauthorized');
+			let body: { code?: string } = {};
+			try { body = JSON.parse(req.body ?? '{}'); } catch { return iamError(400, 'invalid_request'); }
+			return totpConfirm(sessionIdFrom(req.cookie) ?? '', String(body.code ?? ''));
+		}
+
+		// step5: WhatsApp
+		const whatsappMatch = /^\/v1\/tenants\/([^/]+)\/whatsapp(\/pairing)?$/.exec(req.path);
+		if (whatsappMatch) {
+			if (!session) return iamError(401, 'unauthorized');
+			const tenantId = whatsappMatch[1];
+			if (tenantId !== session.tenantId) return iamError(403, 'forbidden');
+			const hasPairing = whatsappMatch[2] === '/pairing';
+			if (method === 'GET' && !hasPairing) return whatsAppStatusOf(tenantId);
+			if (method === 'PUT' && !hasPairing) {
+				let body: { enabled?: boolean; transactional_consent?: boolean; opt_out_policy?: boolean } = {};
+				try { body = JSON.parse(req.body ?? '{}'); } catch { return platformError(400, 'invalid_request', 'invalid JSON'); }
+				return whatsAppUpdate(tenantId, body);
+			}
+			if (method === 'POST' && hasPairing) return whatsAppStartPairing(tenantId);
+			if (method === 'GET' && hasPairing) return whatsAppPairingStatus(tenantId);
+			if (method === 'DELETE' && hasPairing) return whatsAppUnlink(tenantId);
+			return platformError(404, 'not_found', 'not found');
+		}
+
+		// step4
+		if (method === 'POST' && req.path === '/__mock/sale') {
+			const res = pushSale(req);
+			// step5: when a sale lands, enqueue a mock WhatsApp order confirmation
+			try {
+				const input = JSON.parse(req.body ?? '{}');
+				if (typeof input.shop_id === 'string' && typeof input.order_id === 'string') {
+					enqueueMockMessage(input.shop_id, 'order_confirmation', input.order_id, '+923001234567');
+				}
+			} catch { /* ignore malformed bodies for the side effect */ }
+			return res;
+		}
+
+		// step5: mock message queue controls
+		if (method === 'POST' && req.path === '/__mock/enqueue') {
+			if (!session) return iamError(401, 'unauthorized');
+			let body: { shop_id?: string; kind?: string; order_id?: string; recipient?: string } = {};
+			try { body = JSON.parse(req.body ?? '{}'); } catch { return platformError(400, 'invalid_request', 'invalid JSON'); }
+			if (!body.shop_id || !body.kind || !body.order_id) return platformError(400, 'invalid_request', 'shop_id, kind and order_id are required');
+			enqueueMockMessage(body.shop_id, body.kind, body.order_id, body.recipient ?? '+923001234567');
+			return { status: 201, json: { ok: true } };
+		}
+		const msgMatch = /^\/__mock\/messages\/([^/]+)(\/advance\/([^/]+)\/(sent|delivered|failed))?$/.exec(req.path);
+		if (msgMatch) {
+			if (!session) return iamError(401, 'unauthorized');
+			const shopId = msgMatch[1];
+			if (msgMatch[2]) {
+				return advanceMockMessage(shopId, msgMatch[3], msgMatch[4] as 'sent' | 'delivered' | 'failed');
+			}
+			return messageQueueOf(shopId);
+		}
+
+		// step6: the shop page lists and revokes linked hosts (Platform's real routes).
+		const installationsMatch = /^\/v1\/shops\/([^/]+)\/installations$/.exec(req.path);
+		if (method === 'GET' && installationsMatch) {
+			const shopId = decodeURIComponent(installationsMatch[1]);
+			const denied = shopAccess(session, shopId);
+			if (denied) return denied;
+			return installationsOf(shopId);
+		}
+		const revokeMatch = /^\/v1\/installations\/([^/]+)\/revoke$/.exec(req.path);
+		if (method === 'POST' && revokeMatch) {
+			if (!session) return iamError(401, 'unauthorized');
+			return revokeInstallation(decodeURIComponent(revokeMatch[1]));
+		}
+
+		// step6: portal-shaped management routes. The local mock is their only implementation today;
+		// the portal reports them as unavailable when a deployment does not carry them.
+		const portalStaffMatch = /^\/pos\/v1\/portal\/shops\/([^/]+)\/staff$/.exec(req.path);
+		if (portalStaffMatch) {
+			const shopId = decodeURIComponent(portalStaffMatch[1]);
+			const denied = shopAccess(session, shopId);
+			if (denied) return denied;
+			if (method === 'GET') return staffList(shopId);
+			return platformError(405, 'method_not_allowed', 'method not allowed');
+		}
+		const portalStaffActionMatch = /^\/pos\/v1\/portal\/shops\/([^/]+)\/staff\/([^/]+)(\/pin-reset)?$/.exec(req.path);
+		if (portalStaffActionMatch) {
+			const shopId = decodeURIComponent(portalStaffActionMatch[1]);
+			const staffId = decodeURIComponent(portalStaffActionMatch[2]);
+			const denied = shopAccess(session, shopId);
+			if (denied) return denied;
+			if (method === 'POST' && portalStaffActionMatch[3] === '/pin-reset') return staffResetPin(shopId, staffId);
+			if (method === 'PATCH' && !portalStaffActionMatch[3]) {
+				const body = bodyOf(req.body);
+				if (typeof body.active !== 'boolean') return platformError(400, 'invalid_request', 'active is required');
+				return staffSetActive(shopId, staffId, body.active);
+			}
+			return platformError(405, 'method_not_allowed', 'method not allowed');
+		}
+		const portalStockMatch = /^\/pos\/v1\/portal\/shops\/([^/]+)\/inventory\/([^/]+)\/adjust$/.exec(req.path);
+		if (method === 'POST' && portalStockMatch) {
+			const shopId = decodeURIComponent(portalStockMatch[1]);
+			const sku = decodeURIComponent(portalStockMatch[2]);
+			const denied = shopAccess(session, shopId);
+			if (denied) return denied;
+			return adjustStock(shopId, sku, bodyOf(req.body));
+		}
+		if (method === 'POST' && req.path === '/__mock/stock/adjust') {
+			const body = bodyOf(req.body);
+			if (typeof body.shop_id !== 'string' || typeof body.sku !== 'string') {
+				return platformError(400, 'invalid_request', 'shop_id and sku are required');
+			}
+			const denied = shopAccess(session, body.shop_id);
+			if (denied) return denied;
+			return adjustStock(body.shop_id, body.sku, body);
+		}
+		if (method === 'POST' && req.path === '/__mock/staff/reset-pin') {
+			const body = bodyOf(req.body);
+			if (typeof body.shop_id !== 'string' || typeof body.staff_id !== 'string') {
+				return platformError(400, 'invalid_request', 'shop_id and staff_id are required');
+			}
+			const denied = shopAccess(session, body.shop_id);
+			if (denied) return denied;
+			return staffResetPin(body.shop_id, body.staff_id);
+		}
+
+		if (method === 'GET' && req.path === '/v1/sync/monitor/scope') {
+			const shop = new URLSearchParams(req.query ?? '').get('shop') ?? '';
+			const scope = monitorScope(req.cookie, shop);
+			if (!scope) {
+				return { status: 403, json: { ok: false, error: { code: 'permission_denied', message: 'shop monitoring access denied' } } };
+			}
+			return { status: 200, json: { ok: true, data: scope } };
+		}
+
+		const tenantMatch = /^\/v1\/tenants\/([^/]+)$/.exec(req.path);
+		if (method === 'GET' && tenantMatch) {
+			if (!session) return iamError(401, 'unauthorized');
+			const owner = OWNERS.find((o) => o.tenantId === tenantMatch[1]);
+			if (!owner) return platformError(404, 'not_found', 'not found');
+			if (owner.tenantId !== session.tenantId) return platformError(403, 'forbidden', 'forbidden');
+			const mainShop = `${owner.tenantId.slice(0, 2)}000000-0000-4000-8000-000000000001`;
+			ensureDemo(mainShop); // step6
+			for (const shop of shopsByTenant.get(owner.tenantId) ?? []) ensureDemo(shop.id);
+			return {
+				status: 200,
+				json: {
+					tenant_id: owner.tenantId,
+					display_name: owner.storeName,
+					status: 'active',
+					main_shop_id: mainShop,
+					shops: [{ id: mainShop, name: owner.storeName, status: 'active', main: true }, ...(shopsByTenant.get(owner.tenantId) ?? [])]
+				}
+			};
+		}
+
+		return platformError(404, 'not_found', 'not found');
+	}
+
+	return { handle, reset, monitorScope, snapshotFor, totpStart, totpConfirm, whatsAppStatusOf, whatsAppUpdate, whatsAppPairingStatus, whatsAppStartPairing, whatsAppUnlink, enqueueMockMessage, messageQueueOf, advanceMockMessage };
+}
+
+########## ./portal/dev/mock-iam/monitor-socket.test.ts
+// @vitest-environment node
+import { once } from 'node:events';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { WebSocket } from 'ws';
+import { MONITOR_PATH, SUBPROTOCOL } from '../../src/lib/shop/monitor';
+import { OWNERS, PASSWORD, TOTP_CODE, createMockEdge } from './handler';
+import { attachMonitorSocket } from './monitor-socket';
+
+const OWNER = OWNERS[1];
+const SHOP = 'b2000000-0000-4000-8000-000000000001';
+
+describe('mock monitor socket', () => {
+	let edge: ReturnType<typeof createMockEdge>;
+	let server: Server;
+	let socket: WebSocket;
+
+	beforeEach(async () => {
+		edge = createMockEdge();
+		server = createServer();
+		attachMonitorSocket(server, edge, 20);
+		await once(server.listen(0, '127.0.0.1'), 'listening');
+	});
+
+	afterEach(() => {
+		socket.terminate();
+		server.close();
+	});
+
+	const signIn = () =>
+		edge.handle({
+			method: 'POST',
+			path: '/v1/sign-in',
+			contentType: 'application/json',
+			body: JSON.stringify({ tenant_id: OWNER.tenantId, phone: OWNER.phone, password: PASSWORD, totp_code: TOTP_CODE })
+		}).headers!['Set-Cookie'].split(';')[0];
+
+	const connect = (cookie: string) => {
+		const { port } = server.address() as AddressInfo;
+		return new WebSocket(`ws://127.0.0.1:${port}${MONITOR_PATH}?shop=${SHOP}`, [SUBPROTOCOL], { headers: { cookie } });
+	};
+
+	const reply = async (frame?: object) => {
+		const next = once(socket, 'message');
+		if (frame) socket.send(JSON.stringify(frame));
+		const [data] = await next;
+		return JSON.parse(String(data));
+	};
+
+	it('sends a snapshot on subscribe and another after a sale', async () => {
+		socket = connect(signIn());
+		await once(socket, 'open');
+
+		expect((await reply({ version: 1, type: 'hello' })).type).toBe('welcome');
+		const first = await reply({ version: 1, type: 'subscribe' });
+		// The mock seeds demo orders and stock so the local UI has something to show.
+		expect(first.body.recent_sales.length).toBeGreaterThan(0);
+		expect(first.body.stock.length).toBeGreaterThan(0);
+		const before = BigInt(first.body.sales_totals_minor.PKR ?? '0');
+
+		const next = reply();
+		edge.handle({
+			method: 'POST',
+			path: '/__mock/sale',
+			body: JSON.stringify({ shop_id: SHOP, order_id: 'ORDER-1', currency: 'PKR', total_minor: '500' })
+		});
+		const after = await next;
+		expect(BigInt(after.body.sales_totals_minor.PKR)).toBe(before + 500n);
+		expect(after.body.recent_sales[0].order_id).toBe('ORDER-1');
+	});
+
+	it('closes a session without access with 1008', async () => {
+		socket = connect('');
+		const [code] = await once(socket, 'close');
+		expect(code).toBe(1008);
+	});
+});
+
+########## ./portal/dev/mock-iam/monitor-socket.ts
+/**
+ * Stand-in for Sync's live monitor socket, speaking what the portal's monitor client expects:
+ * hello -> welcome, subscribe -> snapshot, then a new snapshot whenever sales change.
+ * A session without access is closed with 1008.
+ */
+import type { Server } from 'node:http';
+import { WebSocketServer, type RawData, type WebSocket } from 'ws';
+import { MONITOR_PATH } from '../../src/lib/shop/monitor';
+import type { createMockEdge } from './handler';
+
+type MonitorSource = Pick<ReturnType<typeof createMockEdge>, 'monitorScope' | 'snapshotFor'>;
+
+const POLICY_VIOLATION = 1008;
+
+function frameType(raw: RawData): string | null {
+	try {
+		return (JSON.parse(raw.toString()) as { type?: string }).type ?? null;
+	} catch {
+		return null;
+	}
+}
+
+export function attachMonitorSocket(server: Server, source: MonitorSource, refreshMs = 500) {
+	const sockets = new WebSocketServer({ noServer: true });
+
+	function serve(socket: WebSocket, cookie: string | undefined, shop: string) {
+		let subscribed = false;
+		let sentCursor = '';
+		const send = (frame: object) => socket.send(JSON.stringify({ version: 1, ...frame }));
+
+		const publish = () => {
+			if (!source.monitorScope(cookie, shop)) return socket.close(POLICY_VIOLATION, 'access ended');
+			if (!subscribed) return;
+			const snapshot = source.snapshotFor(shop);
+			if (snapshot.cursor === sentCursor) return;
+			sentCursor = snapshot.cursor;
+			send({ type: 'snapshot', ...snapshot });
+		};
+
+		socket.on('message', (raw) => {
+			const type = frameType(raw);
+			if (type === 'hello') send({ type: 'welcome' });
+			if (type === 'subscribe') {
+				subscribed = true;
+				publish();
+			}
+		});
+		const timer = setInterval(publish, refreshMs);
+		socket.on('close', () => clearInterval(timer));
+	}
+
+	server.on('upgrade', (req, socket, head) => {
+		const url = new URL(req.url ?? '/', 'http://mock');
+		if (url.pathname !== MONITOR_PATH) {
+			socket.destroy();
+			return;
+		}
+		sockets.handleUpgrade(req, socket, head, (client) =>
+			serve(client, req.headers.cookie, url.searchParams.get('shop') ?? '')
+		);
+	});
+}
+
+########## ./portal/dev/mock-iam/server.ts
+/**
+ * Local fake of the edge in front of IAM + Platform.
+ *   npm run dev:mock-iam      (port 8082)
+ * The portal's dev server proxies the IAM/Platform paths here, so the browser
+ * sees one origin, exactly as it will behind the real edge.
+ */
+import { createServer } from 'node:http';
+import { createMockEdge, OWNERS, PASSWORD, TOTP_CODE } from './handler';
+import { attachMonitorSocket } from './monitor-socket';
+
+const port = Number(process.env.MOCK_IAM_PORT ?? 8082);
+const edge = createMockEdge();
+
+const server = createServer(async (req, res) => {
+	const chunks: Buffer[] = [];
+	for await (const chunk of req) chunks.push(chunk as Buffer);
+	const url = new URL(req.url ?? '/', 'http://mock');
+
+	const out = edge.handle({
+		method: req.method ?? 'GET',
+		path: url.pathname,
+		query: url.search.replace(/^\?/, ''),
+		contentType: req.headers['content-type'],
+		cookie: req.headers.cookie,
+		idempotencyKey: String(req.headers['idempotency-key'] ?? '') || undefined, // step1
+		body: Buffer.concat(chunks).toString()
+	});
+
+	res.setHeader('Cache-Control', 'no-store');
+	for (const [name, value] of Object.entries(out.headers ?? {})) res.setHeader(name, value);
+	if (out.json === undefined) {
+		res.writeHead(out.status).end();
+		return;
+	}
+	res.writeHead(out.status, { 'Content-Type': 'application/json' }).end(JSON.stringify(out.json));
+}).listen(port, '127.0.0.1', () => {
+	console.log(`[mock-iam] listening on http://127.0.0.1:${port}`);
+	for (const o of OWNERS) {
+		console.log(`[mock-iam] owner ${o.phone}  password ${PASSWORD}${o.totp ? `  authenticator code ${TOTP_CODE}` : ''}`);
+	}
+});
+
+attachMonitorSocket(server, edge);
+
+########## ./messaging/application/api/server.go
+package api
+
+import (
+	"net/http"
+	"sync/atomic"
+	"time"
+
+	"github.com/wajahatkanju/messaging/application/port"
+)
+
+type Server struct {
+	jobs                port.MessageJobRepository
+	senders             port.SenderRepository
+	startedAt           time.Time
+	queuedTotal         atomic.Int64
+	sendersTotal        atomic.Int64
+	shopNotifications   *shopNotificationConfig
+	tenantNotifications *tenantNotificationConfig
+	owner               *ownerConfig
+}
+
+func NewServer(jobs port.MessageJobRepository, senders port.SenderRepository) *Server {
+	return &Server{jobs: jobs, senders: senders, startedAt: time.Now()}
+}
+
+func (s *Server) Handler(auth *AuthMiddleware, rl *RateLimiter) http.Handler {
+	authed := http.NewServeMux()
+	authed.HandleFunc("GET /v1/senders", s.handleListSenders)
+	authed.HandleFunc("POST /v1/senders", s.handleCreateSender)
+	authed.HandleFunc("GET /v1/senders/{id}", s.handleGetSender)
+	authed.HandleFunc("POST /v1/messages", s.handleQueue)
+	authed.HandleFunc("GET /v1/messages/{id}", s.handleShowJob)
+	authed.HandleFunc("GET /metrics", s.handleMetrics)
+
+	root := http.NewServeMux()
+	root.HandleFunc("GET /healthz", s.handleHealthz)
+	if s.shopNotifications != nil {
+		notifications := http.NewServeMux()
+		notifications.HandleFunc("POST /v1/shop-notifications", s.handleShopNotification)
+		notifications.HandleFunc("GET /v1/shop-notifications/{id}", s.handleShopNotificationStatus)
+		private := NewAuthMiddleware([]string{s.shopNotifications.key})
+		root.Handle("/v1/shop-notifications", private.Wrap(rl.Wrap(notifications)))
+		root.Handle("/v1/shop-notifications/", private.Wrap(rl.Wrap(notifications)))
+	}
+	if s.tenantNotifications != nil {
+		settings := http.NewServeMux()
+		settings.HandleFunc("GET /v1/tenant-notification-settings/{tenantID}", s.handleTenantNotificationSettings)
+		settings.HandleFunc("PUT /v1/tenant-notification-settings/{tenantID}", s.handleTenantNotificationSettings)
+		private := NewAuthMiddleware([]string{s.tenantNotifications.key})
+		root.Handle("/v1/tenant-notification-settings/", private.Wrap(rl.Wrap(settings)))
+	}
+	if s.owner != nil {
+		owner := http.NewServeMux()
+		owner.HandleFunc("GET /v1/owner/senders", s.handleOwnerListSenders)
+		owner.HandleFunc("GET /v1/owner/senders/{id}", s.handleOwnerGetSender)
+		owner.HandleFunc("POST /v1/owner/messages", s.handleOwnerQueue)
+		owner.HandleFunc("GET /v1/owner/messages/{id}", s.handleOwnerShowJob)
+		root.Handle("/v1/owner/", s.owner.authenticate(rl.Wrap(owner)))
+	}
+	root.Handle("/", auth.Wrap(rl.Wrap(authed)))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if tp := r.Header.Get("traceparent"); tp != "" {
+			w.Header().Set("traceparent", tp)
+		}
+		root.ServeHTTP(w, r)
+	})
+}
+
+########## ./messaging/application/api/ratelimit.go
+package api
+
+import (
+	"net/http"
+	"sync"
+	"time"
+)
+
+type tokenBucket struct {
+	tokens float64
+	last   time.Time
+}
+
+// RateLimiter is a per-API-key token bucket. In-memory, single-process;
+// sufficient for a single messagingapi replica. For multi-replica, back with
+// Redis.
+type RateLimiter struct {
+	mu      sync.Mutex
+	buckets map[string]*tokenBucket
+	rate    float64 // tokens per second
+	burst   float64
+}
+
+func NewRateLimiter(ratePerSec, burst float64) *RateLimiter {
+	return &RateLimiter{
+		buckets: make(map[string]*tokenBucket),
+		rate:    ratePerSec,
+		burst:   burst,
+	}
+}
+
+func (r *RateLimiter) allow(key string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	now := time.Now()
+	b, ok := r.buckets[key]
+	if !ok {
+		b = &tokenBucket{tokens: r.burst, last: now}
+		r.buckets[key] = b
+	}
+	b.tokens += now.Sub(b.last).Seconds() * r.rate
+	if b.tokens > r.burst {
+		b.tokens = r.burst
+	}
+	b.last = now
+	if b.tokens >= 1 {
+		b.tokens -= 1
+		return true
+	}
+	return false
+}
+
+func (r *RateLimiter) Wrap(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		key, _ := req.Context().Value(ctxKeyAPIKey).(string)
+		if key == "" {
+			key = "anonymous"
+		}
+		if !r.allow(key) {
+			w.Header().Set("Retry-After", "1")
+			writeErr(w, http.StatusTooManyRequests, "rate limit exceeded")
+			return
+		}
+		next.ServeHTTP(w, req)
+	})
+}
+
+########## ./platform/application/port/principal.go
+package port
+
+import (
+	"context"
+	"fmt"
+	"slices"
+
+	"github.com/wajahatkanju/platform/domain"
+	"github.com/wajahatkanju/platform/domain/valueobject"
+)
+
+type Permission string
+
+const (
+	PermProvisionTenant       Permission = "tenant.provision"
+	PermViewTenant            Permission = "tenant.view"
+	PermSuspendTenant         Permission = "tenant.suspend"
+	PermInviteOwner           Permission = "invitation.invite_owner"
+	PermApproveInstallation   Permission = "installation.approve"
+	PermIssueInstallationCode Permission = "installation.issue_claim_code"
+	PermManageShops           Permission = "shop.manage"
+	PermManageWhatsApp        Permission = "whatsapp.manage"
+	PermRequestRevocation     Permission = "installation.request_revocation"
+	PermManageEntitlement     Permission = "entitlement.manage"
+	PermViewOperation         Permission = "operation.view"
+	PermMonitorRead           Permission = "monitor.read"
+)
+
+// Principal is a trusted, already-authenticated caller produced by the
+// transport layer after IAM verification. The application never trusts
+// caller-supplied tenant or identity fields from the request body.
+type Principal struct {
+	IdentityID  string
+	TenantID    valueobject.TenantID
+	VerifiedMFA bool
+
+	// Roles are the caller's IAM role names. The authorizer expands them
+	// into tenant-wide permissions using RolePermissions.
+	Roles []string
+
+	// Permissions are additional tenant-wide permissions granted outside
+	// a role (rare; useful for tests and one-off overrides).
+	Permissions []Permission
+
+	// ShopGrants restrict a principal to specific shops for specific
+	// permissions. A role that grants permissions tenant-wide bypasses this
+	// map; a role that does NOT grant a permission tenant-wide falls back
+	// to the map.
+	ShopGrants map[valueobject.ShopID][]Permission
+
+	IsPlatform bool
+}
+
+func (p Principal) IsZero() bool { return p.IdentityID == "" }
+
+// RolePermissions is the role -> tenant-wide permission mapping. A manager
+// has *no* tenant-wide approval or invite permissions; those must come from
+// explicit shop grants. This is deliberate: it prevents a manager from
+// acting on shops outside their grants.
+var RolePermissions = map[string][]Permission{
+	"owner": {
+		PermViewTenant, PermInviteOwner, PermApproveInstallation,
+		PermRequestRevocation, PermIssueInstallationCode, PermManageEntitlement, PermViewOperation,
+		PermMonitorRead, PermManageShops, PermManageWhatsApp,
+	},
+	"manager": {
+		PermViewTenant, PermViewOperation,
+	},
+	"operator": {
+		PermProvisionTenant, PermSuspendTenant, PermViewTenant, PermViewOperation,
+	},
+	"cashier": {
+		PermViewTenant,
+	},
+}
+
+type Authorizer interface {
+	Authorize(ctx context.Context, p Principal, perm Permission, targetTenant valueobject.TenantID, targetShop *valueobject.ShopID) error
+}
+
+// DefaultAuthorizer enforces:
+//   - Platform operators are cross-tenant and bypass permission checks.
+//   - Provision / suspend are platform-operator only.
+//   - All other permissions must be granted by role (tenant-wide) OR by an
+//     explicit shop grant on the target shop.
+//   - Empty Permissions and empty Roles is a denial.
+type DefaultAuthorizer struct{}
+
+func (DefaultAuthorizer) Authorize(_ context.Context, p Principal, perm Permission, targetTenant valueobject.TenantID, targetShop *valueobject.ShopID) error {
+	if p.IsZero() {
+		return fmt.Errorf("%w: caller identity missing", domain.ErrForbidden)
+	}
+	if p.IsPlatform {
+		return nil
+	}
+	if perm == PermProvisionTenant || perm == PermSuspendTenant {
+		return fmt.Errorf("%w: platform operator only", domain.ErrForbidden)
+	}
+	if targetTenant.IsZero() || !p.TenantID.Equals(targetTenant) {
+		return fmt.Errorf("%w: cross-tenant access denied", domain.ErrForbidden)
+	}
+
+	// Tenant-wide permissions: explicit + role-derived.
+	if hasTenantWidePermission(p, perm) {
+		return nil
+	}
+
+	// Shop-scoped fallback.
+	if targetShop == nil {
+		return fmt.Errorf("%w: permission %s not granted", domain.ErrForbidden, perm)
+	}
+	grants, ok := p.ShopGrants[*targetShop]
+	if !ok {
+		return fmt.Errorf("%w: no grant for shop %s", domain.ErrForbidden, *targetShop)
+	}
+	for _, g := range grants {
+		if g == perm {
+			return nil
+		}
+	}
+	return fmt.Errorf("%w: permission %s not granted on shop", domain.ErrForbidden, perm)
+}
+
+// AuthorizeBusinessOwner protects tenant-wide owner administration.
+func AuthorizeBusinessOwner(ctx context.Context, p Principal, perm Permission, tenant valueobject.TenantID) error {
+	if p.IsPlatform || !p.VerifiedMFA || !slices.Contains(p.Roles, "owner") {
+		return domain.ErrForbidden
+	}
+	return (DefaultAuthorizer{}).Authorize(ctx, p, perm, tenant, nil)
+}
+
+func hasTenantWidePermission(p Principal, perm Permission) bool {
+	for _, g := range p.Permissions {
+		if g == perm {
+			return true
+		}
+	}
+	for _, role := range p.Roles {
+		for _, g := range RolePermissions[role] {
+			if g == perm {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+########## ./platform/infrastructure/transport/http/principal.go
+package http
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strings"
+
+	"github.com/wajahatkanju/platform/application/port"
+	"github.com/wajahatkanju/platform/domain/valueobject"
+)
+
+var ErrMissingPrincipal = errors.New("principal headers missing")
+
+// PrincipalExtractor turns an inbound HTTP request into an authenticated
+// Principal. In production this MUST be populated by an authenticated proxy
+// (e.g. Caddy with forward_auth to IAM) that:
+//
+//   - strips any caller-supplied X-Principal-* headers BEFORE forwarding
+//   - injects these headers itself after verifying the IAM session
+//   - platformd listens on loopback only so the headers cannot be forged
+//
+// Never expose platformd's listener publicly without such a proxy.
+type PrincipalExtractor interface {
+	Extract(r *http.Request) (port.Principal, error)
+}
+
+type HeaderPrincipalExtractor struct{}
+
+// Extract reads:
+//
+//	X-Principal-Identity   (required)  opaque IAM identity id
+//	X-Principal-Platform   ("true"     platform operator)
+//	X-Principal-Tenant     (uuid)      business tenant scope
+//	X-Principal-Roles      (csv)       role names, e.g. "owner,manager"
+//	X-Principal-Perms      (csv)       tenant-wide permissions
+//	X-Principal-Shop-Grants (json)     {"<shop-uuid>": ["perm", ...]}
+//	X-Principal-Assurance  (string)    live IAM session assurance
+func (HeaderPrincipalExtractor) Extract(r *http.Request) (port.Principal, error) {
+	id := strings.TrimSpace(r.Header.Get("X-Principal-Identity"))
+	if id == "" {
+		return port.Principal{}, ErrMissingPrincipal
+	}
+	p := port.Principal{
+		IdentityID: id,
+		IsPlatform: strings.EqualFold(r.Header.Get("X-Principal-Platform"), "true"),
+	}
+	switch r.Header.Get("X-Principal-Assurance") {
+	case "mfa", "hardware-key":
+		p.VerifiedMFA = len(r.Header.Values("X-Principal-Assurance")) == 1
+	}
+	if t := strings.TrimSpace(r.Header.Get("X-Principal-Tenant")); t != "" {
+		tid, err := valueobject.ParseTenantID(t)
+		if err != nil {
+			return port.Principal{}, err
+		}
+		p.TenantID = tid
+	}
+	if roles := strings.TrimSpace(r.Header.Get("X-Principal-Roles")); roles != "" {
+		for _, r := range strings.Split(roles, ",") {
+			if v := strings.TrimSpace(r); v != "" {
+				p.Roles = append(p.Roles, v)
+			}
+		}
+	}
+	if perms := strings.TrimSpace(r.Header.Get("X-Principal-Perms")); perms != "" {
+		for _, pp := range strings.Split(perms, ",") {
+			if v := strings.TrimSpace(pp); v != "" {
+				p.Permissions = append(p.Permissions, port.Permission(v))
+			}
+		}
+	}
+	if sg := strings.TrimSpace(r.Header.Get("X-Principal-Shop-Grants")); sg != "" {
+		var raw map[string][]string
+		if err := json.Unmarshal([]byte(sg), &raw); err != nil {
+			return port.Principal{}, err
+		}
+		grants := make(map[valueobject.ShopID][]port.Permission, len(raw))
+		for shop, perms := range raw {
+			sid, err := valueobject.ParseShopID(shop)
+			if err != nil {
+				return port.Principal{}, err
+			}
+			ps := make([]port.Permission, len(perms))
+			for i, s := range perms {
+				ps[i] = port.Permission(s)
+			}
+			grants[sid] = ps
+		}
+		p.ShopGrants = grants
+	}
+	return p, nil
+}
+
+########## ./platform/deploy/Caddyfile.iam
+{$POS_EDGE_SITE} {
+	bind {$POS_EDGE_BIND:0.0.0.0}
+	@iam path /pos /pos/ /setup /sign-in /assets/owner.js /assets/owner-shops.js /assets/owner.css /v1/sign-in /v1/setup/start /v1/setup/complete /v1/setup/redeem /v1/sessions/current /v1/sessions/logout /v1/mfa/totp/start /v1/mfa/totp/confirm /v1/account/email/start /v1/account/email/confirm /v1/account/recovery-code /v1/account/recovery/start /v1/account/recovery/complete /v1/account/recovery/phone/start /v1/account/recovery/phone/complete
+	@register {
+		method POST
+		path /v1/installations /pos/v1/register /v1/onboarding/register
+	}
+	@public_platform_read {
+		method GET
+		path /readyz /pos/v1/tenant-by-phone
+	}
+	@claim {
+		method POST
+		path_regexp claim ^/v1/installations/[a-fA-F0-9-]{36}/claim$
+	}
+	@redeem_claim_code {
+		method POST
+		path /v1/installations/redeem-claim-code
+	}
+	@sync path /v1/sync/* /monitor /monitor.js /healthz
+	@platform path /v1/tenants /v1/tenants/* /v1/installations/* /v1/operations/* /v1/shops/*/monitor-access /v1/shops/*/installation-claim-codes /v1/shops/*/installations
+	@owner_messaging path /v1/owner/senders /v1/owner/senders/* /v1/owner/messages /v1/owner/messages/*
+
+	route {
+		request_header -X-Principal-*
+		handle @iam {
+			reverse_proxy {$POS_IAM_UPSTREAM:127.0.0.1:8084}
+		}
+		handle @register {
+			reverse_proxy {$POS_PLATFORM_UPSTREAM:127.0.0.1:8085} {
+				header_up -Authorization
+				header_up -Cookie
+			}
+		}
+		handle @redeem_claim_code {
+			reverse_proxy {$POS_PLATFORM_UPSTREAM:127.0.0.1:8085} {
+				header_up -Authorization
+				header_up -Cookie
+			}
+		}
+		handle @public_platform_read {
+			reverse_proxy {$POS_PLATFORM_UPSTREAM:127.0.0.1:8085} {
+				header_up -Authorization
+				header_up -Cookie
+			}
+		}
+		handle @claim {
+			reverse_proxy {$POS_PLATFORM_UPSTREAM:127.0.0.1:8085} {
+				header_up -Authorization
+				header_up -Cookie
+			}
+		}
+		handle @sync {
+			reverse_proxy {$POS_SYNC_UPSTREAM:127.0.0.1:8081}
+		}
+		handle @platform {
+			route {
+				forward_auth {$POS_IAM_UPSTREAM:127.0.0.1:8084} {
+					uri /v1/sessions/verify
+					copy_headers X-Principal-Identity X-Principal-Tenant X-Principal-Roles X-Principal-Platform X-Principal-Assurance
+				}
+				reverse_proxy {$POS_PLATFORM_UPSTREAM:127.0.0.1:8085} {
+					header_up -Authorization
+					header_up -Cookie
+				}
+			}
+		}
+		handle @owner_messaging {
+			route {
+				forward_auth {$POS_IAM_UPSTREAM:127.0.0.1:8084} {
+					uri /v1/sessions/verify
+					copy_headers X-Principal-Identity X-Principal-Tenant X-Principal-Roles X-Principal-Platform X-Principal-Assurance
+				}
+				reverse_proxy {$POS_MESSAGING_UPSTREAM:127.0.0.1:8080} {
+					header_up -Authorization
+					header_up -Cookie
+					header_up -X-API-Key
+					header_up X-Edge-Key {$POS_MESSAGING_EDGE_KEY}
+				}
+			}
+		}
+		handle {
+			respond 404
+		}
+	}
+}
+
+########## ./portal/deploy/Caddyfile.edge
+# The edge for the unified portal: Platform's deploy/Caddyfile.iam with ONE change.
+# The final catch-all used to be `respond 404`; it now hands everything else to the portal.
+# So the portal is served from the same origin as IAM, which is what lets it use IAM's
+# host-only __Host-iam-session cookie. Keep every other line in step with Platform's file.
+#
+#   local : npm run dev:edge   (POS_EDGE_SITE=http://localhost:8080, portal = vite on :5173)
+#   prod  : POS_EDGE_SITE=portal.wajahatkanju.com, POS_PORTAL_UPSTREAM=127.0.0.1:3000
+{$POS_EDGE_SITE} {
+	bind {$POS_EDGE_BIND:0.0.0.0}
+	@iam path /pos /pos/ /setup /sign-in /assets/owner.js /assets/owner-shops.js /assets/owner.css /v1/sign-in /v1/setup/start /v1/setup/complete /v1/setup/redeem /v1/sessions/current /v1/sessions/logout /v1/mfa/totp/start /v1/mfa/totp/confirm /v1/account/email/start /v1/account/email/confirm /v1/account/recovery-code /v1/account/recovery/start /v1/account/recovery/complete /v1/account/recovery/phone/start /v1/account/recovery/phone/complete
+	@register {
+		method POST
+		path /v1/installations /pos/v1/register /v1/onboarding/register
+	}
+	@public_platform_read {
+		method GET
+		path /readyz /pos/v1/tenant-by-phone
+	}
+	@claim {
+		method POST
+		path_regexp claim ^/v1/installations/[a-fA-F0-9-]{36}/claim$
+	}
+	@redeem_claim_code {
+		method POST
+		path /v1/installations/redeem-claim-code
+	}
+	@sync path /v1/sync/* /monitor /monitor.js /healthz
+	@platform path /v1/tenants /v1/tenants/* /v1/installations/* /v1/operations/* /v1/shops/*/monitor-access /v1/shops/*/installation-claim-codes /v1/shops/*/installations
+	@owner_messaging path /v1/owner/senders /v1/owner/senders/* /v1/owner/messages /v1/owner/messages/*
+
+	route {
+		request_header -X-Principal-*
+		handle @iam {
+			reverse_proxy {$POS_IAM_UPSTREAM:127.0.0.1:8084}
+		}
+		handle @register {
+			reverse_proxy {$POS_PLATFORM_UPSTREAM:127.0.0.1:8085} {
+				header_up -Authorization
+				header_up -Cookie
+			}
+		}
+		handle @redeem_claim_code {
+			reverse_proxy {$POS_PLATFORM_UPSTREAM:127.0.0.1:8085} {
+				header_up -Authorization
+				header_up -Cookie
+			}
+		}
+		handle @public_platform_read {
+			reverse_proxy {$POS_PLATFORM_UPSTREAM:127.0.0.1:8085} {
+				header_up -Authorization
+				header_up -Cookie
+			}
+		}
+		handle @claim {
+			reverse_proxy {$POS_PLATFORM_UPSTREAM:127.0.0.1:8085} {
+				header_up -Authorization
+				header_up -Cookie
+			}
+		}
+		handle @sync {
+			reverse_proxy {$POS_SYNC_UPSTREAM:127.0.0.1:8081}
+		}
+		handle @platform {
+			route {
+				forward_auth {$POS_IAM_UPSTREAM:127.0.0.1:8084} {
+					uri /v1/sessions/verify
+					copy_headers X-Principal-Identity X-Principal-Tenant X-Principal-Roles X-Principal-Platform X-Principal-Assurance
+				}
+				reverse_proxy {$POS_PLATFORM_UPSTREAM:127.0.0.1:8085} {
+					header_up -Authorization
+					header_up -Cookie
+				}
+			}
+		}
+		handle @owner_messaging {
+			route {
+				forward_auth {$POS_IAM_UPSTREAM:127.0.0.1:8084} {
+					uri /v1/sessions/verify
+					copy_headers X-Principal-Identity X-Principal-Tenant X-Principal-Roles X-Principal-Platform X-Principal-Assurance
+				}
+				reverse_proxy {$POS_MESSAGING_UPSTREAM:127.0.0.1:8080} {
+					header_up -Authorization
+					header_up -Cookie
+					header_up -X-API-Key
+					header_up X-Edge-Key {$POS_MESSAGING_EDGE_KEY}
+				}
+			}
+		}
+		handle {
+			reverse_proxy {$POS_PORTAL_UPSTREAM:127.0.0.1:3000}
+		}
+	}
+}
+
+########## ./storefront/Caddyfile
+*.wajahatkanju.com, wajahatkanju.com {
+    reverse_proxy 127.0.0.1:8080
+}
+
+########## ./sync/Caddyfile
+# Terminate TLS for the sync server. Storefront and sync share the
+# domain; the path /v1/sync/* and /v1/admin/* both route here.
+sync.wajahatkanju.com {
+    reverse_proxy 127.0.0.1:8081
+}
+
+########## ./sync/deploy/Caddyfile.sync
+# Caddy TLS configuration for syncd
+# Deploy separately from the Platform/IAM edge.
+# Set environment variables before running:
+#   SYNC_SITE          — public HTTPS hostname, e.g. sync.yourdomain.com
+#   SYNC_UPSTREAM      — loopback address syncd listens on, e.g. 127.0.0.1:8081
+#   SYNC_BIND          — interface to bind (default 0.0.0.0)
+
+{$SYNC_SITE} {
+	bind {$SYNC_BIND:0.0.0.0}
+
+	# Admin endpoints: only reachable via an already-authenticated Platform
+	# caller (Platform uses SYNC_ADMIN_API_KEY in the Authorization header).
+	# Never expose /v1/admin/* to the public internet directly.
+	@admin path /v1/admin/*
+
+	route {
+		# Strip any spoofed admin headers before forwarding.
+		request_header -X-Forwarded-For
+
+		handle @admin {
+			# Restrict admin routes to loopback callers or a known upstream.
+			# In production, additionally firewall port 443 for /v1/admin/* at
+			# the network level and use a separate internal Caddy vhost.
+			reverse_proxy {$SYNC_UPSTREAM:127.0.0.1:8081}
+		}
+
+		handle {
+			# Public device endpoints: /v1/sync/push, /v1/sync/pull, /v1/sync/ack
+			reverse_proxy {$SYNC_UPSTREAM:127.0.0.1:8081}
+		}
+	}
+
+	# Caddy auto-provisions TLS via ACME (Let's Encrypt by default).
+	# For a private CA or self-signed cert, add a tls block here, e.g.:
+	# tls /path/to/cert.pem /path/to/key.pem
+}
+
+########## ./messaging/application/api/auth.go
+package api
+
+import (
+	"context"
+	"crypto/subtle"
+	"net/http"
+)
+
+type ctxKey string
+
+const ctxKeyAPIKey ctxKey = "api_key"
+
+// AuthMiddleware validates X-API-Key against a set of known keys.
+type AuthMiddleware struct {
+	keys []string
+}
+
+func NewAuthMiddleware(keys []string) *AuthMiddleware {
+	return &AuthMiddleware{keys: keys}
+}
+
+// Wrap rejects requests without a valid X-API-Key. Valid keys are stored in
+// the request context so the rate limiter can key by API key.
+func (a *AuthMiddleware) Wrap(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		key := r.Header.Get("X-API-Key")
+		if key == "" {
+			writeErr(w, http.StatusUnauthorized, "missing X-API-Key")
+			return
+		}
+		valid := false
+		for _, expected := range a.keys {
+			if subtle.ConstantTimeCompare([]byte(key), []byte(expected)) == 1 {
+				valid = true
+				break
+			}
+		}
+		if !valid {
+			writeErr(w, http.StatusUnauthorized, "invalid API key")
+			return
+		}
+		ctx := context.WithValue(r.Context(), ctxKeyAPIKey, key)
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+########## ./messaging/application/api/owner.go
+package api
+
+import (
+	"bytes"
+	"context"
+	"crypto/subtle"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+
+	"github.com/wajahatkanju/messaging/application/personal"
+	"github.com/wajahatkanju/messaging/application/port"
+	"github.com/wajahatkanju/messaging/domain/valueobject"
+)
+
+// ShopDirectory answers which shops a tenant owns. The real implementation asks
+// Platform; the owner surface refuses to start without one.
+type ShopDirectory interface {
+	TenantShops(ctx context.Context, tenant valueobject.TenantID) ([]valueobject.ShopID, error)
+}
+
+type ownerConfig struct {
+	edgeKey string
+	shops   ShopDirectory
+}
+
+type ownerPrincipal struct {
+	Identity string
+	Tenant   valueobject.TenantID
+}
+
+const ctxKeyOwner ctxKey = "owner_principal"
+
+func ownerFrom(ctx context.Context) (ownerPrincipal, bool) {
+	p, ok := ctx.Value(ctxKeyOwner).(ownerPrincipal)
+	return p, ok
+}
+
+// ConfigureOwnerSurface mounts /v1/owner/*. edgeKey is the secret the edge adds
+// as X-Edge-Key; without it nobody but the edge can assert a principal.
+func (s *Server) ConfigureOwnerSurface(edgeKey string, shops ShopDirectory) error {
+	if len(edgeKey) < 32 {
+		return errors.New("owner edge key must be at least 32 characters")
+	}
+	if shops == nil {
+		return errors.New("owner surface needs a shop directory")
+	}
+	s.owner = &ownerConfig{edgeKey: edgeKey, shops: shops}
+	return nil
+}
+
+// authenticate trusts X-Principal-* only when the request carries the edge key.
+func (c *ownerConfig) authenticate(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got := r.Header.Get("X-Edge-Key")
+		if got == "" || subtle.ConstantTimeCompare([]byte(got), []byte(c.edgeKey)) != 1 {
+			writeErr(w, http.StatusUnauthorized, "owner surface is reachable only through the edge")
+			return
+		}
+		identity := strings.TrimSpace(r.Header.Get("X-Principal-Identity"))
+		tenants := r.Header.Values("X-Principal-Tenant")
+		if identity == "" || len(tenants) != 1 {
+			writeErr(w, http.StatusUnauthorized, "signed-in owner required")
+			return
+		}
+		tenant, err := valueobject.ParseTenantID(strings.TrimSpace(tenants[0]))
+		if err != nil {
+			writeErr(w, http.StatusUnauthorized, "signed-in owner required")
+			return
+		}
+		ctx := context.WithValue(r.Context(), ctxKeyOwner, ownerPrincipal{Identity: identity, Tenant: tenant})
+		// The rate limiter keys by this value: limit per tenant, not per key.
+		ctx = context.WithValue(ctx, ctxKeyAPIKey, "owner:"+tenant.String())
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+// ownedShops returns the tenant's shop ids (lowercase) from Platform.
+func (s *Server) ownedShops(r *http.Request, p ownerPrincipal) (map[string]bool, error) {
+	shops, err := s.owner.shops.TenantShops(r.Context(), p.Tenant)
+	if err != nil {
+		return nil, err
+	}
+	set := make(map[string]bool, len(shops))
+	for _, sh := range shops {
+		set[strings.ToLower(sh.String())] = true
+	}
+	return set, nil
+}
+
+// senderBelongs: a sender is the tenant's when its scope id is the tenant or one of its shops.
+func senderBelongs(scopeID string, tenant valueobject.TenantID, shops map[string]bool) bool {
+	id := strings.ToLower(scopeID)
+	return id == strings.ToLower(tenant.String()) || shops[id]
+}
+
+func (s *Server) handleOwnerListSenders(w http.ResponseWriter, r *http.Request) {
+	p, _ := ownerFrom(r.Context())
+	shops, err := s.ownedShops(r, p)
+	if err != nil {
+		writeErr(w, http.StatusServiceUnavailable, "shop directory unavailable")
+		return
+	}
+	senders, err := s.senders.ListSenders(r.Context())
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	out := make([]SenderResponse, 0)
+	for _, sn := range senders {
+		if sn.ID().String() == personal.SenderID {
+			continue
+		}
+		if senderBelongs(sn.ScopeID(), p.Tenant, shops) {
+			out = append(out, senderToDTO(sn))
+		}
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) handleOwnerGetSender(w http.ResponseWriter, r *http.Request) {
+	p, _ := ownerFrom(r.Context())
+	id, err := valueobject.ParseSenderID(r.PathValue("id"))
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, "id: "+err.Error())
+		return
+	}
+	shops, err := s.ownedShops(r, p)
+	if err != nil {
+		writeErr(w, http.StatusServiceUnavailable, "shop directory unavailable")
+		return
+	}
+	sender, err := s.senders.GetSender(r.Context(), id)
+	if err != nil && !errors.Is(err, port.ErrNotFound) {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if err != nil || id.String() == personal.SenderID || !senderBelongs(sender.ScopeID(), p.Tenant, shops) {
+		writeErr(w, http.StatusNotFound, "sender not found")
+		return
+	}
+	writeJSON(w, http.StatusOK, senderToDTO(sender))
+}
+
+// handleOwnerQueue forces the tenant from the principal, checks the shop and the
+// sender against that tenant, namespaces the idempotency key, then reuses handleQueue.
+func (s *Server) handleOwnerQueue(w http.ResponseWriter, r *http.Request) {
+	p, _ := ownerFrom(r.Context())
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	var req QueueRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeErr(w, http.StatusBadRequest, "invalid json: "+err.Error())
+		return
+	}
+	shop, err := valueobject.ParseShopID(req.ShopID)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, "shop_id: "+err.Error())
+		return
+	}
+	senderID, err := valueobject.ParseSenderID(req.SenderID)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, "sender_id: "+err.Error())
+		return
+	}
+	ikey := r.Header.Get("Idempotency-Key")
+	if ikey == "" {
+		ikey = req.IdempotencyKey
+	}
+	if ikey == "" {
+		writeErr(w, http.StatusBadRequest, "Idempotency-Key header required")
+		return
+	}
+	shops, err := s.ownedShops(r, p)
+	if err != nil {
+		writeErr(w, http.StatusServiceUnavailable, "shop directory unavailable")
+		return
+	}
+	if !shops[strings.ToLower(shop.String())] {
+		writeErr(w, http.StatusNotFound, "shop not found")
+		return
+	}
+	sender, err := s.senders.GetSender(r.Context(), senderID)
+	if err != nil && !errors.Is(err, port.ErrNotFound) {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if err != nil || senderID.String() == personal.SenderID || !senderBelongs(sender.ScopeID(), p.Tenant, shops) {
+		writeErr(w, http.StatusNotFound, "sender not found")
+		return
+	}
+
+	req.TenantID = p.Tenant.String()
+	req.ShopID = shop.String()
+	req.IdempotencyKey = ""
+	req.ActorID = ""
+	if actor, perr := valueobject.ParseIdentityID(p.Identity); perr == nil {
+		req.ActorID = actor.String()
+	}
+	body, err := json.Marshal(req)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "encode: "+err.Error())
+		return
+	}
+	r.Body = io.NopCloser(bytes.NewReader(body))
+	r.Header.Set("Idempotency-Key", fmt.Sprintf("%s:%s", p.Tenant.String(), ikey))
+	s.handleQueue(w, r)
+}
+
+func (s *Server) handleOwnerShowJob(w http.ResponseWriter, r *http.Request) {
+	p, _ := ownerFrom(r.Context())
+	id, err := valueobject.ParseMessageJobID(r.PathValue("id"))
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, "id: "+err.Error())
+		return
+	}
+	job, err := s.jobs.GetJob(r.Context(), id)
+	if err != nil && !errors.Is(err, port.ErrNotFound) {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if err != nil || job.SenderID().String() == personal.SenderID ||
+		job.TenantID().String() != p.Tenant.String() {
+		writeErr(w, http.StatusNotFound, "job not found")
+		return
+	}
+	writeJSON(w, http.StatusOK, jobToDTO(job))
+}
+
+########## ./messaging/domain/aggregate/message_job.go
+package aggregate
+
+import (
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/wajahatkanju/messaging/domain/event"
+	"github.com/wajahatkanju/messaging/domain/valueobject"
+)
+
+const MaxAttempts int16 = 8
+
+// ErrFenceMismatch is returned when a caller tries to advance a job with a
+// stale claim token or after the lease has expired. The repository MUST treat
+// this as "another worker owns the job" and drop the update.
+var ErrFenceMismatch = errors.New("claim token or lease mismatch")
+
+type MessageJob struct {
+	id             valueobject.MessageJobID
+	senderID       valueobject.SenderID
+	scope          valueobject.SenderScope
+	scopeID        string
+	recipient      valueobject.PhoneNumber
+	body           valueobject.MessageBody
+	category       valueobject.MessageCategory
+	purpose        valueobject.MessagePurpose
+	idempotencyKey string
+	actorID        valueobject.IdentityID
+	tenantID       valueobject.TenantID
+	shopID         valueobject.ShopID
+	status         valueobject.MessageStatus
+	attempts       int16
+	nextAttemptAt  time.Time
+	leaseUntil     time.Time
+	expiresAt      time.Time
+	providerMsgID  string
+	lastError      string
+	claimToken     string
+	version        int
+	events         []any
+}
+
+type QueueRequest struct {
+	JobID          valueobject.MessageJobID
+	SenderID       valueobject.SenderID
+	Scope          valueobject.SenderScope
+	ScopeID        string
+	Recipient      valueobject.PhoneNumber
+	Body           valueobject.MessageBody
+	Category       valueobject.MessageCategory
+	Purpose        valueobject.MessagePurpose
+	IdempotencyKey string
+	SendAt         time.Time
+	ExpiresAt      time.Time
+	ActorID        valueobject.IdentityID
+	TenantID       valueobject.TenantID
+	ShopID         valueobject.ShopID
+	Now            time.Time
+}
+
+func Queue(req QueueRequest) (*MessageJob, error) {
+	if req.IdempotencyKey == "" {
+		return nil, fmt.Errorf("idempotency key required")
+	}
+	if req.Recipient.IsZero() {
+		return nil, fmt.Errorf("recipient required")
+	}
+	if req.Purpose.IsZero() {
+		return nil, fmt.Errorf("purpose required")
+	}
+	if req.Category == valueobject.MessageCategoryOTP && !req.ExpiresAt.After(req.Now) {
+		return nil, fmt.Errorf("otp requires future expiry")
+	}
+	if !req.SendAt.IsZero() && !req.ExpiresAt.IsZero() && !req.ExpiresAt.After(req.SendAt) {
+		return nil, fmt.Errorf("expiry must be after the scheduled send time")
+	}
+	j := &MessageJob{}
+	j.apply(event.MessageQueued{
+		JobID: req.JobID, SenderID: req.SenderID, Scope: req.Scope, ScopeID: req.ScopeID,
+		Recipient: req.Recipient, Body: req.Body, Category: req.Category, Purpose: req.Purpose,
+		IdempotencyKey: req.IdempotencyKey, SendAt: req.SendAt, ExpiresAt: req.ExpiresAt,
+		ActorID: req.ActorID, TenantID: req.TenantID, ShopID: req.ShopID,
+		OccurredAt: req.Now,
+	})
+	return j, nil
+}
+
+// MarkSendingWithClaim — preferred for the worker. Persists a claim token so
+// a stale worker cannot complete the send after lease loss.
+func (j *MessageJob) MarkSendingWithClaim(leaseFor time.Duration, claimToken string, now time.Time) error {
+	if j.status != valueobject.MessageStatusQueued {
+		return fmt.Errorf("cannot send from %q", j.status)
+	}
+	if j.attempts >= MaxAttempts {
+		return fmt.Errorf("max attempts exceeded")
+	}
+	if now.Before(j.nextAttemptAt) {
+		return fmt.Errorf("message is not due")
+	}
+	if !j.expiresAt.IsZero() && now.After(j.expiresAt) {
+		j.apply(event.MessageExpired{JobID: j.id, OccurredAt: now})
+		return nil
+	}
+	j.apply(event.MessageSending{
+		JobID: j.id, LeaseUntil: now.Add(leaseFor),
+		Attempts: j.attempts + 1, ClaimToken: claimToken, OccurredAt: now,
+	})
+	return nil
+}
+
+func (j *MessageJob) MarkSending(leaseFor time.Duration, now time.Time) error {
+	return j.MarkSendingWithClaim(leaseFor, "", now)
+}
+
+func (j *MessageJob) MarkSentWithClaim(providerMsgID, claimToken string, now time.Time) error {
+	if err := j.checkClaim(claimToken, now); err != nil {
+		return err
+	}
+	if providerMsgID == "" {
+		return fmt.Errorf("provider msg id required")
+	}
+	j.apply(event.MessageSent{JobID: j.id, ProviderMsgID: providerMsgID, OccurredAt: now})
+	return nil
+}
+
+func (j *MessageJob) MarkSent(providerMsgID string, now time.Time) error {
+	return j.MarkSentWithClaim(providerMsgID, "", now)
+}
+
+func (j *MessageJob) MarkDelivered(providerMsgID string, now time.Time) error {
+	if j.status == valueobject.MessageStatusDelivered {
+		if j.providerMsgID == providerMsgID {
+			return nil
+		}
+		return fmt.Errorf("already delivered with different provider msg id")
+	}
+	if j.status != valueobject.MessageStatusSent && j.status != valueobject.MessageStatusReconcile {
+		return fmt.Errorf("cannot deliver from %q", j.status)
+	}
+	j.apply(event.MessageDelivered{JobID: j.id, ProviderMsgID: providerMsgID, OccurredAt: now})
+	return nil
+}
+
+func (j *MessageJob) MarkFailedWithClaim(errMsg string, outcome valueobject.OutcomeClass, nextAttempt time.Time, claimToken string, now time.Time) error {
+	if err := j.checkClaim(claimToken, now); err != nil {
+		return err
+	}
+	return j.markFailedInternal(errMsg, outcome, nextAttempt, now)
+}
+
+func (j *MessageJob) MarkFailed(errMsg string, outcome valueobject.OutcomeClass, nextAttempt time.Time, now time.Time) error {
+	return j.MarkFailedWithClaim(errMsg, outcome, nextAttempt, "", now)
+}
+
+func (j *MessageJob) markFailedInternal(errMsg string, outcome valueobject.OutcomeClass, nextAttempt time.Time, now time.Time) error {
+	switch outcome {
+	case valueobject.OutcomeRejectedTransient:
+		if j.attempts >= MaxAttempts {
+			j.apply(event.MessageDeadLettered{JobID: j.id, Err: errMsg, OccurredAt: now})
+			return nil
+		}
+		j.apply(event.MessageFailed{
+			JobID: j.id, Err: errMsg, Outcome: outcome,
+			Retryable: true, NextAttemptAt: nextAttempt, OccurredAt: now,
+		})
+	case valueobject.OutcomeRejectedPermanent:
+		j.apply(event.MessageFailed{
+			JobID: j.id, Err: errMsg, Outcome: outcome,
+			Retryable: false, OccurredAt: now,
+		})
+	case valueobject.OutcomeUnknown:
+		j.apply(event.MessageReconcileStarted{JobID: j.id, Reason: errMsg, OccurredAt: now})
+	case valueobject.OutcomeManualHandoff:
+		j.apply(event.MessageAwaitingOperator{
+			JobID: j.id, HandoffRef: "manual:" + j.id.String(), OccurredAt: now,
+		})
+	default:
+		return fmt.Errorf("unsupported outcome: %q", outcome)
+	}
+	return nil
+}
+
+// MarkOperatorConfirmed — human finished manual handoff.
+func (j *MessageJob) MarkOperatorConfirmed(providerMsgID string, operatorID valueobject.IdentityID, now time.Time) error {
+	if j.status != valueobject.MessageStatusAwaitingOperator {
+		return fmt.Errorf("cannot confirm from %q", j.status)
+	}
+	if providerMsgID == "" {
+		return fmt.Errorf("provider msg id required")
+	}
+	j.apply(event.MessageOperatorConfirmed{
+		JobID: j.id, ProviderMsgID: providerMsgID, OperatorID: operatorID, OccurredAt: now,
+	})
+	return nil
+}
+
+func (j *MessageJob) ResolveReconcile(delivered, retry bool, errMsg string, nextAttempt time.Time, now time.Time) error {
+	if j.status != valueobject.MessageStatusReconcile {
+		return fmt.Errorf("cannot resolve reconcile from %q", j.status)
+	}
+	j.apply(event.MessageReconcileResolved{
+		JobID: j.id, Delivered: delivered, Retry: retry, Err: errMsg,
+		NextAttemptAt: nextAttempt, OccurredAt: now,
+	})
+	return nil
+}
+
+// MarkExpired — only queued jobs expire. Once sending/sent/reconcile, the
+// provider may already have the message; clobbering loses the receipt.
+func (j *MessageJob) MarkExpired(now time.Time) {
+	if j.status != valueobject.MessageStatusQueued {
+		return
+	}
+	j.apply(event.MessageExpired{JobID: j.id, OccurredAt: now})
+}
+
+func (j *MessageJob) RequeueAfterLeaseLost(now time.Time) {
+	if j.status != valueobject.MessageStatusSending {
+		return
+	}
+	j.apply(event.MessageReconcileStarted{
+		JobID: j.id, Reason: "lease expired; outcome unknown", OccurredAt: now,
+	})
+}
+
+func (j *MessageJob) MarkSenderBanned(reason string, now time.Time) {
+	if j.status != valueobject.MessageStatusQueued {
+		return
+	}
+	j.apply(event.MessageFailed{
+		JobID: j.id, Err: "sender banned: " + reason,
+		Outcome:   valueobject.OutcomeRejectedPermanent,
+		Retryable: false, OccurredAt: now,
+	})
+}
+
+// checkClaim enforces: must be sending; if a token is recorded, the caller's
+// token must match; lease must not have expired.
+func (j *MessageJob) checkClaim(token string, now time.Time) error {
+	if j.status != valueobject.MessageStatusSending {
+		return fmt.Errorf("not in sending state: %q", j.status)
+	}
+	if j.claimToken == "" {
+		return nil // no fence recorded (backward-compat path)
+	}
+	if token != j.claimToken {
+		return fmt.Errorf("%w: token mismatch", ErrFenceMismatch)
+	}
+	if !j.leaseUntil.IsZero() && now.After(j.leaseUntil) {
+		return fmt.Errorf("%w: lease expired at %s", ErrFenceMismatch, j.leaseUntil.Format(time.RFC3339))
+	}
+	return nil
+}
+
+func (j *MessageJob) ID() valueobject.MessageJobID          { return j.id }
+func (j *MessageJob) SenderID() valueobject.SenderID        { return j.senderID }
+func (j *MessageJob) Scope() valueobject.SenderScope        { return j.scope }
+func (j *MessageJob) ScopeID() string                       { return j.scopeID }
+func (j *MessageJob) Recipient() valueobject.PhoneNumber    { return j.recipient }
+func (j *MessageJob) Body() valueobject.MessageBody         { return j.body }
+func (j *MessageJob) Category() valueobject.MessageCategory { return j.category }
+func (j *MessageJob) Purpose() valueobject.MessagePurpose   { return j.purpose }
+func (j *MessageJob) IdempotencyKey() string                { return j.idempotencyKey }
+func (j *MessageJob) ActorID() valueobject.IdentityID       { return j.actorID }
+func (j *MessageJob) TenantID() valueobject.TenantID        { return j.tenantID }
+func (j *MessageJob) ShopID() valueobject.ShopID            { return j.shopID }
+func (j *MessageJob) Status() valueobject.MessageStatus     { return j.status }
+func (j *MessageJob) Attempts() int16                       { return j.attempts }
+func (j *MessageJob) ExpiresAt() time.Time                  { return j.expiresAt }
+func (j *MessageJob) NextAttemptAt() time.Time              { return j.nextAttemptAt }
+func (j *MessageJob) LeaseUntil() time.Time                 { return j.leaseUntil }
+func (j *MessageJob) ClaimToken() string                    { return j.claimToken }
+func (j *MessageJob) ProviderMsgID() string                 { return j.providerMsgID }
+func (j *MessageJob) LastError() string                     { return j.lastError }
+func (j *MessageJob) Version() int                          { return j.version }
+func (j *MessageJob) PullEvents() []any                     { e := j.events; j.events = nil; return e }
+
+func (j *MessageJob) Apply(e any) { j.apply(e) }
+
+func (j *MessageJob) apply(e any) {
+	switch ev := e.(type) {
+	case event.MessageQueued:
+		j.id = ev.JobID
+		j.senderID = ev.SenderID
+		j.scope = ev.Scope
+		j.scopeID = ev.ScopeID
+		j.recipient = ev.Recipient
+		j.body = ev.Body
+		j.category = ev.Category
+		j.purpose = ev.Purpose
+		j.idempotencyKey = ev.IdempotencyKey
+		j.actorID = ev.ActorID
+		j.tenantID = ev.TenantID
+		j.shopID = ev.ShopID
+		j.nextAttemptAt = ev.SendAt
+		j.expiresAt = ev.ExpiresAt
+		j.status = valueobject.MessageStatusQueued
+	case event.MessageSending:
+		j.status = valueobject.MessageStatusSending
+		j.attempts = ev.Attempts
+		j.leaseUntil = ev.LeaseUntil
+		j.claimToken = ev.ClaimToken
+	case event.MessageSent:
+		j.status = valueobject.MessageStatusSent
+		j.providerMsgID = ev.ProviderMsgID
+		j.leaseUntil = time.Time{}
+		j.claimToken = ""
+	case event.MessageDelivered:
+		j.status = valueobject.MessageStatusDelivered
+		j.providerMsgID = ev.ProviderMsgID
+		j.leaseUntil = time.Time{}
+		j.claimToken = ""
+	case event.MessageFailed:
+		j.lastError = ev.Err
+		j.nextAttemptAt = ev.NextAttemptAt
+		j.leaseUntil = time.Time{}
+		j.claimToken = ""
+		if ev.Retryable {
+			j.status = valueobject.MessageStatusQueued
+		} else {
+			j.status = valueobject.MessageStatusFailed
+		}
+	case event.MessageExpired:
+		j.status = valueobject.MessageStatusExpired
+		j.leaseUntil = time.Time{}
+		j.claimToken = ""
+	case event.MessageDeadLettered:
+		j.status = valueobject.MessageStatusDead
+		j.lastError = ev.Err
+		j.leaseUntil = time.Time{}
+		j.claimToken = ""
+	case event.MessageReconcileStarted:
+		j.status = valueobject.MessageStatusReconcile
+		j.lastError = ev.Reason
+		j.leaseUntil = time.Time{}
+		j.claimToken = ""
+	case event.MessageReconcileResolved:
+		j.lastError = ev.Err
+		j.leaseUntil = time.Time{}
+		j.claimToken = ""
+		switch {
+		case ev.Delivered:
+			j.status = valueobject.MessageStatusDelivered
+		case ev.Retry:
+			if j.attempts >= MaxAttempts {
+				j.status = valueobject.MessageStatusDead
+			} else {
+				j.status = valueobject.MessageStatusQueued
+				j.nextAttemptAt = ev.NextAttemptAt
+			}
+		default:
+			j.status = valueobject.MessageStatusDead
+		}
+	case event.MessageAwaitingOperator:
+		j.status = valueobject.MessageStatusAwaitingOperator
+		j.leaseUntil = time.Time{}
+		j.claimToken = ""
+	case event.MessageOperatorConfirmed:
+		j.status = valueobject.MessageStatusSent
+		j.providerMsgID = ev.ProviderMsgID
+		j.leaseUntil = time.Time{}
+		j.claimToken = ""
+	default:
+		return
+	}
+	j.version++
+	j.events = append(j.events, e)
+}
+
+// MessageJobState is the persistent snapshot of a MessageJob. Repos write it
+// atomically inside a single SQL transaction; HydrateMessageJob reconstructs
+// the aggregate from a SELECT. Do not use the events list across restarts —
+// the events field is cleared on Snapshot.
+type MessageJobState struct {
+	ID             valueobject.MessageJobID
+	SenderID       valueobject.SenderID
+	Scope          valueobject.SenderScope
+	ScopeID        string
+	Recipient      valueobject.PhoneNumber
+	Body           valueobject.MessageBody
+	Category       valueobject.MessageCategory
+	Purpose        valueobject.MessagePurpose
+	IdempotencyKey string
+	ActorID        valueobject.IdentityID
+	TenantID       valueobject.TenantID
+	ShopID         valueobject.ShopID
+	Status         valueobject.MessageStatus
+	Attempts       int16
+	NextAttemptAt  time.Time
+	LeaseUntil     time.Time
+	ExpiresAt      time.Time
+	ProviderMsgID  string
+	LastError      string
+	ClaimToken     string
+	Version        int
+}
+
+func (j *MessageJob) Snapshot() MessageJobState {
+	return MessageJobState{
+		ID: j.id, SenderID: j.senderID, Scope: j.scope, ScopeID: j.scopeID,
+		Recipient: j.recipient, Body: j.body, Category: j.category,
+		Purpose: j.purpose, IdempotencyKey: j.idempotencyKey,
+		ActorID: j.actorID, TenantID: j.tenantID, ShopID: j.shopID,
+		Status: j.status, Attempts: j.attempts,
+		NextAttemptAt: j.nextAttemptAt, LeaseUntil: j.leaseUntil,
+		ExpiresAt: j.expiresAt, ProviderMsgID: j.providerMsgID,
+		LastError: j.lastError, ClaimToken: j.claimToken, Version: j.version,
+	}
+}
+
+func HydrateMessageJob(s MessageJobState) *MessageJob {
+	return &MessageJob{
+		id: s.ID, senderID: s.SenderID, scope: s.Scope, scopeID: s.ScopeID,
+		recipient: s.Recipient, body: s.Body, category: s.Category,
+		purpose: s.Purpose, idempotencyKey: s.IdempotencyKey,
+		actorID: s.ActorID, tenantID: s.TenantID, shopID: s.ShopID,
+		status: s.Status, attempts: s.Attempts,
+		nextAttemptAt: s.NextAttemptAt, leaseUntil: s.LeaseUntil,
+		expiresAt: s.ExpiresAt, providerMsgID: s.ProviderMsgID,
+		lastError: s.LastError, claimToken: s.ClaimToken, version: s.Version,
+	}
+}
+
+########## ./messaging/domain/aggregate/message_job_test.go
+package aggregate_test
+
+import (
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/wajahatkanju/messaging/domain/aggregate"
+	"github.com/wajahatkanju/messaging/domain/valueobject"
+)
+
+func jobFixture(t *testing.T) (valueobject.SenderID, valueobject.PhoneNumber, time.Time) {
+	t.Helper()
+	phone, _ := valueobject.ParsePhoneNumber("+923001234567")
+	return valueobject.NewSenderID(), phone, time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
+}
+
+func newQueued(t *testing.T, cat valueobject.MessageCategory, expiresAt time.Time, now time.Time) *aggregate.MessageJob {
+	t.Helper()
+	senderID, phone, _ := jobFixture(t)
+	j, err := aggregate.Queue(aggregate.QueueRequest{
+		JobID:          valueobject.NewMessageJobID(),
+		SenderID:       senderID,
+		Scope:          valueobject.SenderScopePlatform,
+		Recipient:      phone,
+		Category:       cat,
+		Purpose:        valueobject.MessagePurposeOperational,
+		IdempotencyKey: "key-" + string(cat),
+		ExpiresAt:      expiresAt,
+		Now:            now,
+	})
+	if err != nil {
+		t.Fatalf("queue: %v", err)
+	}
+	return j
+}
+
+func TestQueue(t *testing.T) {
+	_, phone, now := jobFixture(t)
+	senderID := valueobject.NewSenderID()
+
+	for _, tc := range []struct {
+		name      string
+		category  valueobject.MessageCategory
+		purpose   valueobject.MessagePurpose
+		expiresAt time.Time
+		key       string
+		wantErr   bool
+	}{
+		{"transactional no expiry", valueobject.MessageCategoryTransactional, valueobject.MessagePurposeOperational, time.Time{}, "k1", false},
+		{"marketing no expiry", valueobject.MessageCategoryMarketing, valueobject.MessagePurposePromotion, time.Time{}, "k2", false},
+		{"otp future expiry", valueobject.MessageCategoryOTP, valueobject.MessagePurposePasswordReset, now.Add(5 * time.Minute), "k3", false},
+		{"otp past expiry", valueobject.MessageCategoryOTP, valueobject.MessagePurposePasswordReset, now.Add(-5 * time.Minute), "k4", true},
+		{"otp zero expiry", valueobject.MessageCategoryOTP, valueobject.MessagePurposePasswordReset, time.Time{}, "k5", true},
+		{"empty key", valueobject.MessageCategoryTransactional, valueobject.MessagePurposeOperational, time.Time{}, "", true},
+		{"empty purpose", valueobject.MessageCategoryTransactional, "", time.Time{}, "k6", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			j, err := aggregate.Queue(aggregate.QueueRequest{
+				JobID:          valueobject.NewMessageJobID(),
+				SenderID:       senderID,
+				Scope:          valueobject.SenderScopePlatform,
+				Recipient:      phone,
+				Category:       tc.category,
+				Purpose:        tc.purpose,
+				IdempotencyKey: tc.key,
+				ExpiresAt:      tc.expiresAt,
+				Now:            now,
+			})
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("err=%v wantErr=%v", err, tc.wantErr)
+			}
+			if !tc.wantErr {
+				if j.Status() != valueobject.MessageStatusQueued {
+					t.Errorf("status=%q", j.Status())
+				}
+				if j.Attempts() != 0 {
+					t.Errorf("attempts=%d", j.Attempts())
+				}
+				if j.Purpose() != tc.purpose {
+					t.Errorf("purpose=%q want %q", j.Purpose(), tc.purpose)
+				}
+			}
+		})
+	}
+}
+
+func TestQueue_PreservesAuditFields(t *testing.T) {
+	_, phone, now := jobFixture(t)
+	actor := valueobject.NewIdentityID()
+	tenant := valueobject.NewTenantID()
+	shop := valueobject.NewShopID()
+
+	j, err := aggregate.Queue(aggregate.QueueRequest{
+		JobID:          valueobject.NewMessageJobID(),
+		SenderID:       valueobject.NewSenderID(),
+		Scope:          valueobject.SenderScopeShop,
+		ScopeID:        shop.String(),
+		Recipient:      phone,
+		Category:       valueobject.MessageCategoryTransactional,
+		Purpose:        valueobject.MessagePurposeOrderConfirmation,
+		IdempotencyKey: "order-42",
+		ActorID:        actor,
+		TenantID:       tenant,
+		ShopID:         shop,
+		Now:            now,
+	})
+	if err != nil {
+		t.Fatalf("queue: %v", err)
+	}
+	if j.ActorID() != actor {
+		t.Errorf("actorID: %q want %q", j.ActorID(), actor)
+	}
+	if j.TenantID() != tenant {
+		t.Errorf("tenantID: %q want %q", j.TenantID(), tenant)
+	}
+	if j.ShopID() != shop {
+		t.Errorf("shopID: %q want %q", j.ShopID(), shop)
+	}
+	if j.Scope() != valueobject.SenderScopeShop {
+		t.Errorf("scope=%q", j.Scope())
+	}
+	if j.ScopeID() != shop.String() {
+		t.Errorf("scopeID=%q", j.ScopeID())
+	}
+}
+
+func TestMessageJob_MarkSending(t *testing.T) {
+	_, _, now := jobFixture(t)
+
+	t.Run("from queued", func(t *testing.T) {
+		j := newQueued(t, valueobject.MessageCategoryTransactional, time.Time{}, now)
+		if err := j.MarkSending(60*time.Second, now); err != nil {
+			t.Fatal(err)
+		}
+		if j.Status() != valueobject.MessageStatusSending {
+			t.Errorf("status=%q", j.Status())
+		}
+		if j.Attempts() != 1 {
+			t.Errorf("attempts=%d", j.Attempts())
+		}
+		if j.LeaseUntil().IsZero() {
+			t.Error("lease not set")
+		}
+	})
+
+	t.Run("from sending", func(t *testing.T) {
+		j := newQueued(t, valueobject.MessageCategoryTransactional, time.Time{}, now)
+		_ = j.MarkSending(time.Minute, now)
+		if err := j.MarkSending(time.Minute, now); err == nil {
+			t.Fatal("expected error from sending")
+		}
+	})
+
+	t.Run("expired TTL before claim", func(t *testing.T) {
+		expiry := now.Add(1 * time.Minute)
+		j := newQueued(t, valueobject.MessageCategoryOTP, expiry, now)
+		later := now.Add(2 * time.Minute)
+		if err := j.MarkSending(time.Minute, later); err != nil {
+			t.Fatalf("expected nil, got %v", err)
+		}
+		if j.Status() != valueobject.MessageStatusExpired {
+			t.Errorf("status=%q", j.Status())
+		}
+	})
+}
+
+func TestMessageJob_MarkSent(t *testing.T) {
+	_, _, now := jobFixture(t)
+
+	t.Run("from sending", func(t *testing.T) {
+		j := newQueued(t, valueobject.MessageCategoryTransactional, time.Time{}, now)
+		_ = j.MarkSending(time.Minute, now)
+		if err := j.MarkSent("m1", now); err != nil {
+			t.Fatal(err)
+		}
+		if j.Status() != valueobject.MessageStatusSent {
+			t.Errorf("status=%q", j.Status())
+		}
+		if j.ProviderMsgID() != "m1" {
+			t.Errorf("msgID=%q", j.ProviderMsgID())
+		}
+		if !j.LeaseUntil().IsZero() {
+			t.Error("lease should clear")
+		}
+	})
+
+	t.Run("empty msgID", func(t *testing.T) {
+		j := newQueued(t, valueobject.MessageCategoryTransactional, time.Time{}, now)
+		_ = j.MarkSending(time.Minute, now)
+		if err := j.MarkSent("", now); err == nil {
+			t.Fatal("expected error")
+		}
+	})
+}
+
+func TestMessageJob_MarkFailed_Transient(t *testing.T) {
+	_, _, now := jobFixture(t)
+	j := newQueued(t, valueobject.MessageCategoryTransactional, time.Time{}, now)
+	_ = j.MarkSending(time.Minute, now)
+	next := now.Add(30 * time.Second)
+	if err := j.MarkFailed("rate limited", valueobject.OutcomeRejectedTransient, next, now); err != nil {
+		t.Fatal(err)
+	}
+	if j.Status() != valueobject.MessageStatusQueued {
+		t.Errorf("status=%q", j.Status())
+	}
+	if !j.NextAttemptAt().Equal(next) {
+		t.Errorf("nextAttempt=%v want %v", j.NextAttemptAt(), next)
+	}
+}
+
+func TestMessageJob_MarkFailed_Permanent(t *testing.T) {
+	_, _, now := jobFixture(t)
+	j := newQueued(t, valueobject.MessageCategoryTransactional, time.Time{}, now)
+	_ = j.MarkSending(time.Minute, now)
+	if err := j.MarkFailed("banned", valueobject.OutcomeRejectedPermanent, time.Time{}, now); err != nil {
+		t.Fatal(err)
+	}
+	if j.Status() != valueobject.MessageStatusFailed {
+		t.Errorf("status=%q", j.Status())
+	}
+}
+
+func TestMessageJob_MarkFailed_Unknown(t *testing.T) {
+	_, _, now := jobFixture(t)
+	j := newQueued(t, valueobject.MessageCategoryTransactional, time.Time{}, now)
+	_ = j.MarkSending(time.Minute, now)
+	if err := j.MarkFailed("timeout", valueobject.OutcomeUnknown, time.Time{}, now); err != nil {
+		t.Fatal(err)
+	}
+	if j.Status() != valueobject.MessageStatusReconcile {
+		t.Errorf("status=%q", j.Status())
+	}
+	if !j.LeaseUntil().IsZero() {
+		t.Error("lease should clear")
+	}
+}
+
+func TestMessageJob_UnknownOutcomeNeverRequeues(t *testing.T) {
+	_, _, now := jobFixture(t)
+	j := newQueued(t, valueobject.MessageCategoryTransactional, time.Time{}, now)
+	_ = j.MarkSending(time.Minute, now)
+	if err := j.MarkFailed("ambiguous", valueobject.OutcomeUnknown, time.Time{}, now); err != nil {
+		t.Fatal(err)
+	}
+	if j.Status() == valueobject.MessageStatusQueued {
+		t.Fatal("unknown outcome must NOT return to queued (double-send risk)")
+	}
+	if j.Status() != valueobject.MessageStatusReconcile {
+		t.Errorf("status=%q want reconcile", j.Status())
+	}
+}
+
+// --- Manual handoff lifecycle ------------------------------------------
+
+func TestMessageJob_ManualHandoff(t *testing.T) {
+	_, _, now := jobFixture(t)
+	j := newQueued(t, valueobject.MessageCategoryTransactional, time.Time{}, now)
+	_ = j.MarkSending(time.Minute, now)
+
+	if err := j.MarkFailed("manual", valueobject.OutcomeManualHandoff, time.Time{}, now); err != nil {
+		t.Fatal(err)
+	}
+	if j.Status() != valueobject.MessageStatusAwaitingOperator {
+		t.Fatalf("status=%q want awaiting_operator", j.Status())
+	}
+	if j.Status().IsTerminal() {
+		t.Error("awaiting_operator must NOT be terminal")
+	}
+	if !j.LeaseUntil().IsZero() {
+		t.Error("lease should clear on handoff")
+	}
+
+	operator := valueobject.NewIdentityID()
+	if err := j.MarkOperatorConfirmed("manual:20261120T1200", operator, now.Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if j.Status() != valueobject.MessageStatusSent {
+		t.Errorf("status=%q want sent", j.Status())
+	}
+	if j.ProviderMsgID() != "manual:20261120T1200" {
+		t.Errorf("msgID=%q", j.ProviderMsgID())
+	}
+}
+
+func TestMessageJob_ManualHandoff_WrongState(t *testing.T) {
+	_, _, now := jobFixture(t)
+	j := newQueued(t, valueobject.MessageCategoryTransactional, time.Time{}, now)
+	operator := valueobject.NewIdentityID()
+	if err := j.MarkOperatorConfirmed("manual:x", operator, now); err == nil {
+		t.Fatal("expected error from queued")
+	}
+}
+
+// --- Claim-token fencing -----------------------------------------------
+
+func TestMessageJob_ClaimFencing(t *testing.T) {
+	_, _, now := jobFixture(t)
+
+	t.Run("wrong token rejected", func(t *testing.T) {
+		j := newQueued(t, valueobject.MessageCategoryTransactional, time.Time{}, now)
+		if err := j.MarkSendingWithClaim(time.Minute, "token-A", now); err != nil {
+			t.Fatal(err)
+		}
+		err := j.MarkSentWithClaim("m1", "token-B", now)
+		if !errors.Is(err, aggregate.ErrFenceMismatch) {
+			t.Fatalf("err=%v want ErrFenceMismatch", err)
+		}
+		if j.Status() != valueobject.MessageStatusSending {
+			t.Errorf("state must not change on fence rejection; got %q", j.Status())
+		}
+	})
+
+	t.Run("correct token accepted", func(t *testing.T) {
+		j := newQueued(t, valueobject.MessageCategoryTransactional, time.Time{}, now)
+		if err := j.MarkSendingWithClaim(time.Minute, "token-A", now); err != nil {
+			t.Fatal(err)
+		}
+		if err := j.MarkSentWithClaim("m1", "token-A", now); err != nil {
+			t.Fatal(err)
+		}
+		if j.Status() != valueobject.MessageStatusSent {
+			t.Errorf("status=%q", j.Status())
+		}
+	})
+
+	t.Run("lease expiry rejected even with correct token", func(t *testing.T) {
+		j := newQueued(t, valueobject.MessageCategoryTransactional, time.Time{}, now)
+		if err := j.MarkSendingWithClaim(time.Minute, "token-A", now); err != nil {
+			t.Fatal(err)
+		}
+		later := now.Add(2 * time.Minute) // past 1-minute lease
+		err := j.MarkSentWithClaim("m1", "token-A", later)
+		if !errors.Is(err, aggregate.ErrFenceMismatch) {
+			t.Fatalf("err=%v want ErrFenceMismatch", err)
+		}
+	})
+
+	t.Run("legacy tokenless path still works", func(t *testing.T) {
+		j := newQueued(t, valueobject.MessageCategoryTransactional, time.Time{}, now)
+		_ = j.MarkSending(time.Minute, now) // no claim token
+		if err := j.MarkSent("m1", now); err != nil {
+			t.Fatalf("legacy path should not fence: %v", err)
+		}
+	})
+}
+
+// --- Reconcile + expiry regression tests --------------------------------
+
+func TestMessageJob_ResolveReconcile_Delivered(t *testing.T) {
+	_, _, now := jobFixture(t)
+	j := newQueued(t, valueobject.MessageCategoryTransactional, time.Time{}, now)
+	_ = j.MarkSending(time.Minute, now)
+	_ = j.MarkFailed("timeout", valueobject.OutcomeUnknown, time.Time{}, now)
+	if err := j.ResolveReconcile(true, false, "", time.Time{}, now); err != nil {
+		t.Fatal(err)
+	}
+	if j.Status() != valueobject.MessageStatusDelivered {
+		t.Errorf("status=%q", j.Status())
+	}
+}
+
+func TestMessageJob_ResolveReconcile_NoRetry(t *testing.T) {
+	_, _, now := jobFixture(t)
+	j := newQueued(t, valueobject.MessageCategoryTransactional, time.Time{}, now)
+	_ = j.MarkSending(time.Minute, now)
+	_ = j.MarkFailed("timeout", valueobject.OutcomeUnknown, time.Time{}, now)
+	if err := j.ResolveReconcile(false, false, "receipt policy", time.Time{}, now); err != nil {
+		t.Fatal(err)
+	}
+	if j.Status() != valueobject.MessageStatusDead {
+		t.Errorf("status=%q", j.Status())
+	}
+}
+
+func TestMessageJob_MarkExpired(t *testing.T) {
+	_, _, now := jobFixture(t)
+
+	t.Run("from queued", func(t *testing.T) {
+		j := newQueued(t, valueobject.MessageCategoryTransactional, time.Time{}, now)
+		j.MarkExpired(now)
+		if j.Status() != valueobject.MessageStatusExpired {
+			t.Errorf("status=%q", j.Status())
+		}
+	})
+
+	t.Run("from sent no-op", func(t *testing.T) {
+		j := newQueued(t, valueobject.MessageCategoryTransactional, time.Time{}, now)
+		_ = j.MarkSending(time.Minute, now)
+		_ = j.MarkSent("m1", now)
+		v := j.Version()
+		j.MarkExpired(now)
+		if j.Version() != v {
+			t.Error("should be no-op from sent")
+		}
+	})
+
+	t.Run("from awaiting_operator no-op", func(t *testing.T) {
+		j := newQueued(t, valueobject.MessageCategoryTransactional, time.Time{}, now)
+		_ = j.MarkSending(time.Minute, now)
+		_ = j.MarkFailed("manual", valueobject.OutcomeManualHandoff, time.Time{}, now)
+		v := j.Version()
+		j.MarkExpired(now)
+		if j.Version() != v {
+			t.Error("should be no-op from awaiting_operator")
+		}
+	})
+}
+
+func TestMessageJob_MarkSenderBanned(t *testing.T) {
+	_, _, now := jobFixture(t)
+	j := newQueued(t, valueobject.MessageCategoryTransactional, time.Time{}, now)
+	j.MarkSenderBanned("whatsapp ban", now)
+	if j.Status() != valueobject.MessageStatusFailed {
+		t.Errorf("status=%q", j.Status())
+	}
+	if !strings.Contains(j.LastError(), "sender banned") {
+		t.Errorf("lastError=%q", j.LastError())
+	}
+}
+
+func TestMessageJob_RequeueAfterLeaseLost(t *testing.T) {
+	_, _, now := jobFixture(t)
+	j := newQueued(t, valueobject.MessageCategoryTransactional, time.Time{}, now)
+	_ = j.MarkSending(time.Minute, now)
+	j.RequeueAfterLeaseLost(now.Add(2 * time.Minute))
+	if j.Status() != valueobject.MessageStatusReconcile {
+		t.Errorf("status=%q want reconcile", j.Status())
+	}
+}
+
+func TestMessageJob_ReplayFromEvents(t *testing.T) {
+	_, _, now := jobFixture(t)
+	original := newQueued(t, valueobject.MessageCategoryTransactional, time.Time{}, now)
+	_ = original.MarkSendingWithClaim(time.Minute, "t1", now)
+	_ = original.MarkFailedWithClaim("timeout", valueobject.OutcomeUnknown, time.Time{}, "t1", now)
+	_ = original.ResolveReconcile(true, false, "", time.Time{}, now)
+	events := original.PullEvents()
+
+	replayed := &aggregate.MessageJob{}
+	for _, e := range events {
+		replayed.Apply(e)
+	}
+
+	if replayed.Status() != original.Status() {
+		t.Errorf("status: %q vs %q", replayed.Status(), original.Status())
+	}
+	if replayed.Attempts() != original.Attempts() {
+		t.Errorf("attempts: %d vs %d", replayed.Attempts(), original.Attempts())
+	}
+	if replayed.Purpose() != original.Purpose() {
+		t.Errorf("purpose: %q vs %q", replayed.Purpose(), original.Purpose())
+	}
+	if replayed.ActorID() != original.ActorID() {
+		t.Errorf("actor mismatch")
+	}
+	if replayed.Version() != original.Version() {
+		t.Errorf("version: %d vs %d", replayed.Version(), original.Version())
+	}
+}
+
+########## ./messaging/domain/event/message_events.go
+package event
+
+import (
+	"time"
+
+	"github.com/wajahatkanju/messaging/domain/valueobject"
+)
+
+type MessageQueued struct {
+	JobID          valueobject.MessageJobID
+	SenderID       valueobject.SenderID
+	Scope          valueobject.SenderScope
+	ScopeID        string
+	Recipient      valueobject.PhoneNumber
+	Body           valueobject.MessageBody // TODO: replace with encrypted body_ref
+	Category       valueobject.MessageCategory
+	Purpose        valueobject.MessagePurpose
+	IdempotencyKey string
+	SendAt         time.Time `json:",omitzero"`
+	ExpiresAt      time.Time
+	ActorID        valueobject.IdentityID
+	TenantID       valueobject.TenantID
+	ShopID         valueobject.ShopID
+	OccurredAt     time.Time
+}
+
+type MessageSending struct {
+	JobID      valueobject.MessageJobID
+	LeaseUntil time.Time
+	Attempts   int16
+	ClaimToken string
+	OccurredAt time.Time
+}
+
+type MessageSent struct {
+	JobID         valueobject.MessageJobID
+	ProviderMsgID string
+	OccurredAt    time.Time
+}
+
+type MessageDelivered struct {
+	JobID         valueobject.MessageJobID
+	ProviderMsgID string
+	OccurredAt    time.Time
+}
+
+type MessageFailed struct {
+	JobID         valueobject.MessageJobID
+	Err           string
+	Outcome       valueobject.OutcomeClass
+	Retryable     bool
+	NextAttemptAt time.Time
+	OccurredAt    time.Time
+}
+
+type MessageExpired struct {
+	JobID      valueobject.MessageJobID
+	OccurredAt time.Time
+}
+
+type MessageDeadLettered struct {
+	JobID      valueobject.MessageJobID
+	Err        string
+	OccurredAt time.Time
+}
+
+// ReconcileStarted — entered from sending when provider outcome is unknown.
+type MessageReconcileStarted struct {
+	JobID      valueobject.MessageJobID
+	Reason     string
+	OccurredAt time.Time
+}
+
+type MessageReconcileResolved struct {
+	JobID         valueobject.MessageJobID
+	Delivered     bool
+	Retry         bool
+	Err           string
+	NextAttemptAt time.Time
+	OccurredAt    time.Time
+}
+
+// MessageAwaitingOperator — manual handoff: text generated, no WhatsApp send
+// yet. Operator must confirm (or abandon) before this resolves.
+type MessageAwaitingOperator struct {
+	JobID      valueobject.MessageJobID
+	HandoffRef string
+	OccurredAt time.Time
+}
+
+// MessageOperatorConfirmed — human confirms they sent via their own WhatsApp.
+type MessageOperatorConfirmed struct {
+	JobID         valueobject.MessageJobID
+	ProviderMsgID string
+	OperatorID    valueobject.IdentityID
+	OccurredAt    time.Time
+}
+
+########## ./platform/domain/repository/tenant_repository.go
+package repository
+
+import (
+	"context"
+
+	"github.com/wajahatkanju/platform/domain/aggregate"
+	"github.com/wajahatkanju/platform/domain/event"
+	"github.com/wajahatkanju/platform/domain/valueobject"
+)
+
+type TenantRepository interface {
+	Create(ctx context.Context, tenant *aggregate.Tenant, events []event.Event) error
+	Update(ctx context.Context, tenant *aggregate.Tenant, events []event.Event) error
+	FindByID(ctx context.Context, id valueobject.TenantID) (*aggregate.Tenant, error)
+	ExistsByName(ctx context.Context, name valueobject.DisplayName) (bool, error)
+}
+
+########## ./platform/infrastructure/persistence/postgres/tenant_repository.go
+package postgres
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/wajahatkanju/platform/domain/aggregate"
+	"github.com/wajahatkanju/platform/domain/entity"
+	"github.com/wajahatkanju/platform/domain/event"
+	"github.com/wajahatkanju/platform/domain/repository"
+	"github.com/wajahatkanju/platform/domain/valueobject"
+)
+
+type TenantRepository struct {
+	pool *pgxpool.Pool
+}
+
+func NewTenantRepository(pool *pgxpool.Pool) *TenantRepository {
+	return &TenantRepository{pool: pool}
+}
+
+func (r *TenantRepository) Create(ctx context.Context, t *aggregate.Tenant, events []event.Event) error {
+	ex := executorFrom(ctx, r.pool)
+	_, err := ex.Exec(ctx,
+		`INSERT INTO tenants (id, display_name, status, created_at, updated_at, version)
+		 VALUES ($1, $2, $3, $4, $5, 0)`,
+		t.ID().String(), t.DisplayName().String(), string(t.Status()), t.CreatedAt(), t.UpdatedAt(),
+	)
+	if err != nil {
+		if isUniqueViolation(err) {
+			return repository.ErrConflict
+		}
+		return err
+	}
+	for _, s := range t.Shops() {
+		if _, err := ex.Exec(ctx,
+			`INSERT INTO shops (id, tenant_id, name, status, created_at, updated_at)
+			 VALUES ($1, $2, $3, $4, $5, $6)`,
+			s.ID().String(), t.ID().String(), s.Name().String(), string(s.Status()), s.CreatedAt(), s.UpdatedAt(),
+		); err != nil {
+			return err
+		}
+	}
+	return writeOutbox(ctx, ex, events)
+}
+
+func (r *TenantRepository) Update(ctx context.Context, t *aggregate.Tenant, events []event.Event) error {
+	ex := executorFrom(ctx, r.pool)
+	loaded := t.Version()
+	tag, err := ex.Exec(ctx,
+		`UPDATE tenants SET display_name = $1, status = $2, updated_at = $3, version = version + 1
+		 WHERE id = $4 AND version = $5`,
+		t.DisplayName().String(), string(t.Status()), t.UpdatedAt(), t.ID().String(), loaded,
+	)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return repository.ErrStaleVersion
+	}
+	// Shops are sub-entities of Tenant; the domain never removes a shop
+	// (it only deactivates), so a straight upsert is correct.
+	for _, s := range t.Shops() {
+		if _, err := ex.Exec(ctx,
+			`INSERT INTO shops (id, tenant_id, name, status, created_at, updated_at)
+			 VALUES ($1, $2, $3, $4, $5, $6)
+			 ON CONFLICT (id) DO UPDATE
+			 SET name = EXCLUDED.name, status = EXCLUDED.status, updated_at = EXCLUDED.updated_at`,
+			s.ID().String(), t.ID().String(), s.Name().String(), string(s.Status()), s.CreatedAt(), s.UpdatedAt(),
+		); err != nil {
+			return err
+		}
+	}
+	t.IncrementVersion()
+	return writeOutbox(ctx, ex, events)
+}
+
+func (r *TenantRepository) FindByID(ctx context.Context, id valueobject.TenantID) (*aggregate.Tenant, error) {
+	ex := executorFrom(ctx, r.pool)
+	row := ex.QueryRow(ctx,
+		`SELECT id, display_name, status, created_at, updated_at, version FROM tenants WHERE id = $1`,
+		id.String(),
+	)
+	var (
+		rawID, displayName, status string
+		createdAt, updatedAt       time.Time
+		version                    int
+	)
+	if err := row.Scan(&rawID, &displayName, &status, &createdAt, &updatedAt, &version); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, repository.ErrNotFound
+		}
+		return nil, err
+	}
+	parsedID, _ := valueobject.ParseTenantID(rawID)
+	parsedName, _ := valueobject.ParseDisplayName(displayName)
+	parsedStatus, _ := valueobject.ParseTenantStatus(status)
+	shops, err := r.loadShops(ctx, ex, parsedID)
+	if err != nil {
+		return nil, err
+	}
+	return aggregate.RehydrateTenant(parsedID, parsedName, parsedStatus, shops, createdAt, updatedAt, version), nil
+}
+
+func (r *TenantRepository) loadShops(ctx context.Context, ex executor, tenantID valueobject.TenantID) ([]*entity.Shop, error) {
+	rows, err := ex.Query(ctx,
+		`SELECT id, tenant_id, name, status, created_at, updated_at FROM shops WHERE tenant_id = $1 ORDER BY created_at`,
+		tenantID.String(),
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*entity.Shop
+	for rows.Next() {
+		var (
+			rawID, rawTenantID, rawName, rawStatus string
+			createdAt, updatedAt                   time.Time
+		)
+		if err := rows.Scan(&rawID, &rawTenantID, &rawName, &rawStatus, &createdAt, &updatedAt); err != nil {
+			return nil, err
+		}
+		sid, _ := valueobject.ParseShopID(rawID)
+		tid, _ := valueobject.ParseTenantID(rawTenantID)
+		name, _ := valueobject.ParseDisplayName(rawName)
+		out = append(out, entity.RehydrateShop(sid, tid, name, valueobject.ShopStatus(rawStatus), createdAt, updatedAt))
+	}
+	return out, rows.Err()
+}
+
+func (r *TenantRepository) ExistsByName(ctx context.Context, name valueobject.DisplayName) (bool, error) {
+	ex := executorFrom(ctx, r.pool)
+	var exists bool
+	err := ex.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM tenants WHERE display_name = $1)`, name.String()).Scan(&exists)
+	return exists, err
+}
+
+########## ./messaging/cmd/messagingapi/main.go
+// Command messagingapi serves the messaging queue over HTTP.
+//
+//	export DATABASE_URL=postgres://...
+//	export API_KEYS=key1,key2
+//	messagingapi --addr 127.0.0.1:8080
+//
+// Endpoints:
+//
+//	GET  /healthz              (unauthenticated)
+//	GET  /metrics              (authenticated)
+//	POST /v1/senders           create a sender
+//	GET  /v1/senders           list senders
+//	GET  /v1/senders/{id}      get sender
+//	POST /v1/messages          queue a message (Idempotency-Key required)
+//	GET  /v1/messages/{id}     get job status
+//
+// Owner surface (off unless MESSAGING_OWNER_EDGE_KEY, MESSAGING_OWNER_PLATFORM_URL
+// and MESSAGING_OWNER_DIRECTORY_KEY are set; reachable only through the edge):
+//
+//	GET  /v1/owner/senders, GET /v1/owner/senders/{id}
+//	POST /v1/owner/messages, GET /v1/owner/messages/{id}
+//
+// The worker is a separate process. Run `messagingadmin worker` alongside this
+// server to dispatch queued jobs.
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"log"
+	"net/http"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/wajahatkanju/messaging/application/api"
+	"github.com/wajahatkanju/messaging/infrastructure/adapters/metacloud"
+	"github.com/wajahatkanju/messaging/infrastructure/adapters/platform"
+	"github.com/wajahatkanju/messaging/infrastructure/adapters/postgres"
+)
+
+func main() {
+	addr := flag.String("addr", "127.0.0.1:8080", "listen address")
+	ratePerSec := flag.Float64("rate", 50, "requests per second per API key")
+	burst := flag.Float64("burst", 100, "burst capacity per API key")
+	flag.Parse()
+
+	dsn := os.Getenv("DATABASE_URL")
+	if dsn == "" {
+		log.Fatal("DATABASE_URL required")
+	}
+	keys := parseKeys(os.Getenv("API_KEYS"))
+	if len(keys) == 0 {
+		log.Fatal("API_KEYS required (comma-separated)")
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	repo, err := postgres.New(ctx, dsn)
+	if err != nil {
+		log.Fatalf("open repo: %v", err)
+	}
+	defer repo.Close()
+
+	srv := api.NewServer(repo, repo)
+	shopNotificationKey := os.Getenv("MESSAGING_SHOP_NOTIFICATIONS_API_KEY")
+	managementKey := os.Getenv("MESSAGING_TENANT_NOTIFICATION_KEY")
+	meta, err := metacloud.Load(os.Getenv("MESSAGING_META_CLOUD_CONFIG_FILE"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	authority, err := platform.NewTenantNotificationAuthority(os.Getenv("MESSAGING_NOTIFICATION_AUTHORITY_URL"),
+		os.Getenv("MESSAGING_NOTIFICATION_AUTHORITY_KEY"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := srv.ConfigureTenantNotificationSettings(managementKey,
+		repo, authority, append(append([]string(nil), keys...), shopNotificationKey)); err != nil {
+		log.Fatalf("tenant notification settings: %v", err)
+	}
+	if err := srv.ConfigureShopNotifications(shopNotificationKey,
+		os.Getenv("MESSAGING_SHOP_NOTIFICATION_ROUTES"), keys); err != nil {
+		log.Fatalf("shop notifications: %v", err)
+	}
+	if err := configureOwnerSurface(srv); err != nil {
+		log.Fatalf("owner surface: %v", err)
+	}
+	if meta != nil {
+		srv.SetTenantNotificationVerifier(meta)
+	}
+	handler := srv.Handler(api.NewAuthMiddleware(keys), api.NewRateLimiter(*ratePerSec, *burst))
+	if meta != nil {
+		root := http.NewServeMux()
+		root.Handle(metacloud.WebhookPath, meta.Webhook(repo))
+		root.Handle("/", handler)
+		handler = root
+	}
+
+	httpSrv := &http.Server{
+		Addr:         *addr,
+		Handler:      handler,
+		ReadTimeout:  15 * time.Second,
+		WriteTimeout: 30 * time.Second,
+		IdleTimeout:  60 * time.Second,
+	}
+
+	go func() {
+		log.Printf("listening on %s (keys=%d rate=%.1f/s burst=%.0f)", *addr, len(keys), *ratePerSec, *burst)
+		if err := httpSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Fatalf("listen: %v", err)
+		}
+	}()
+
+	<-ctx.Done()
+	log.Printf("shutting down...")
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := httpSrv.Shutdown(shutdownCtx); err != nil {
+		log.Printf("shutdown: %v", err)
+	}
+}
+
+// configureOwnerSurface turns on /v1/owner/* only when its three settings are
+// present and valid. All three empty means off; anything partial or invalid is
+// a startup error so a half-configured surface can never run.
+func configureOwnerSurface(srv *api.Server) error {
+	edgeKey := os.Getenv("MESSAGING_OWNER_EDGE_KEY")
+	base := os.Getenv("MESSAGING_OWNER_PLATFORM_URL")
+	dirKey := os.Getenv("MESSAGING_OWNER_DIRECTORY_KEY")
+	if edgeKey == "" && base == "" && dirKey == "" {
+		return nil
+	}
+	dir, err := platform.NewShopDirectory(base, dirKey)
+	if err != nil {
+		return err
+	}
+	if err := srv.ConfigureOwnerSurface(edgeKey, dir); err != nil {
+		return err
+	}
+	log.Printf("owner surface enabled")
+	return nil
+}
+
+func parseKeys(s string) []string {
+	parts := strings.Split(s, ",")
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		p = strings.TrimSpace(p)
+		if p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+########## ./platform/cmd/platformd/main.go
+package main
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/wajahatkanju/platform/application/command"
+	"github.com/wajahatkanju/platform/application/port"
+	"github.com/wajahatkanju/platform/application/query"
+	"github.com/wajahatkanju/platform/domain/service"
+	"github.com/wajahatkanju/platform/infrastructure/adapters/iam"
+	"github.com/wajahatkanju/platform/infrastructure/adapters/messaging"
+	syncAdapter "github.com/wajahatkanju/platform/infrastructure/adapters/sync"
+	"github.com/wajahatkanju/platform/infrastructure/persistence/postgres"
+	transporthttp "github.com/wajahatkanju/platform/infrastructure/transport/http"
+	"github.com/wajahatkanju/platform/internal/config"
+)
+
+func main() {
+	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	slog.SetDefault(logger)
+
+	cfg, err := config.Load()
+	if err != nil {
+		logger.Error("config", "err", err)
+		os.Exit(1)
+	}
+
+	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer cancel()
+
+	startupCtx, startupCancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer startupCancel()
+
+	pool, err := postgres.NewPool(startupCtx, postgres.Config{
+		URL:            cfg.DatabaseURL,
+		MaxConns:       cfg.DatabaseMaxConns,
+		ConnectRetries: cfg.DatabaseConnectRetries,
+	})
+	if err != nil {
+		logger.Error("connect", "err", err)
+		os.Exit(1)
+	}
+	defer pool.Close()
+
+	// Migrations are idempotent. Running them at start makes deploys a
+	// single binary + single env change.
+	if err := postgres.Migrate(startupCtx, pool); err != nil {
+		logger.Error("migrate", "err", err)
+		os.Exit(1)
+	}
+
+	uow := postgres.NewUnitOfWork(pool)
+	tenantRepo := postgres.NewTenantRepository(pool)
+	invRepo := postgres.NewInvitationRepository(pool)
+	resetRepo := postgres.NewAccountResetRepository(pool)
+	instRepo := postgres.NewInstallationRepository(pool)
+	entRepo := postgres.NewEntitlementRepository(pool)
+	opRepo := postgres.NewOperationRepository(pool)
+	auditRepo := postgres.NewAuditRepository(pool)
+
+	authorizer := port.DefaultAuthorizer{}
+	clock := port.RealClock{}
+
+	iamClient := iam.NewClient(cfg.IAMBaseURL, cfg.IAMAPIKey)
+	syncClient := syncAdapter.NewClient(cfg.SyncBaseURL, cfg.SyncAPIKey)
+	msgClient := messaging.NewClient(cfg.MessagingBaseURL, cfg.MessagingAPIKey)
+
+	provisionTenant := &command.ProvisionTenantHandler{
+		Tenants: tenantRepo, Operations: opRepo, Audit: auditRepo,
+		Authorizer: authorizer, UoW: uow, Clock: clock,
+	}
+	inviteOwner := &command.InviteOwnerHandler{
+		Tenants: tenantRepo, Invitations: invRepo, Operations: opRepo, Audit: auditRepo,
+		Authorizer: authorizer, UoW: uow, Messaging: msgClient,
+		ExpiryPolicy: service.DefaultExpiryPolicy{}, Clock: clock,
+		SetupSecret: cfg.SetupSecret, SetupURLBase: cfg.SetupURLBase,
+		SenderID: cfg.MessagingSenderID, Category: cfg.MessagingCategory,
+	}
+	redeemInvitation := &command.RedeemInvitationHandler{
+		Tenants: tenantRepo, Invitations: invRepo, Operations: opRepo, Audit: auditRepo,
+		UoW: uow, IAM: iamClient, Clock: clock,
+		SetupSecret: cfg.SetupSecret,
+	}
+	registerInstallation := &command.RegisterInstallationHandler{
+		Tenants: tenantRepo, Installations: instRepo, Audit: auditRepo,
+		Clock: clock, LinkTTL: 30 * time.Minute,
+	}
+	initiateAccountReset := &command.InitiateAccountResetHandler{
+		Tenants: tenantRepo, Invitations: invRepo, Resets: resetRepo,
+		Operations: opRepo, Messaging: msgClient, Audit: auditRepo,
+		UoW: uow, Clock: clock, SetupSecret: cfg.SetupSecret,
+		SenderID: cfg.MessagingSenderID, Category: cfg.MessagingCategory,
+	}
+	confirmAccountReset := &command.ConfirmAccountResetHandler{
+		Resets: resetRepo, Tenants: tenantRepo, Invitations: invRepo,
+		Operations: opRepo, IAM: iamClient, Audit: auditRepo,
+		UoW: uow, Clock: clock, SetupSecret: cfg.SetupSecret,
+	}
+	approveInstallation := &command.ApproveInstallationHandler{
+		Tenants: tenantRepo, Installations: instRepo, Operations: opRepo, Audit: auditRepo,
+		Authorizer: authorizer, UoW: uow, Clock: clock,
+	}
+	claimInstallation := &command.ClaimInstallationHandler{
+		Tenants: tenantRepo, Installations: instRepo, Operations: opRepo, Audit: auditRepo,
+		Sync: syncClient, UoW: uow, Clock: clock,
+	}
+	requestRevocation := &command.RequestRevocationHandler{
+		Installations: instRepo, Operations: opRepo, Audit: auditRepo,
+		Authorizer: authorizer, UoW: uow, Sync: syncClient, Clock: clock,
+	}
+	getTenant := &query.GetTenantHandler{Tenants: tenantRepo, Authorizer: authorizer}
+	getTenantByPhone := &query.GetTenantByPhoneHandler{Invitations: invRepo}
+	getOperation := &query.GetOperationHandler{Operations: opRepo, Authorizer: authorizer}
+
+	srv := transporthttp.NewServer(transporthttp.Config{
+		Logger:               logger,
+		PrincipalExtractor:   transporthttp.HeaderPrincipalExtractor{},
+		ReadyChecker:         pool.Ping,
+		ProvisionTenant:      provisionTenant,
+		PublicRegistration:   postgres.PublicRegistration{UoW: uow},
+		InviteOwner:          inviteOwner,
+		Invitations:          invRepo,
+		RedeemInvitation:     redeemInvitation,
+		InitiateAccountReset: initiateAccountReset,
+		ConfirmAccountReset:  confirmAccountReset,
+		InvitationSetup: &command.InvitationSetupHandler{
+			Invitations: invRepo, Tenants: tenantRepo, Clock: clock, Messaging: msgClient, SetupSecret: cfg.SetupSecret, SenderID: cfg.MessagingSenderID,
+		},
+		InvitationSetupKey:   cfg.IAMAPIKey,
+		ApproveInstallation:  approveInstallation,
+		RegisterInstallation: registerInstallation,
+		ClaimInstallation:    claimInstallation,
+		RequestRevocation:    requestRevocation,
+		GetTenant:            getTenant,
+		GetTenantByPhone:     getTenantByPhone,
+		GetOperation:         getOperation,
+	})
+	srv.RegisterMonitorAccess(query.MonitorAccessHandler{Tenants: tenantRepo, Authorizer: authorizer})
+	srv.RegisterOwnerShops(command.AddShopHandler{Tenants: tenantRepo, Audit: auditRepo, UoW: uow, Clock: clock}, instRepo)
+	var pairing port.WhatsAppPairing
+	if base, key := os.Getenv("PLATFORM_WHATSAPP_PAIRING_URL"), os.Getenv("PLATFORM_WHATSAPP_PAIRING_KEY"); base != "" || key != "" {
+		client, err := messaging.NewWhatsAppPairing(base, key)
+		if err != nil || len(os.Getenv("PLATFORM_NOTIFICATION_AUTHORITY_KEY")) < 32 ||
+			len(os.Getenv("PLATFORM_MESSAGING_TENANT_NOTIFICATION_KEY")) < 32 {
+			logger.Error("WhatsApp pairing configuration requires pairing, authority and management credentials", "err", err)
+			os.Exit(1)
+		}
+		pairing = client
+	}
+	if key := os.Getenv("PLATFORM_MESSAGING_TENANT_NOTIFICATION_KEY"); len(key) >= 32 {
+		srv.RegisterTenantNotifications(messaging.NewTenantNotifications(cfg.MessagingBaseURL, key),
+			tenantRepo, iamClient, os.Getenv("PLATFORM_NOTIFICATION_AUTHORITY_KEY"), pairing)
+	}
+	if key := os.Getenv("PLATFORM_MESSAGING_SHOP_DIRECTORY_KEY"); key != "" {
+		if len(key) < 32 {
+			logger.Error("PLATFORM_MESSAGING_SHOP_DIRECTORY_KEY must be at least 32 characters")
+			os.Exit(1)
+		}
+		srv.RegisterShopDirectory(tenantRepo, key)
+	}
+	srv.RegisterInstallationClaimCodes(&command.InstallationClaimCodeHandler{
+		Codes: postgres.NewInstallationClaimCodes(pool), Tenants: tenantRepo,
+		Installations: instRepo, Audit: auditRepo, UoW: uow, Clock: clock,
+	})
+
+	httpSrv := srv.HTTPServer(cfg.HTTPAddr, cfg.HTTPReadTimeout, cfg.HTTPIdleTimeout)
+
+	go func() {
+		logger.Info("http listening", "addr", cfg.HTTPAddr)
+
+		if err := httpSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			logger.Error("http serve", "err", err)
+			cancel()
+		}
+	}()
+
+	<-ctx.Done()
+	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer shutdownCancel()
+	_ = httpSrv.Shutdown(shutdownCtx)
+	logger.Info("shutdown complete")
+	_ = entRepo
+}

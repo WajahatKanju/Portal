@@ -1,12 +1,12 @@
 import type { RequestHandler } from './$types';
 import { getEdgeUrl } from '../../../../../lib/iam/runtime';
 import { createManagementClient } from '../../../../../lib/shop/management';
-import { apiJson } from '../../../../../lib/shop/server-access';
+import { apiJson, requireOwnerMfa } from '../../../../../lib/shop/server-access';
 
 /** Staff for this shop. `available: false` means this deployment has no management route yet. */
 export const GET: RequestHandler = async (event) => {
-	const owner = event.locals.owner;
-	if (!owner) return apiJson({ error: { code: 'unauthorized', message: 'Sign in again.' } }, 401);
+	const refused = requireOwnerMfa(event.locals.owner);
+	if (refused) return refused;
 
 	const result = await createManagementClient({
 		baseUrl: getEdgeUrl(),

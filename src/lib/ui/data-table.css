@@ -1,0 +1,19 @@
+/* Shared by the read-only shop views. Uses the portal's existing tokens. */
+.dt-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 12px; }
+.dt-toolbar .input { flex: 1 1 14rem; min-height: 38px; }
+.dt-toolbar label.check { display: inline-flex; align-items: center; gap: 6px; }
+.dt-scroll { overflow-x: auto; }
+.data-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+.data-table th,
+.data-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border-subtle); vertical-align: middle; }
+.data-table thead th { font-weight: 600; white-space: nowrap; }
+.data-table tbody th { font-weight: 500; }
+.data-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.data-table tbody tr:hover { background: var(--alt); }
+.dt-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 12px; margin-bottom: 12px; }
+.dt-stats > div { padding: 12px 14px; border-radius: var(--r-control); background: var(--alt); border: 1px solid var(--border-subtle); }
+.dt-stats dt { font-size: 0.8rem; opacity: 0.7; margin: 0 0 4px; }
+.dt-stats dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.dt-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 16px; margin: 0; }
+.dt-facts dt { font-size: 0.8rem; opacity: 0.7; margin: 0 0 4px; }
+.dt-facts dd { margin: 0; font-weight: 500; }
