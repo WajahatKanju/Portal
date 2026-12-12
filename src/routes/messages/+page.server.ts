@@ -1,40 +1,47 @@
-import type { PageServerLoad, Actions } from './$types';
 import { fail } from '@sveltejs/kit';
-import { listSenders, queueMessage } from '../../lib/shop/messaging';
 import { getEdgeUrl } from '../../lib/iam/runtime';
+import { loadShopList } from '../../lib/shop/list';
+import { listSenders, queueMessage, showMessage } from '../../lib/shop/messaging';
+import type { Actions, PageServerLoad } from './$types';
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const field = (form: FormData, name: string): string => {
+	const value = form.get(name);
+	return typeof value === 'string' ? value.trim() : '';
+};
 
 export const load: PageServerLoad = async ({ locals, request }) => {
-	const owner = locals.owner;
-	if (!owner) return { senders: [] };
-
+	const sendKey: string = crypto.randomUUID();
 	const cookie = request.headers.get('cookie') ?? '';
 	const edge = getEdgeUrl();
-	const result = await listSenders(cookie, edge);
-	return { senders: result.ok ? result.value : [] };
+	const [senders, list] = await Promise.all([listSenders(cookie, edge), loadShopList(locals.owner, cookie, edge)]);
+	return {
+		senders: senders.ok ? senders.value : [],
+		shops: list.shops.map(({ id, name }) => ({ id, name })),
+		failure: senders.ok ? list.failure : senders.message,
+		sendKey
+	};
 };
 
 export const actions: Actions = {
 	queue: async ({ locals, request }) => {
-		const owner = locals.owner;
-		if (!owner) return fail(401, { error: { code: 'unauthorized', message: 'Sign in again.' } });
-
+		if (!locals.owner) return fail(401, { message: 'Sign in again.' });
 		const form = await request.formData();
-		const senderId = (form.get('sender_id') ?? '').toString().trim();
-		const to = (form.get('to') ?? '').toString().trim();
-		const bodyText = (form.get('body_text') ?? '').toString().trim();
-		const purpose = (form.get('purpose') ?? 'owner_message').toString().trim();
-		const category = (form.get('category') ?? 'transactional').toString().trim();
-		const idempotencyKey = (form.get('idempotency_key') ?? '').toString().trim() || crypto.randomUUID();
-		const shopId = (form.get('shop_id') ?? '').toString().trim();
-
-		if (!senderId || !to || !bodyText || !shopId) {
-			return fail(400, { error: { code: 'invalid_request', message: 'sender_id, to, body_text and shop_id are required.' } });
+		const [senderId, shopId, to, text, key] = ['sender_id', 'shop_id', 'to', 'body_text', 'idempotency_key'].map((n) => field(form, n));
+		if (!senderId || !shopId || !to || !text || !UUID.test(key)) {
+			return fail(400, { message: 'Choose a sender and shop, then enter a number and a message.' });
 		}
+		const result = await queueMessage(senderId, to, text, 'operational', 'transactional', key,
+			request.headers.get('cookie') ?? '', getEdgeUrl(), shopId);
+		if (!result.ok) return fail(result.status, { message: result.message });
+		return { queued: { id: result.id, status: result.status } };
+	},
 
-		const cookie = request.headers.get('cookie') ?? '';
-		const edge = getEdgeUrl();
-		const result = await queueMessage(senderId, to, bodyText, purpose, category, idempotencyKey, cookie, edge, shopId);
-		if (!result.ok) return fail(result.status, { error: { code: 'upstream', message: result.message } });
-		return { ok: true, id: result.id, status: result.status };
+	status: async ({ locals, request }) => {
+		if (!locals.owner) return fail(401, { message: 'Sign in again.' });
+		const id = field(await request.formData(), 'id');
+		const result = await showMessage(id, request.headers.get('cookie') ?? '', getEdgeUrl());
+		if (!result.ok) return fail(result.status, { message: result.message });
+		return { checked: { id, status: result.status } };
 	}
 };
