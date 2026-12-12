@@ -103,6 +103,7 @@ function compareOrders(a: { occurredAt: string | null; orderId: string }, b: { o
 	const bt = b.occurredAt ? Date.parse(b.occurredAt) : Number.NEGATIVE_INFINITY;
 	if (Number.isFinite(at) && Number.isFinite(bt) && at !== bt) return bt - at;
 	if (Number.isFinite(at) !== Number.isFinite(bt)) return Number.isFinite(bt) ? 1 : -1;
+	if (!Number.isFinite(at)) return 0; // undated: keep the order Sync sent
 	return a.orderId.localeCompare(b.orderId);
 }
 
