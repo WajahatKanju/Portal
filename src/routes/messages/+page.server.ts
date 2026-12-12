@@ -33,7 +33,15 @@ export const actions: Actions = {
 		}
 		const result = await queueMessage(senderId, to, text, 'operational', 'transactional', key,
 			request.headers.get('cookie') ?? '', getEdgeUrl(), shopId);
-		if (!result.ok) return fail(result.status, { message: result.message });
+		if (!result.ok) {
+			const mfaRequired = result.status === 403 && /mfa/i.test(result.message);
+			return fail(result.status, {
+				message: mfaRequired
+					? 'Confirm with your authenticator to send messages. Sign in with your authenticator code, then try again.'
+					: result.message,
+				mfaRequired
+			});
+		}
 		return { queued: { id: result.id, status: result.status } };
 	},
 

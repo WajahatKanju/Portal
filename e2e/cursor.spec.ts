@@ -1,11 +1,25 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
-test.skip(({ isMobile }) => isMobile, 'phones have no pointer');
-
-test('the cursor replaces the system pointer after the first move, grows on links, becomes a caret over typing', async ({ page }) => {
+async function openLogin(page: Page) {
 	await page.goto('/login');
 	await page.waitForLoadState('networkidle');
+}
 
+async function expectSystemCursor(page: Page) {
+	await expect(page.locator('.cursor')).toHaveCount(0);
+	await expect(page.locator('html')).not.toHaveClass(/gold-cursor-on/);
+}
+
+test('a mouse gets the custom cursor and a touch screen keeps its own', async ({ page, isMobile }) => {
+	await openLogin(page);
+
+	if (isMobile) {
+		await page.getByLabel('Mobile number').tap();
+		await expectSystemCursor(page);
+		return;
+	}
+
+	// Nothing changes until the mouse first moves.
 	await expect(page.locator('html')).not.toHaveClass(/gold-cursor-on/);
 	await page.mouse.move(10, 300);
 	await expect(page.locator('.cursor')).toHaveCount(1);
@@ -20,9 +34,7 @@ test('the cursor replaces the system pointer after the first move, grows on link
 
 test('reduced motion keeps the system cursor', async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: 'reduce' });
-	await page.goto('/login');
-	await page.waitForLoadState('networkidle');
+	await openLogin(page);
 	await page.mouse.move(10, 300);
-	await expect(page.locator('.cursor')).toHaveCount(0);
-	await expect(page.locator('html')).not.toHaveClass(/gold-cursor-on/);
+	await expectSystemCursor(page);
 });
