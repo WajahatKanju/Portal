@@ -15,6 +15,7 @@
  */
 import { randomBytes, randomInt, randomUUID } from 'node:crypto'; // step3
 import { normalizeHost, previewSlug, validateDraft } from '../../src/lib/shop/domain'; // step1
+import { createOwnerMessaging } from './owner-messaging';
 
 export const COOKIE_NAME = 'mock-iam-session';
 export const PASSWORD = 'correct-horse';
@@ -137,6 +138,7 @@ export function createMockEdge(options: { now?: () => number } = {}) {
 	const staffBook = new Map<string, StaffRecord[]>();
 	const installationsByShop = new Map<string, InstallationRecord[]>();
 	let revision = 0; // bumped whenever a snapshot-visible value changes
+	const ownerMessaging = createOwnerMessaging(tenantOfShop);
 
 	function reset() {
 		sessions.clear();
@@ -155,6 +157,7 @@ export function createMockEdge(options: { now?: () => number } = {}) {
 		staffBook.clear();
 		installationsByShop.clear();
 		revision = 0;
+		ownerMessaging.reset();
 	}
 
 	function signIn(req: MockRequest): MockResponse {
@@ -742,10 +745,11 @@ export function createMockEdge(options: { now?: () => number } = {}) {
 		return { status: 200, json: { installations: installationsByShop.get(shopId) ?? [] } };
 	}
 
-	function revokeInstallation(installationId: string): MockResponse {
-		for (const rows of installationsByShop.values()) {
+	function revokeInstallation(tenantId: string, installationId: string): MockResponse {
+		for (const [shopId, rows] of installationsByShop) {
 			const row = rows.find((candidate) => candidate.installation_id === installationId);
 			if (!row) continue;
+			if (tenantOfShop(shopId) !== tenantId) return platformError(403, 'forbidden', 'forbidden');
 			row.status = 'revocation_pending';
 			revision += 1;
 			return { status: 200, json: { ok: true, installation_id: installationId, status: row.status } };
@@ -922,7 +926,7 @@ export function createMockEdge(options: { now?: () => number } = {}) {
 		const revokeMatch = /^\/v1\/installations\/([^/]+)\/revoke$/.exec(req.path);
 		if (method === 'POST' && revokeMatch) {
 			if (!session) return iamError(401, 'unauthorized');
-			return revokeInstallation(decodeURIComponent(revokeMatch[1]));
+			return revokeInstallation(session.tenantId, decodeURIComponent(revokeMatch[1]));
 		}
 
 		// step6: portal-shaped management routes. The local mock is their only implementation today;
@@ -984,6 +988,9 @@ export function createMockEdge(options: { now?: () => number } = {}) {
 			}
 			return { status: 200, json: { ok: true, data: scope } };
 		}
+
+		const messaging = ownerMessaging.handle(req, session?.tenantId);
+		if (messaging) return messaging;
 
 		const tenantMatch = /^\/v1\/tenants\/([^/]+)$/.exec(req.path);
 		if (method === 'GET' && tenantMatch) {

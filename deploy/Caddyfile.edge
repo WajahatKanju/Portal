@@ -64,7 +64,7 @@
 			route {
 				forward_auth {$POS_IAM_UPSTREAM:127.0.0.1:8084} {
 					uri /v1/sessions/verify
-					copy_headers X-Principal-Identity X-Principal-Tenant X-Principal-Roles X-Principal-Platform X-Principal-Assurance
+					copy_headers X-Principal-Identity X-Principal-Tenant X-Principal-Roles X-Principal-Platform X-Principal-Assurance X-Principal-Perms X-Principal-Shop-Grants
 				}
 				reverse_proxy {$POS_PLATFORM_UPSTREAM:127.0.0.1:8085} {
 					header_up -Authorization
@@ -76,7 +76,7 @@
 			route {
 				forward_auth {$POS_IAM_UPSTREAM:127.0.0.1:8084} {
 					uri /v1/sessions/verify
-					copy_headers X-Principal-Identity X-Principal-Tenant X-Principal-Roles X-Principal-Platform X-Principal-Assurance
+					copy_headers X-Principal-Identity X-Principal-Tenant X-Principal-Roles X-Principal-Platform X-Principal-Assurance X-Principal-Perms X-Principal-Shop-Grants
 				}
 				reverse_proxy {$POS_MESSAGING_UPSTREAM:127.0.0.1:8080} {
 					header_up -Authorization
