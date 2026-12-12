@@ -14,8 +14,9 @@ for (const path of pages) {
 	test(`no horizontal scroll at this viewport: ${path}`, async ({ page }) => {
 		await page.goto(path);
 		await page.waitForLoadState('networkidle');
-		const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-		expect(overflow).toBeLessThanOrEqual(0);
+		// window.innerWidth grows with overflowing content on mobile, so compare with the device.
+		const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+		expect(scrollWidth).toBeLessThanOrEqual(page.viewportSize()!.width);
 	});
 
 	for (const theme of ['dark', 'light']) {
@@ -41,8 +42,7 @@ test('My Shops lists the business shops and passes axe', async ({ page }) => {
 	expect(results.violations).toEqual([]);
 });
 
-test('skip link is the first tab stop and moves focus to main content', async ({ page, isMobile }) => {
-	test.skip(isMobile, 'keyboard navigation is a desktop concern');
+test('skip link is the first tab stop and moves focus to main content', async ({ page }) => {
 	await page.goto('/');
 	await page.keyboard.press('Tab');
 	await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();

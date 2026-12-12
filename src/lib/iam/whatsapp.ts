@@ -9,6 +9,7 @@ export interface WhatsAppStatus {
 	configured: boolean;
 	enabled: boolean;
 	linkedDevice: boolean;
+	needsRelink: boolean;
 	pairingAvailable: boolean;
 }
 
@@ -63,6 +64,7 @@ function statusOf(body: Record<string, unknown>): WhatsAppStatus {
 		configured: bool(body.configured),
 		enabled: bool(body.enabled),
 		linkedDevice: bool(body.linked_device),
+		needsRelink: bool(body.needs_relink),
 		pairingAvailable: bool(body.pairing_available)
 	};
 }

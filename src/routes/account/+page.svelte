@@ -5,12 +5,14 @@
 	import CopyButton from '../../lib/ui/CopyButton.svelte';
 	import QrCode from '../../lib/ui/QrCode.svelte';
 	import { isLocalHost } from '../../lib/dev/local';
+	import { watchStatus } from '../../lib/shop/whatsapp-watch';
 	import type { PageData } from './$types';
 
 	type Status = {
 		configured: boolean;
 		enabled: boolean;
 		linkedDevice: boolean;
+		needsRelink: boolean;
 		pairingAvailable: boolean;
 	} | null;
 
@@ -160,9 +162,25 @@
 					configured: raw.configured === true,
 					enabled: raw.enabled === true,
 					linkedDevice: raw.linked_device === true,
+					needsRelink: raw.needs_relink === true,
 					pairingAvailable: raw.pairing_available === true
 				}
 			: null;
+
+	async function readStatus(): Promise<Status> {
+		const res = await fetch(tenantPath + '/whatsapp', { cache: 'no-store' });
+		return res.ok ? statusOf((await res.json()) as Record<string, unknown>) : null;
+	}
+
+	// Notice a removal (or a link made elsewhere) without a page reload.
+	$effect(() => {
+		if (!data.mfa) return;
+		return watchStatus<NonNullable<Status>>({
+			read: readStatus,
+			apply: (latest) => (whatsapp = latest),
+			paused: () => pairing || pending !== ''
+		});
+	});
 
 	async function enable() {
 		pending = 'whatsapp';
@@ -198,6 +216,7 @@
 		pairingTimer = setTimeout(async () => {
 			if (!pairing) return;
 			const res = await fetch(tenantPath + '/whatsapp/pairing', { cache: 'no-store' });
+			if (!pairing) return; // cancelled while waiting
 			if (!res.ok) {
 				stopPairing();
 				whatsappError = 'Could not check pairing. Try again.';
@@ -211,6 +230,10 @@
 			}
 			stopPairing();
 			await invalidateAll();
+			const latest = await readStatus().catch(() => null);
+			if (latest && !latest.configured) {
+				whatsappError = 'Linking did not finish. The code may have expired, so try again.';
+			}
 		}, 1500);
 	}
 
@@ -228,6 +251,11 @@
 			await invalidateAll();
 		}
 		pending = '';
+	}
+
+	// The server keeps an attempt alive until it is told to drop it.
+	async function cancelPairing() {
+		await unlink();
 	}
 
 	$effect(() => () => clearTimeout(pairingTimer));
@@ -398,10 +426,9 @@
 	<!-- WhatsApp -->
 	<section class="card enter" style="--i: 5">
 		<h3>WhatsApp order updates</h3>
+		{#if whatsappError}<p class="banner" role="alert">{whatsappError}</p>{/if}
 		{#if !data.mfa}
 			<p class="muted">Enable your authenticator to manage WhatsApp for this business.</p>
-		{:else if whatsappError}
-			<p class="banner" role="alert">{whatsappError}</p>
 		{:else if pairing}
 			<p class="muted">On the shop phone, open WhatsApp → Linked devices → Link a device and scan this code.</p>
 			{#if qrPng}
@@ -410,9 +437,10 @@
 				<p class="hint">Waiting for WhatsApp…</p>
 			{/if}
 			<div class="row">
-				<button class="btn" onclick={stopPairing}>Cancel</button>
+				<button class="btn" onclick={cancelPairing}>Cancel</button>
 			</div>
 		{:else if whatsapp?.configured}
+			<p class="live"><i aria-hidden="true"></i>Connected</p>
 			<p class="muted">
 				{whatsapp.enabled
 					? 'Order updates are on for every shop.'
@@ -427,6 +455,20 @@
 				{#if whatsapp.pairingAvailable}<button class="btn" onclick={unlink} disabled={pending === 'whatsapp'}>Unlink WhatsApp</button>{/if}
 			</div>
 		{:else if whatsapp?.pairingAvailable}
+			{#if whatsapp.needsRelink}
+				<div class="relink" role="alert">
+					<span class="relink-icon" aria-hidden="true">!</span>
+					<div>
+						<strong>WhatsApp disconnected</strong>
+						<p>Your phone removed this device. Link WhatsApp again to resume order updates.</p>
+						<ol>
+							<li>Open WhatsApp on the shop phone</li>
+							<li>Choose Linked devices, then Link a device</li>
+							<li>Tick both boxes, press Link WhatsApp, then scan the code</li>
+						</ol>
+					</div>
+				</div>
+			{/if}
 			<p class="muted">Link the shop's WhatsApp number to send order updates to customers who opt in.</p>
 			<label class="check"><input type="checkbox" bind:checked={consent} /> Customers agreed to transactional messages</label>
 			<label class="check"><input type="checkbox" bind:checked={optOut} /> We honour opt-outs</label>
@@ -572,4 +614,59 @@
 	ul[data-testid="mock-messages"] li.sent .badge { background: #d1ecf1; color: #0c5460; }
 	ul[data-testid="mock-messages"] li.delivered .badge { background: #d4edda; color: #155724; }
 	ul[data-testid="mock-messages"] li.failed .badge { background: #f8d7da; color: #721c24; }
+	.live {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		font-weight: 600;
+		animation: wa-in 0.35s ease-out both;
+	}
+	.live i {
+		width: 10px;
+		height: 10px;
+		border-radius: 50%;
+		background: #22c55e;
+		animation: wa-pulse 2s infinite;
+	}
+	.relink {
+		display: flex;
+		gap: 14px;
+		margin-bottom: 14px;
+		padding: 14px 16px;
+		border: 1px solid var(--border-gold);
+		border-radius: var(--r-control);
+		background: var(--alt);
+		animation: wa-in 0.4s ease-out both;
+	}
+	.relink p {
+		margin: 4px 0 8px;
+	}
+	.relink ol {
+		margin: 0;
+		padding-left: 18px;
+		color: var(--text-dim);
+	}
+	.relink-icon {
+		flex: none;
+		display: grid;
+		place-items: center;
+		width: 32px;
+		height: 32px;
+		border-radius: 50%;
+		font-weight: 800;
+		color: #111;
+		background: #f5b942;
+		animation: wa-pulse 2s infinite;
+	}
+	@keyframes wa-in {
+		from { opacity: 0; transform: translateY(8px); }
+	}
+	@keyframes wa-pulse {
+		0% { box-shadow: 0 0 0 0 rgb(245 185 66 / 0.5); }
+		70% { box-shadow: 0 0 0 10px rgb(245 185 66 / 0); }
+		100% { box-shadow: 0 0 0 0 rgb(245 185 66 / 0); }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.live, .live i, .relink, .relink-icon { animation: none; }
+	}
 </style>

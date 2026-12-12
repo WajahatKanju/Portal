@@ -155,3 +155,12 @@ a { color: var(--primary); }
 @media (max-width: 520px) {
 	.nav .who { display: none; }
 }
+
+/* mobile header: two rows */
+.nav .brand, .nav a.link, .nav .btn { white-space: nowrap; }
+@media (max-width: 520px) {
+	.nav { flex-wrap: wrap; row-gap: 4px; }
+	/* A full-width break: brand and buttons above, page links below. */
+	.nav::after { content: ''; order: 1; flex-basis: 100%; }
+	.nav a.link { order: 2; flex: 1 1 auto; text-align: center; }
+}
