@@ -5,12 +5,17 @@
 	import { isLocalHost } from '../lib/dev/local';
 	import { createIamClient } from '../lib/iam/client';
 	import { appPath } from '../lib/paths';
+	import { appNav, publicNav, isActive } from '../lib/nav';
+	import '../lib/styles/tokens.css';
 	import './portal.css';
 	import './motion.css';
 	import './polish.css';
+	import Icon from '../lib/ui/Icon.svelte';
+	import type { Permission } from '../lib/access';
+	import NavProgress from '../lib/ui/NavProgress.svelte';
 	import GoldCursor from '../lib/ui/GoldCursor.svelte';
 
-	type NavOwner = { name: string | null } | null;
+	type NavOwner = { name: string | null; granted?: Permission[] } | null;
 
 	let { children, data }: { children: Snippet; data: { owner: NavOwner } } = $props();
 	let theme = $state<'dark' | 'light'>('dark');
@@ -20,12 +25,8 @@
 
 	const owner = $derived(data.owner);
 	const who = $derived(owner?.name?.trim() || 'My account');
-
-	const links = [
-		{ href: appPath('/shops'), label: 'My Shops' },
-		{ href: appPath('/create-storefront'), label: 'Create' },
-		{ href: appPath('/account'), label: 'Account' }
-	];
+	const menu = $derived(appNav(data.owner?.granted ?? []));
+	const links = $derived(owner ? menu : publicNav);
 
 	function applyTheme(next: 'dark' | 'light') {
 		theme = next;
@@ -64,27 +65,23 @@
 </script>
 
 <a class="skip" href="#main">Skip to content</a>
+<NavProgress />
 
-<nav class="nav" aria-label="Main">
+<nav class="nav" class:owner={!!owner} aria-label="Main">
 	<a class="brand" href={appPath('/')}><b>◆</b> Portal</a>
-	{#if owner}
-		{#each links as link (link.href)}
-			<a class="link" href={link.href} aria-current={page.url.pathname.startsWith(link.href) ? 'page' : undefined}>
-				{link.label}
-			</a>
-		{/each}
-		<span class="who">{who}</span>
-	{:else}
-		<a class="link" href={appPath('/login')} aria-current={page.url.pathname === appPath('/login') ? 'page' : undefined}>Sign in</a>
-		<a class="link" href={appPath('/register')} aria-current={page.url.pathname === appPath('/register') ? 'page' : undefined}>Create account</a>
-	{/if}
+	{#each links as link (link.href)}
+		<a class="link" href={link.href} aria-current={isActive(page.url.pathname, link.href) ? 'page' : undefined}>
+			{link.label}
+		</a>
+	{/each}
+	{#if owner}<span class="who">{who}</span>{/if}
 	<button
 		type="button"
 		class="btn small"
 		aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
 		onclick={() => applyTheme(theme === 'dark' ? 'light' : 'dark')}
 	>
-		{theme === 'dark' ? 'Light' : 'Dark'}
+		{theme === 'dark' ? '☀' : '☾'}
 	</button>
 	{#if owner}
 		<button type="button" class="btn small" onclick={logout} disabled={signingOut}>
@@ -98,5 +95,15 @@
 
 <main class="main" id="main" tabindex="-1">{@render children()}</main>
 
+{#if owner}
+	<nav class="tabbar" aria-label="Main">
+		{#each menu as link (link.href)}
+			<a href={link.href} aria-current={isActive(page.url.pathname, link.href) ? 'page' : undefined}>
+				{#if link.icon}<span class="ti" aria-hidden="true"><Icon name={link.icon} /></span>{/if}{link.label}
+			</a>
+		{/each}
+	</nav>
+{/if}
+
 {#if DevTools}<DevTools />{/if}
-<GoldCursor />
+{#if !owner}<GoldCursor />{/if}

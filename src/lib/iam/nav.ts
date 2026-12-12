@@ -1,3 +1,4 @@
+import type { Permission } from '../access';
 import type { Owner } from '../auth/types';
 import { createPlatformClient } from './platform';
 
@@ -5,6 +6,8 @@ import { createPlatformClient } from './platform';
 export interface NavOwner {
 	/** The business name, or null when Platform could not be asked. */
 	name: string | null;
+	/** Only for choosing what to show. The server still checks every page. */
+	granted?: Permission[];
 }
 
 export async function navOwner(

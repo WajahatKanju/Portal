@@ -27,3 +27,6 @@ playwright-report/
 .upgrade-backup-*/
 
 .dev-stack/
+shots/
+*.bak*
+shots/
