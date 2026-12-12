@@ -1,11 +1,11 @@
 /**
  * Messaging client for the Portal owner surface.
  *
- * Calls server/messaging through the edge (the same origin that fronts IAM and
- * Platform). The browser's IAM cookie is forwarded; Messaging's own auth decides
- * what this session may queue. The portal adds no ownership rule of its own.
+ * Calls Messaging's /v1/owner/* routes through the edge (the same origin that fronts IAM and
+ * Platform). The browser's IAM cookie is forwarded to the edge, which verifies the session and
+ * tells Messaging who the owner is. The portal never sends a tenant: Messaging takes it from the
+ * verified session and checks that the shop and sender belong to it.
  */
-import type { Owner } from '../auth/types';
 
 export interface Sender {
 	id: string;
@@ -61,6 +61,7 @@ const baseOf = (edge: string): string => edge.replace(/\/+$/, '');
 
 const errorMessage = (body: Record<string, unknown>, status: number): string => {
 	const error = body.error;
+	if (typeof error === 'string' && error) return error;
 	if (error && typeof error === 'object' && 'message' in error && typeof (error as Record<string, unknown>).message === 'string') {
 		return (error as Record<string, unknown>).message as string;
 	}
@@ -75,7 +76,7 @@ export async function listSenders(
 	const base = baseOf(edge);
 	let res: Response;
 	try {
-		res = await fetchFn(`${base}/v1/senders`, {
+		res = await fetchFn(`${base}/v1/owner/senders`, {
 			headers: { Accept: 'application/json', Cookie: cookie },
 			signal: AbortSignal.timeout(10_000)
 		});
@@ -100,14 +101,13 @@ export async function queueMessage(
 	idempotencyKey: string,
 	cookie: string,
 	edge: string,
-	tenantId: string,
 	shopId: string,
 	fetchFn: typeof fetch = fetch
 ): Promise<QueueResult> {
 	const base = baseOf(edge);
 	let res: Response;
 	try {
-		res = await fetchFn(`${base}/v1/messages`, {
+		res = await fetchFn(`${base}/v1/owner/messages`, {
 			method: 'POST',
 			headers: {
 				Accept: 'application/json',
@@ -115,7 +115,7 @@ export async function queueMessage(
 				'Idempotency-Key': idempotencyKey,
 				Cookie: cookie
 			},
-			body: JSON.stringify({ sender_id: senderId, to, body_text: bodyText, purpose, category, tenant_id: tenantId, shop_id: shopId }),
+			body: JSON.stringify({ sender_id: senderId, to, body_text: bodyText, purpose, category, shop_id: shopId }),
 			signal: AbortSignal.timeout(10_000)
 		});
 	} catch {
@@ -137,7 +137,7 @@ export async function showMessage(
 	const base = baseOf(edge);
 	let res: Response;
 	try {
-		res = await fetchFn(`${base}/v1/messages/${encodeURIComponent(id)}`, {
+		res = await fetchFn(`${base}/v1/owner/messages/${encodeURIComponent(id)}`, {
 			headers: { Accept: 'application/json', Cookie: cookie },
 			signal: AbortSignal.timeout(10_000)
 		});

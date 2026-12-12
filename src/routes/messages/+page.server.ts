@@ -1,6 +1,6 @@
 import type { PageServerLoad, Actions } from './$types';
 import { fail } from '@sveltejs/kit';
-import { listSenders } from '../../lib/shop/messaging';
+import { listSenders, queueMessage } from '../../lib/shop/messaging';
 import { getEdgeUrl } from '../../lib/iam/runtime';
 
 export const load: PageServerLoad = async ({ locals, request }) => {
@@ -33,8 +33,7 @@ export const actions: Actions = {
 
 		const cookie = request.headers.get('cookie') ?? '';
 		const edge = getEdgeUrl();
-		const { queueMessage } = await import('../../lib/shop/messaging');
-		const result = await queueMessage(senderId, to, bodyText, purpose, category, idempotencyKey, cookie, edge, owner.tenantId, shopId);
+		const result = await queueMessage(senderId, to, bodyText, purpose, category, idempotencyKey, cookie, edge, shopId);
 		if (!result.ok) return fail(result.status, { error: { code: 'upstream', message: result.message } });
 		return { ok: true, id: result.id, status: result.status };
 	}

@@ -97,7 +97,7 @@
 		<li>The portal holds <strong>no database</strong> and no login state. Every call goes through the edge (Caddy) to IAM, Platform or Sync.</li>
 		<li>Your IAM cookie (__Host-iam-session) is forwarded by the portal’s server to the edge, which turns it into the principal Platform and Sync check.</li>
 		<li>Live sales come over a WebSocket from Sync’s monitor socket (/v1/sync/monitor/ws), gated by Platform’s monitor-access check (MFA + shop in session).</li>
-		<li>Messages you queue on /messages go to server/messaging (POST /v1/messages) and are delivered by the background messaging worker.</li>
+		<li>Messages you queue on /messages go to server/messaging (POST /v1/owner/messages) and are delivered by the background messaging worker.</li>
 	</ul>
 </section>
 

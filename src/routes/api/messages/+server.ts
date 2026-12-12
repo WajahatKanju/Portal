@@ -3,7 +3,12 @@ import { apiError, apiJson } from '../../../lib/shop/server-access';
 import { queueMessage } from '../../../lib/shop/messaging';
 import { getEdgeUrl } from '../../../lib/iam/runtime';
 
-/** Queues a message through Messaging. Body: { sender_id, to, body_text, purpose?, category?, idempotency_key?, shop_id? } */
+/**
+ * Queues a message through Messaging's owner surface.
+ * Body: { sender_id, to, body_text, shop_id, purpose?, category?, idempotency_key? }
+ * The tenant is never taken from the request: Messaging gets it from the verified session
+ * and rejects a shop or sender that is not the owner's.
+ */
 export const POST: RequestHandler = async (event) => {
 	const owner = event.locals.owner;
 	if (!owner) return apiError({ status: 401, code: 'unauthorized', message: 'Sign in again.' });
@@ -31,7 +36,7 @@ export const POST: RequestHandler = async (event) => {
 
 	const cookie = event.request.headers.get('cookie') ?? '';
 	const edge = getEdgeUrl();
-	const result = await queueMessage(senderId, to, bodyText, purpose, category, idempotencyKey, cookie, edge, owner.tenantId, shopId);
+	const result = await queueMessage(senderId, to, bodyText, purpose, category, idempotencyKey, cookie, edge, shopId);
 	if (!result.ok) return apiError({ status: result.status, code: 'upstream', message: result.message });
 	return apiJson({ id: result.id, status: result.status });
 };
