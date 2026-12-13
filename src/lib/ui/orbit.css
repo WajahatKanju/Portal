@@ -1,0 +1,2 @@
+@property --spin { syntax: '<angle>'; inherits: true; initial-value: 0deg; }
+@keyframes orbit-spin { to { --spin: 360deg; } }

@@ -293,7 +293,7 @@
 		stroke: var(--danger, #e5484d);
 	}
 
-	:global(:root[data-theme='light']) .cs-aurora i {
+	:global(:root[data-scheme='light']) .cs-aurora i {
 		opacity: 0.07;
 	}
 
