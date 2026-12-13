@@ -12,7 +12,10 @@
 	--text-dim: var(--muted);
 	--panel: var(--card);
 
-	/* one radius set for both themes */
+	--font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
+	--font-heading: var(--font-body);
+
+	/* default radius; a theme may override it */
 	--r-card: 16px; --r-control: 10px;
 
 	/* spacing scale */

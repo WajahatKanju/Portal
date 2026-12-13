@@ -1,0 +1,201 @@
+/* Premium topbar. Loaded after portal.css and polish.css, so it wins on equal specificity.
+   To switch it off, remove the import in +layout.svelte. */
+
+.nav {
+	min-height: 68px;
+	padding-block: 14px;
+	gap: 4px;
+	background: transparent;
+	-webkit-backdrop-filter: saturate(160%) blur(18px);
+	backdrop-filter: saturate(160%) blur(18px);
+	border-bottom: 1px solid transparent;
+	transition:
+		padding 0.3s var(--ease),
+		background-color 0.3s var(--ease),
+		border-color 0.3s var(--ease),
+		box-shadow 0.3s var(--ease);
+}
+/* Hairline of gold that fades in once the page scrolls. */
+.nav::after {
+	content: '';
+	position: absolute;
+	inset: auto 0 -1px 0;
+	height: 1px;
+	background: linear-gradient(90deg, transparent, var(--border-gold), transparent);
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity 0.4s var(--ease);
+}
+.nav.scrolled {
+	padding-block: 8px;
+	background: color-mix(in srgb, var(--surface) 78%, transparent);
+	border-bottom-color: var(--border-subtle);
+	box-shadow: 0 14px 34px -22px #000;
+}
+.nav.scrolled::after { opacity: 0.5; }
+
+/* Brand */
+.nav .brand {
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+	font-size: 1.1rem;
+	font-weight: 800;
+	letter-spacing: -0.02em;
+}
+
+/* Links: quiet by default, a fine gold line on hover and on the current page. */
+.nav a.link {
+	position: relative;
+	padding: 8px 14px;
+	border-radius: 999px;
+	background: transparent;
+	color: var(--text-2);
+	font-size: 0.92rem;
+	font-weight: 600;
+	letter-spacing: -0.005em;
+	transition: color 0.2s var(--ease);
+}
+.nav a.link::after {
+	content: '';
+	position: absolute;
+	inset: auto 14px 3px 14px;
+	height: 1.5px;
+	border-radius: 2px;
+	background: linear-gradient(90deg, transparent, var(--primary), transparent);
+	transform: scaleX(0);
+	transition: transform 0.35s var(--ease);
+}
+.nav a.link:hover { background: transparent; color: var(--text); }
+.nav a.link:hover::after,
+.nav a.link[aria-current='page']::after { transform: scaleX(1); }
+.nav a.link[aria-current='page'] { background: transparent; color: var(--text); }
+
+/* Primary call to action (Create account) */
+.nav a.link.cta {
+	position: relative;
+	overflow: hidden;
+	margin-left: 8px;
+	padding: 9px 20px;
+	color: var(--on-primary);
+	font-weight: 700;
+	background: linear-gradient(180deg, var(--primary-hover), var(--primary));
+	border: 1px solid color-mix(in srgb, var(--primary-hover) 70%, #fff);
+	box-shadow:
+		inset 0 1px 0 rgb(255 255 255 / 0.4),
+		0 8px 22px -10px var(--glow);
+	transition:
+		transform 0.25s var(--ease),
+		box-shadow 0.25s var(--ease),
+		color 0.2s var(--ease);
+}
+/* A single soft shine that sweeps across on hover. */
+.nav a.link.cta::after {
+	inset: 0 auto 0 0;
+	width: 55%;
+	height: auto;
+	border-radius: 0;
+	background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.38), transparent);
+	transform: translateX(-130%) skewX(-18deg);
+	transition: transform 0.8s var(--ease);
+}
+.nav a.link.cta:hover {
+	color: var(--on-primary);
+	transform: translateY(-1px);
+	box-shadow:
+		inset 0 1px 0 rgb(255 255 255 / 0.5),
+		0 14px 30px -10px var(--glow);
+}
+.nav a.link.cta:hover::after,
+.nav a.link.cta[aria-current='page']::after { transform: translateX(260%) skewX(-18deg); }
+.nav a.link.cta[aria-current='page'] { color: var(--on-primary); }
+
+/* Theme picker and sign out take the same refined, rounded look. */
+.nav select.picker {
+	min-height: 36px;
+	margin-left: 6px;
+	padding: 0 14px;
+	border-radius: 999px;
+	border: 1px solid var(--border-subtle);
+	background-color: transparent;
+	color: var(--text-2);
+	font-size: 0.82rem;
+	font-weight: 600;
+	transition: border-color 0.2s var(--ease), color 0.2s var(--ease);
+}
+.nav select.picker:hover { border-color: var(--border-gold); color: var(--text); }
+.nav .btn.small {
+	border-radius: 999px;
+	border-color: var(--border-subtle);
+	padding-inline: 16px;
+}
+
+@media (max-width: 520px) {
+	.nav { min-height: 60px; padding-block: 10px; gap: 0; }
+	.nav a.link { padding: 8px 10px; font-size: 0.85rem; }
+	.nav a.link::after { inset-inline: 10px; }
+	.nav a.link.cta { margin-left: 4px; padding: 8px 14px; }
+	.nav select.picker { margin-left: 4px; padding: 0 10px; }
+}
+
+/* ==== round 7: a calmer bar and a refined theme dropdown ==== */
+
+/* Nearly solid, so the page behind never shows through as smudges. The blur is only a soft finish. */
+.nav {
+	background: color-mix(in srgb, var(--surface) 90%, transparent);
+	-webkit-backdrop-filter: blur(28px) saturate(180%);
+	backdrop-filter: blur(28px) saturate(180%);
+	border-bottom-color: var(--border-subtle);
+}
+.nav.scrolled {
+	background: color-mix(in srgb, var(--surface) 95%, transparent);
+	box-shadow: none; /* the grey smear under the bar */
+}
+
+@supports (appearance: base-select) {
+	@media (hover: hover) and (pointer: fine) {
+		/* The closed button */
+		.nav select.picker { gap: 10px; padding: 0 12px 0 16px; }
+		.nav select.picker:open { border-color: var(--border-gold); color: var(--text); }
+
+		/* The open list */
+		.nav select.picker::picker(select) {
+			min-width: 176px;
+			margin-top: 10px;
+			padding: 6px;
+			background: var(--elevated);
+			border: 1px solid var(--border-subtle);
+			border-radius: 16px;
+			box-shadow:
+				0 24px 48px -18px rgb(0 0 0 / 0.3),
+				0 0 0 1px color-mix(in srgb, var(--border-gold) 16%, transparent);
+			opacity: 0;
+			translate: 0 -6px;
+			transition: opacity 0.2s var(--ease), translate 0.2s var(--ease);
+		}
+		.nav select.picker::picker(select):popover-open { opacity: 1; translate: 0 0; }
+		@starting-style {
+			.nav select.picker::picker(select):popover-open { opacity: 0; translate: 0 -6px; }
+		}
+
+		/* Each choice: roomy, with the tick on the right. */
+		.nav select.picker option {
+			display: flex;
+			align-items: center;
+			gap: 10px;
+			padding: 10px 14px;
+			border-radius: 10px;
+			color: var(--text-2);
+			font-size: 0.9rem;
+			font-weight: 600;
+			transition: background 0.15s var(--ease), color 0.15s var(--ease);
+		}
+		.nav select.picker option:hover,
+		.nav select.picker option:focus-visible { background: var(--primary-tint); color: var(--text); }
+		.nav select.picker option:checked {
+			background: color-mix(in srgb, var(--primary) 9%, transparent);
+			color: var(--text);
+		}
+		.nav select.picker option::checkmark { order: 1; margin-left: auto; color: var(--primary); }
+	}
+}

@@ -7,9 +7,12 @@
 	import { appPath } from '../lib/paths';
 	import { appNav, publicNav, isActive } from '../lib/nav';
 	import '../lib/styles/tokens.css';
+	import '../lib/styles/themes.css';
+	import ThemePicker from '../lib/theme/ThemePicker.svelte';
 	import './portal.css';
 	import './motion.css';
 	import './polish.css';
+	import './topbar.css';
 	import Icon from '../lib/ui/Icon.svelte';
 	import type { Permission } from '../lib/access';
 	import NavProgress from '../lib/ui/NavProgress.svelte';
@@ -18,28 +21,15 @@
 	type NavOwner = { name: string | null; granted?: Permission[] } | null;
 
 	let { children, data }: { children: Snippet; data: { owner: NavOwner } } = $props();
-	let theme = $state<'dark' | 'light'>('dark');
 	let DevTools = $state.raw<Component | null>(null);
 	let signingOut = $state(false);
 	let signOutFailed = $state(false);
+	let scrolled = $state(false);
 
 	const owner = $derived(data.owner);
 	const who = $derived(owner?.name?.trim() || 'My account');
 	const menu = $derived(appNav(data.owner?.granted ?? []));
 	const links = $derived(owner ? menu : publicNav);
-
-	function applyTheme(next: 'dark' | 'light') {
-		theme = next;
-		document.documentElement.dataset.theme = next;
-		document
-			.querySelector('meta[name="theme-color"]')
-			?.setAttribute('content', next === 'light' ? '#faf7f0' : '#0d0c0a');
-		try {
-			localStorage.setItem('portal.theme', next);
-		} catch {
-			// Preference lasts for this visit only.
-		}
-	}
 
 	async function logout() {
 		if (signingOut) return;
@@ -55,37 +45,29 @@
 	}
 
 	onMount(() => {
-		try {
-			if (localStorage.getItem('portal.theme') === 'light') applyTheme('light');
-		} catch {
-			// Storage blocked: keep the default theme.
-		}
+		const onScroll = () => (scrolled = window.scrollY > 8);
+		onScroll();
+		window.addEventListener('scroll', onScroll, { passive: true });
 		// Dev builds on a loopback host only. In production this branch is removed at build time.
 		if (import.meta.env.DEV && isLocalHost(location.hostname)) {
 			import('../lib/dev/DevToolsButton.svelte').then((m) => (DevTools = m.default));
 		}
+		return () => window.removeEventListener('scroll', onScroll);
 	});
 </script>
 
 <a class="skip" href="#main">Skip to content</a>
 <NavProgress />
 
-<nav class="nav" class:owner={!!owner} aria-label="Main">
+<nav class="nav" class:owner={!!owner} class:scrolled aria-label="Main">
 	<a class="brand" href={appPath('/')}><b>◆</b> Portal</a>
 	{#each links as link (link.href)}
-		<a class="link" href={link.href} aria-current={isActive(page.url.pathname, link.href) ? 'page' : undefined}>
+		<a class="link" class:cta={!owner && link.href === appPath('/register')} href={link.href} aria-current={isActive(page.url.pathname, link.href) ? 'page' : undefined}>
 			{link.label}
 		</a>
 	{/each}
 	{#if owner}<span class="who">{who}</span>{/if}
-	<button
-		type="button"
-		class="btn small"
-		aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
-		onclick={() => applyTheme(theme === 'dark' ? 'light' : 'dark')}
-	>
-		{theme === 'dark' ? '☀' : '☾'}
-	</button>
+	<ThemePicker />
 	{#if owner}
 		<button type="button" class="btn small" onclick={logout} disabled={signingOut}>
 			{signingOut ? 'Signing out…' : 'Sign out'}

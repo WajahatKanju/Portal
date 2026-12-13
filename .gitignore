@@ -30,3 +30,5 @@ playwright-report/
 shots/
 *.bak*
 shots/
+.backup-landing/
+landing-context.txt

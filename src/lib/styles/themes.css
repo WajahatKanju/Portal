@@ -1,0 +1,24 @@
+/* Extra themes. Each block overrides the tokens in tokens.css. */
+:root[data-theme='noir'] {
+	color-scheme: dark;
+	--surface: #0a0a0a; --card: #131313; --elevated: #1a1a1a; --alt: #191919;
+	--border: #2e2e2e; --border-subtle: #222222; --border-gold: #e8e4dc;
+	--primary: #e8e4dc; --primary-hover: #ffffff; --primary-tint: #262522; --on-primary: #0a0a0a;
+	--text: #f4f2ee; --text-2: #cfccc6; --muted: #a19d96;
+	--success: #9dbb9a; --success-tint: #17231a; --warning: #d9b26f; --warning-tint: #2b2213;
+	--danger: #e08080; --danger-tint: #301416; --glow: #ffffff1f;
+	--r-card: 2px; --r-control: 2px;
+	--font-heading: 'Cormorant Garamond', Georgia, serif;
+}
+:root[data-theme='editorial'] {
+	color-scheme: light;
+	--surface: #f4efe6; --card: #fbf8f2; --elevated: #ffffff; --alt: #ebe4d8;
+	--border: #d8cfc0; --border-subtle: #e4dccd; --border-gold: #9c4124;
+	--primary: #9c4124; --primary-hover: #7f331b; --primary-tint: #f1ddd3; --on-primary: #ffffff;
+	--text: #221c16; --text-2: #463d33; --muted: #665d51;
+	--success: #4d6340; --success-tint: #e6ecdf; --warning: #7d5213; --warning-tint: #f6ead3;
+	--danger: #8c2b2b; --danger-tint: #f3e0de; --glow: #9c412426;
+	--r-card: 6px; --r-control: 4px;
+	--font-heading: 'Cormorant Garamond', Georgia, serif;
+	--font-body: 'Source Serif 4', Georgia, serif;
+}
