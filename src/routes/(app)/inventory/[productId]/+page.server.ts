@@ -8,8 +8,14 @@ import type { Actions, PageServerLoad, RequestEvent } from './$types';
 
 export const load: PageServerLoad = async (event) => {
 	const catalog = await loadCatalogFromMonitor(event);
-	const product = catalog.products.find((p) => p.id === event.params.productId);
-	if (!product) error(404, 'We couldn't find that product.');
+	let product: Product | undefined;
+	for (const p of catalog.products) {
+		if (p.id === event.params.productId) {
+			product = p;
+			break;
+		}
+	}
+	if (!product) error(404, 'We couldn\'t find that product.');
 	return {
 		product,
 		shops: catalog.shops,
