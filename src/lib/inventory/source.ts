@@ -56,7 +56,7 @@ export async function loadCatalog(person: Owner | null): Promise<Catalog> {
 	return { shops, products: can(person, 'money.view') ? copy : copy.map(withoutCost), sample: true };
 }
 
-type EventWithOwner = { locals: { owner: Owner | null }; request: Request };
+type EventWithOwner = { locals: App.Locals; request: Request };
 
 export async function loadCatalogFromMonitor(event: EventWithOwner): Promise<Catalog> {
 	const owner = event.locals.owner;
@@ -72,7 +72,7 @@ export async function loadCatalogFromMonitor(event: EventWithOwner): Promise<Cat
 	const mainShop = list.shops[0];
 
 	// Fetch shop data from monitor (includes catalog)
-	const result = await shopDataFor(event as any, mainShop.id);
+	const result = await shopDataFor(event, mainShop.id);
 	if (!result.ok) {
 		return { shops: [], products: [], sample: false };
 	}
