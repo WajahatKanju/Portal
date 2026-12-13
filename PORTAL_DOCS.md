@@ -876,3 +876,17 @@ Do not disturb existing shops, WhatsApp sessions or Sync credentials.
 | Redeem body has only `claim_code`                | It also has `request_secret`              |
 | No live data in Portal yet                       | The monitor client exists                 |
 | Everything needed is in one document             | Several tasks need the other repositories |
+
+## Browser defaults checklist
+
+Every new page: check these so nothing falls back to the browser's own look. Most are already handled globally in `src/routes/polish.css`, so a new page only needs to avoid fighting them.
+
+- Text fields, dropdowns, checkboxes, radios, switches: use the shared styles. Don't set `appearance` on them in a page.
+- Dates: use `src/lib/ui/DateField.svelte`. The browser's calendar popup cannot be styled.
+- Number, search, tel, email fields: set `inputmode` where it helps, and `spellcheck="false"` on barcode or code fields.
+- Always keep a visible keyboard focus ring (`:focus-visible`). Never use `outline: none` without a replacement.
+- Colours come from the tokens in `src/lib/styles/tokens.css`. Check both themes.
+- Dialogs, popovers and scrollbars follow the tokens and `color-scheme`.
+- Progress bars and meters use the shared styles.
+- Print the page once (Ctrl+P) if it is a report or a receipt.
+- Custom pop-ups that can open near the bottom of the screen should open upwards when there is no room.

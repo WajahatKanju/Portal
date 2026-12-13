@@ -66,6 +66,7 @@ describe('parseSnapshot', () => {
 			status: 'catching-up',
 			stock: [{ sku: 'TEA', location: 's-1', onHand: '7', reserved: '0', available: '7' }],
 			recentSales: [{ orderId: 'o1', currency: 'PKR', totalMinor: '550', occurredAt: '2026-12-10T10:00:00Z' }],
+			catalog: [],
 			recentNotifications: [],
 			totalsMinor: { PKR: '550' },
 			lastSeenAt: '2026-12-10T10:00:01Z',
@@ -77,7 +78,7 @@ describe('parseSnapshot', () => {
 	});
 	it('treats missing arrays as empty and an unknown status as last-synced', () => {
 		expect(parseSnapshot({ status: 'weird' })).toEqual({
-			status: 'last-synced', stock: [], recentSales: [], recentNotifications: [], totalsMinor: {}, lastSeenAt: null, asOf: null
+			status: 'last-synced', stock: [], recentSales: [], catalog: [], recentNotifications: [], totalsMinor: {}, lastSeenAt: null, asOf: null
 		});
 	});
 	it('drops malformed rows instead of guessing', () => {
@@ -114,7 +115,7 @@ describe('parseSnapshot', () => {
 	});
 	it('treats missing arrays as empty', () => {
 		expect(parseSnapshot({ status: 'weird' })).toEqual({
-			status: 'last-synced', stock: [], recentSales: [], recentNotifications: [], totalsMinor: {}, lastSeenAt: null, asOf: null
+			status: 'last-synced', stock: [], recentSales: [], catalog: [], recentNotifications: [], totalsMinor: {}, lastSeenAt: null, asOf: null
 		});
 	});
 });

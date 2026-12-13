@@ -53,10 +53,23 @@ export interface MonitorNotification {
 	dispatchedAt: string | null;
 	expiresAt: string | null;
 }
+export interface MonitorCatalogItem {
+	id: string;
+	name: string;
+	sku: string;
+	priceMinor: string;
+	costMinor: string;
+	category: string;
+	picture: string;
+	unit: string;
+	lowAt: string;
+	updatedAt: string;
+}
 export interface MonitorSnapshot {
 	status: MonitorStatus;
 	stock: MonitorStockItem[];
 	recentSales: MonitorSale[];
+	catalog: MonitorCatalogItem[];
 	recentNotifications: MonitorNotification[];
 	totalsMinor: Record<string, string>;
 	lastSeenAt: string | null;
@@ -119,6 +132,27 @@ export function parseSnapshot(body: unknown): MonitorSnapshot | null {
 		return [item];
 	});
 
+	const catalog = (Array.isArray(body.catalog) ? body.catalog : []).flatMap<MonitorCatalogItem>((raw) => {
+		if (!isRecord(raw)) return [];
+		const id = str(raw.id);
+		const name = str(raw.name);
+		const sku = str(raw.sku);
+		if (!id || !name || !sku) return [];
+		const item: MonitorCatalogItem = {
+			id,
+			name,
+			sku,
+			priceMinor: str(raw.price_minor) ?? '0',
+			costMinor: str(raw.cost_minor) ?? '0',
+			category: str(raw.category) ?? '',
+			picture: str(raw.picture) ?? '',
+			unit: str(raw.unit) ?? '',
+			lowAt: str(raw.low_at) ?? '5',
+			updatedAt: str(raw.updated_at) ?? ''
+		};
+		return [item];
+	});
+
 	const totalsMinor: Record<string, string> = {};
 	if (isRecord(body.sales_totals_minor)) {
 		for (const [currency, total] of Object.entries(body.sales_totals_minor)) {
@@ -142,7 +176,7 @@ export function parseSnapshot(body: unknown): MonitorSnapshot | null {
 			expiresAt: str(raw.expires_at)
 		}];
 	});
-	return { status, stock, recentSales, recentNotifications, totalsMinor, lastSeenAt: str(body.last_seen_at), asOf: str(body.as_of) };
+	return { status, stock, recentSales, catalog, recentNotifications, totalsMinor, lastSeenAt: str(body.last_seen_at), asOf: str(body.as_of) };
 }
 
 const scopeOf = (s: MonitorScope): MonitorScope => ({ tenant: s.tenant, shop: s.shop, stream: s.stream });

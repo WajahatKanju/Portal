@@ -9,7 +9,7 @@
  *
  * Pure: no fetch, no Svelte, no storage. Money stays integer minor units.
  */
-import type { MonitorLine, MonitorSnapshot, MonitorStockItem } from './monitor';
+import type { MonitorLine, MonitorSnapshot, MonitorStockItem, MonitorCatalogItem } from './monitor';
 
 export type OrderStatus = 'settled' | 'correction' | 'voided' | 'unknown';
 
@@ -44,6 +44,19 @@ export interface InventoryItem {
 	lowStock: boolean;
 }
 
+export interface CatalogItem {
+	id: string;
+	name: string;
+	sku: string;
+	priceMinor: string;
+	costMinor: string;
+	category: string;
+	picture: string;
+	unit: string;
+	lowAt: string;
+	updatedAt: string;
+}
+
 export interface SalesSummary {
 	currency: string;
 	totalMinor: string;
@@ -57,6 +70,7 @@ export interface ShopData {
 	status: MonitorSnapshot['status'];
 	orders: Order[];
 	inventory: InventoryItem[];
+	catalog: CatalogItem[];
 	summary: SalesSummary[];
 	notifications: MonitorSnapshot['recentNotifications'];
 	lastSeenAt: string | null;
@@ -153,6 +167,24 @@ export function inventoryFrom(snapshot: MonitorSnapshot): InventoryItem[] {
 		.sort((a, b) => a.name.localeCompare(b.name) || a.sku.localeCompare(b.sku) || a.location.localeCompare(b.location));
 }
 
+/** Catalog items from snapshot, sorted by name. */
+export function catalogFrom(snapshot: MonitorSnapshot): CatalogItem[] {
+	return snapshot.catalog
+		.map((item: MonitorCatalogItem): CatalogItem => ({
+			id: item.id,
+			name: item.name,
+			sku: item.sku,
+			priceMinor: item.priceMinor,
+			costMinor: item.costMinor,
+			category: item.category,
+			picture: item.picture,
+			unit: item.unit,
+			lowAt: item.lowAt,
+			updatedAt: item.updatedAt
+		}))
+		.sort((a, b) => a.name.localeCompare(b.name));
+}
+
 /**
  * Totals per currency, counted from the snapshot's recent orders. Uses BigInt so
  * a long-valued minor amount can never lose precision.
@@ -184,6 +216,7 @@ export function shopDataFrom(snapshot: MonitorSnapshot, shopId: string): ShopDat
 		status: snapshot.status,
 		orders,
 		inventory: inventoryFrom(snapshot),
+		catalog: catalogFrom(snapshot),
 		summary: summaryFrom(orders),
 		notifications: snapshot.recentNotifications,
 		lastSeenAt: snapshot.lastSeenAt,
@@ -193,7 +226,7 @@ export function shopDataFrom(snapshot: MonitorSnapshot, shopId: string): ShopDat
 
 /** Defensive parse of the JSON body the portal's own API returns. */
 export function parseShopData(body: unknown): ShopData | null {
-	if (!isRecord(body) || !Array.isArray(body.orders) || !Array.isArray(body.inventory)) return null;
+	if (!isRecord(body) || !Array.isArray(body.orders) || !Array.isArray(body.inventory) || !Array.isArray(body.catalog)) return null;
 	const orders = body.orders.flatMap<Order>((raw) => {
 		if (!isRecord(raw)) return [];
 		const orderId = typeof raw.orderId === 'string' ? raw.orderId : '';
@@ -232,8 +265,26 @@ export function parseShopData(body: unknown): ShopData | null {
 			onHand: typeof raw.onHand === 'string' ? raw.onHand : '0',
 			reserved: typeof raw.reserved === 'string' ? raw.reserved : '0',
 			available: typeof raw.available === 'string' ? raw.available : '0',
-			updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : null,
+			updatedAt: typeof raw.updateAt === 'string' ? raw.updateAt : null,
 			lowStock: raw.lowStock === true
+		}];
+	});
+	const catalog = body.catalog.flatMap<CatalogItem>((raw) => {
+		if (!isRecord(raw)) return [];
+		const id = typeof raw.id === 'string' ? raw.id : '';
+		const sku = typeof raw.sku === 'string' ? raw.sku : '';
+		if (!id || !sku) return [];
+		return [{
+			id,
+			name: typeof raw.name === 'string' ? raw.name : id,
+			sku,
+			priceMinor: typeof raw.priceMinor === 'string' ? raw.priceMinor : '0',
+			costMinor: typeof raw.costMinor === 'string' ? raw.costMinor : '0',
+			category: typeof raw.category === 'string' ? raw.category : '',
+			picture: typeof raw.picture === 'string' ? raw.picture : '',
+			unit: typeof raw.unit === 'string' ? raw.unit : '',
+			lowAt: typeof raw.lowAt === 'string' ? raw.lowAt : '5',
+			updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : ''
 		}];
 	});
 	const summary = Array.isArray(body.summary)
@@ -256,6 +307,7 @@ export function parseShopData(body: unknown): ShopData | null {
 		status: body.status === 'live' || body.status === 'catching-up' ? body.status : 'last-synced',
 		orders,
 		inventory,
+		catalog,
 		summary,
 		notifications,
 		lastSeenAt: typeof body.lastSeenAt === 'string' ? body.lastSeenAt : null,

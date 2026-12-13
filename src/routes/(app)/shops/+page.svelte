@@ -2,6 +2,7 @@
 	import { appPath } from '../../../lib/paths';
 	import { filterShops } from '../../../lib/shop/filter';
 	import { initials } from '../../../lib/shop/domain';
+	import Time from '../../../lib/ui/Time.svelte';
 	import type { PageData } from './$types';
 
 	const SEARCH_THRESHOLD = 3;
@@ -28,6 +29,7 @@
 		<h2>My shops</h2>
 		{#if data.businessName}<p class="muted">{data.businessName}</p>{/if}
 		{#if total > 0}<p class="hint">{total} {total === 1 ? 'shop' : 'shops'}</p>{/if}
+		{#if data.statusNote}<p class="hint">{data.statusNote}</p>{/if}
 	</div>
 	{#if !data.failure}<a class="btn primary" href={appPath('/create-storefront')}>New storefront</a>{/if}
 </header>
@@ -46,7 +48,7 @@
 		<input
 			class="input enter"
 			style="--i: 1"
-			type="search"
+			type="search" spellcheck="false" enterkeyhint="search"
 			bind:value={query}
 			placeholder="Search by name or ID"
 			aria-label="Search shops"
@@ -55,6 +57,7 @@
 
 	<section class="grid">
 		{#each visible as shop, index (shop.id)}
+			{@const live = data.statuses?.[shop.id]}
 			<article
 				class="card tile enter"
 				class:featured={shop.main}
@@ -72,6 +75,18 @@
 					</span>
 					{#if shop.main}<span class="main-chip">Main shop</span>{/if}
 				</div>
+				{#if live?.lastSeenAt}
+					<span class="hint live">
+						<span class="badge" class:ok={live.feedStatus === 'live'} class:warn={live.feedStatus !== 'live'}>
+							<i class="dot"></i>{live.feedStatus === 'live' ? 'Live' : 'Last synced'}
+						</span>
+						POS last seen <Time iso={live.lastSeenAt} />
+					</span>
+				{:else if live?.unavailable}
+					<span class="hint live">Live status unavailable</span>
+				{:else if live}
+					<span class="hint live">No POS data yet</span>
+				{/if}
 				<span class="hint id">{shop.id}</span>
 			</article>
 		{:else}
@@ -171,6 +186,13 @@
 		color: var(--primary);
 		font-size: 0.75rem;
 		font-weight: 700;
+	}
+
+	.live {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		flex-wrap: wrap;
 	}
 
 	/* Sits above the card-wide link so the ID can still be selected. */

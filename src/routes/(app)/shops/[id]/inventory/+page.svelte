@@ -44,7 +44,7 @@
 				<input
 					id="inventory-search"
 					class="input"
-					type="search"
+					type="search" spellcheck="false" enterkeyhint="search"
 					placeholder="Search by name or SKU"
 					bind:value={query}
 				/>

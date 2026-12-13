@@ -1,0 +1,3931 @@
+
+
+===== FILE: src/lib/shop/claim.ts =====
+/** Asks Platform, through the edge, for a one-time POS claim code. */
+export type ClaimResult =
+	| { ok: true; code: string; expiresAt: string }
+	| { ok: false; status: number; message: string };
+
+export async function issueClaimCode(
+	shopId: string,
+	cookie: string,
+	edge: string,
+	fetchFn: typeof fetch = fetch
+): Promise<ClaimResult> {
+	const base = edge.replace(/\/+$/, '');
+	let res: Response;
+	try {
+		res = await fetchFn(`${base}/v1/shops/${encodeURIComponent(shopId)}/installation-claim-codes`, {
+			method: 'POST',
+			headers: { Accept: 'application/json', Cookie: cookie },
+			signal: AbortSignal.timeout(10_000)
+		});
+	} catch (failure) {
+		if (failure instanceof DOMException && failure.name === 'TimeoutError') {
+			return { ok: false, status: 504, message: 'Platform took too long to answer. Try again in a moment.' };
+		}
+		return { ok: false, status: 503, message: 'Could not reach Platform. Try again in a moment.' };
+	}
+
+	const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+
+	if (!res.ok) {
+		if (res.status === 401) return { ok: false, status: 401, message: 'Your session ended. Sign in again.' };
+		const detail = typeof body?.message === 'string' ? body.message : `Platform answered ${res.status}.`;
+		const hint = res.status === 403 ? ' Sign in with your authenticator code and try again.' : '';
+		return { ok: false, status: res.status, message: `${detail}${hint}` };
+	}
+	if (typeof body?.claim_code !== 'string' || typeof body.expires_at !== 'string') {
+		return { ok: false, status: 502, message: 'Platform sent an unexpected reply.' };
+	}
+	return { ok: true, code: body.claim_code, expiresAt: body.expires_at };
+}
+
+
+===== FILE: src/lib/shop/create.ts =====
+/**
+ * Creates a shop through Platform, on behalf of the signed-in owner (cookie forwarded through the edge).
+ *
+ * Built so that a retry is always safe:
+ *  - every attempt carries an Idempotency-Key, so a retry after a timeout cannot create a second shop
+ *    (if Platform ignores the header, its 409 "address taken" answer still stops a duplicate);
+ *  - the request has a hard timeout, so a hung Platform cannot hold the page forever;
+ *  - the draft is validated again here: the browser is never trusted;
+ *  - the reply is read defensively: { shop_id } or { id }, flat or inside { data }.
+ */
+import { validateDraft, type ShopDraft } from './domain';
+
+/** Platform's shop endpoint accepts only the name (unknown fields are rejected). */
+const platformShopBody = (draft: ShopDraft) => ({ name: draft.name.trim() });
+
+export interface CreatedShop {
+	shopId: string;
+	name: string;
+	status: string;
+	storefrontUrl: string | null;
+}
+
+export type CreateShopResult =
+	| { ok: true; shop: CreatedShop }
+	| { ok: false; status: number; message: string };
+
+export const CREATE_SHOP_TIMEOUT_MS = 10_000;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export const newIdempotencyKey = (): string => crypto.randomUUID();
+export const isIdempotencyKey = (value: unknown): value is string =>
+	typeof value === 'string' && UUID.test(value);
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
+const str = (v: unknown): string => (typeof v === 'string' ? v : '');
+
+/** Platform's own wording when it sends one: { message } or sync-style { error: { message } }. */
+function detailOf(body: Record<string, unknown>): string {
+	if (typeof body.message === 'string') return body.message;
+	if (isRecord(body.error) && typeof body.error.message === 'string') return body.error.message;
+	return '';
+}
+
+function explainStatus(status: number, detail: string): { status: number; message: string } {
+	switch (status) {
+		case 400:
+		case 422:
+			return { status: 400, message: detail || 'Platform rejected those details.' };
+		case 401:
+			return { status: 401, message: 'Your session ended. Sign in again.' };
+		case 403:
+			return {
+				status: 403,
+				message: `${detail || 'Platform did not allow this.'} Sign in with your authenticator code and try again.`
+			};
+		case 409:
+			return { status: 409, message: 'That address is already taken. Try a different name or domain.' };
+		case 429:
+			return { status: 429, message: 'Too many attempts. Wait a minute and try again.' };
+		case 404:
+		case 405:
+			return { status: 502, message: 'Creating shops is not available on this server yet.' };
+		default:
+			return { status: 502, message: `Platform had a problem (${status}). Try again in a moment.` };
+	}
+}
+
+export async function createShopViaPlatform(
+	draft: ShopDraft,
+	tenantId: string,
+	idempotencyKey: string,
+	cookie: string,
+	edge: string,
+	fetchFn: typeof fetch = fetch
+): Promise<CreateShopResult> {
+	const errors = validateDraft(draft);
+	const invalid = errors.name ?? errors.customDomain;
+	if (invalid) return { ok: false, status: 400, message: invalid };
+	if (!tenantId.trim()) return { ok: false, status: 401, message: 'Your session ended. Sign in again.' };
+	if (!isIdempotencyKey(idempotencyKey)) {
+		return { ok: false, status: 400, message: 'This page expired. Reload it and try again.' };
+	}
+
+	const base = edge.replace(/\/+$/, '');
+	let res: Response;
+	try {
+		// Platform owns a tenant's shops. The tenant is taken from the verified session;
+		// the body carries only the shop name.
+		res = await fetchFn(`${base}/v1/tenants/${encodeURIComponent(tenantId)}/shops`, {
+			method: 'POST',
+			headers: {
+				Accept: 'application/json',
+				'Content-Type': 'application/json',
+				'Idempotency-Key': idempotencyKey,
+				Cookie: cookie
+			},
+			body: JSON.stringify(platformShopBody(draft)),
+			signal: AbortSignal.timeout(CREATE_SHOP_TIMEOUT_MS)
+		});
+	} catch (failure) {
+		if (failure instanceof DOMException && failure.name === 'TimeoutError') {
+			return {
+				ok: false,
+				status: 504,
+				message:
+					'Platform took too long to answer. Your shop may have been created: check My shops, or try again (a retry will not create a duplicate).'
+			};
+		}
+		return { ok: false, status: 503, message: 'Could not reach Platform. Try again in a moment.' };
+	}
+
+	const parsed: unknown = await res.json().catch(() => null);
+	const body = isRecord(parsed) ? parsed : {};
+
+	if (!res.ok) return { ok: false, ...explainStatus(res.status, detailOf(body)) };
+
+	const payload = isRecord(body.data) ? body.data : body;
+	const shopId = str(payload.shop_id) || str(payload.id);
+	if (!shopId) return { ok: false, status: 502, message: 'Platform sent an unexpected reply.' };
+
+	return {
+		ok: true,
+		shop: {
+			shopId,
+			name: str(payload.name) || draft.name.trim(),
+			status: str(payload.status),
+			storefrontUrl: str(payload.storefront_url) || null
+		}
+	};
+}
+
+
+===== FILE: src/lib/shop/domain.ts =====
+/** Pure shop rules. No Svelte, no fetch, no storage. */
+
+export type DomainType = 'subdomain' | 'custom';
+
+export interface ShopDraft {
+	name: string;
+	domainType: DomainType;
+	customDomain: string;
+}
+
+export interface DraftErrors {
+	name?: string;
+	customDomain?: string;
+}
+
+/** A shop this browser knows about. The server has no "list shops" endpoint. */
+export interface SavedShop {
+	shopId: string;
+	name: string;
+	storefrontUrl: string | null;
+	domainType: DomainType | null;
+	addedAt: string;
+}
+
+export const MAX_NAME_LENGTH = 100;
+
+const HOSTNAME = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+
+export function normalizeHost(value: string): string {
+	return value.trim().toLowerCase();
+}
+
+export function validateDraft(draft: ShopDraft): DraftErrors {
+	const errors: DraftErrors = {};
+	const length = [...draft.name.trim()].length;
+
+	if (length === 0) errors.name = 'Enter your shop name.';
+	else if (length > MAX_NAME_LENGTH) errors.name = `Use ${MAX_NAME_LENGTH} characters or fewer.`;
+
+	if (draft.domainType === 'custom' && !HOSTNAME.test(normalizeHost(draft.customDomain))) {
+		errors.customDomain = 'Enter a domain like www.myshop.com, without https:// or a path.';
+	}
+	return errors;
+}
+
+export function toCreateRequest(draft: ShopDraft) {
+	const name = draft.name.trim();
+	return draft.domainType === 'custom'
+		? { name, domain_type: 'custom' as const, domain: normalizeHost(draft.customDomain) }
+		: { name, domain_type: 'subdomain' as const };
+}
+
+/** Preview only. The server decides the real subdomain. */
+export function previewSlug(name: string): string {
+	const slug = name
+		.toLowerCase()
+		.replace(/['’]/g, '')
+		.replace(/[^a-z0-9]+/g, '-')
+		.replace(/^-+|-+$/g, '');
+	return slug || 'your-shop';
+}
+
+export function safeWebUrl(url: string | null): string | null {
+	return url && /^https?:\/\//i.test(url) ? url : null;
+}
+
+export function rememberShop(shops: SavedShop[], shop: SavedShop): SavedShop[] {
+	return [shop, ...forgetShop(shops, shop.shopId)];
+}
+
+export function forgetShop(shops: SavedShop[], shopId: string): SavedShop[] {
+	return shops.filter((s) => s.shopId !== shopId);
+}
+
+export function searchShops(shops: SavedShop[], query: string): SavedShop[] {
+	const needle = query.trim().toLowerCase();
+	if (!needle) return shops;
+	return shops.filter((s) =>
+		[s.name, s.shopId, s.storefrontUrl ?? ''].some((v) => v.toLowerCase().includes(needle))
+	);
+}
+
+export function initials(name: string): string {
+	const words = name.trim().split(/\s+/).filter(Boolean);
+	return words.slice(0, 2).map((w) => [...w][0].toUpperCase()).join('') || '?';
+}
+
+export function parseSavedShops(raw: string | null): SavedShop[] {
+	try {
+		const data: unknown = JSON.parse(raw ?? '[]');
+		if (!Array.isArray(data)) return [];
+		return data.filter(
+			(s): s is SavedShop => typeof s?.shopId === 'string' && typeof s?.name === 'string'
+		);
+	} catch {
+		return [];
+	}
+}
+
+/** Turns what the sync client throws into words a shop owner can act on. */
+export function describeFailure(failure: unknown, syncUrl: string): string {
+	if (failure instanceof TypeError) {
+		return `Can't reach the sync server at ${syncUrl}. Check that it is running and allows this origin (CORS).`;
+	}
+	const message = failure instanceof Error ? failure.message : '';
+	const status = /Sync API error: (\d{3})/.exec(message)?.[1];
+	const detail = message.split(' — ')[1];
+
+	if (status === '400') return detail ?? 'The server rejected those details.';
+	if (status === '404') return 'The server has no shop or endpoint at that address.';
+	if (status === '409') return 'That address is already taken. Try a different name or domain.';
+	return message || 'Something went wrong. Try again.';
+}
+
+
+===== FILE: src/lib/shop/filter.ts =====
+interface Searchable {
+	id: string;
+	name: string;
+}
+
+export function filterShops<T extends Searchable>(shops: readonly T[], query: string): T[] {
+	const needle = query.trim().toLowerCase();
+	if (!needle) return [...shops];
+	return shops.filter((shop) => [shop.name, shop.id].some((text) => text.toLowerCase().includes(needle)));
+}
+
+
+===== FILE: src/lib/shop/format.ts =====
+/** Display helpers for the owner views. Money stays integer minor units until the last step. */
+import type { ShopData } from './portal-data';
+
+// Minor-unit digits per ISO 4217. This is the money convention, not how a locale likes to show a
+// currency: Intl reports 0 digits for PKR because rupees are rarely shown with paisa, but the POS
+// stores paisa. Everything not listed has 2.
+const ZERO = new Set([
+	'BIF', 'CLP', 'DJF', 'GNF', 'ISK', 'JPY', 'KMF', 'KRW', 'PYG', 'RWF', 'UGX', 'UYI', 'VND', 'VUV', 'XAF', 'XOF', 'XPF'
+]);
+const THREE = new Set(['BHD', 'IQD', 'JOD', 'KWD', 'LYD', 'OMR', 'TND']);
+const FOUR = new Set(['CLF', 'UYW']);
+
+export function currencyExponent(currency: string): number {
+	const code = currency.toUpperCase();
+	if (ZERO.has(code)) return 0;
+	if (THREE.has(code)) return 3;
+	if (FOUR.has(code)) return 4;
+	return 2;
+}
+
+/** "245000" + "PKR" -> "PKR 2,450.00". BigInt does the split, so long values stay exact. */
+export function formatMoney(minor: string, currency: string): string {
+	if (!/^-?\d+$/.test(minor)) return `${currency} ${minor}`.trim();
+	const digits = currencyExponent(currency);
+	const value = BigInt(minor);
+	const negative = value < 0n;
+	const abs = negative ? -value : value;
+	const scale = 10n ** BigInt(digits);
+	const whole = (abs / scale).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+	const fraction = digits ? `.${(abs % scale).toString().padStart(digits, '0')}` : '';
+	return `${negative ? '-' : ''}${currency} ${whole}${fraction}`;
+}
+
+/** Unit price times quantity, in minor units. Returns '0' for a quantity that is not a whole number. */
+export function lineTotalMinor(unitMinor: string, quantity: number): string {
+	if (!/^-?\d+$/.test(unitMinor) || !Number.isSafeInteger(quantity)) return '0';
+	return (BigInt(unitMinor) * BigInt(quantity)).toString();
+}
+
+export const syncStatusLabel: Record<ShopData['status'], string> = {
+	live: 'Live',
+	'catching-up': 'Catching up',
+	'last-synced': 'Last synced'
+};
+
+export const statusTone = (status: string): 'ok' | 'warn' => (status === 'settled' ? 'ok' : 'warn');
+
+
+===== FILE: src/lib/shop/gateway.ts =====
+/** Anti-corruption layer over server/sync. The UI talks only to this file. */
+import { syncClient } from '../sync-client';
+import { describeFailure, toCreateRequest, type ShopDraft } from './domain';
+
+export const SYNC_URL: string = import.meta.env.PUBLIC_SYNC_URL || 'http://localhost:8081';
+
+export function createShop(draft: ShopDraft) {
+	return syncClient.createShop(toCreateRequest(draft));
+}
+
+export function fetchShopStatus(shopId: string) {
+	return syncClient.getShopStatus(encodeURIComponent(shopId));
+}
+
+export async function isSyncHealthy(): Promise<boolean> {
+	try {
+		const res = await fetch(`${SYNC_URL}/healthz`, { signal: AbortSignal.timeout(5000) });
+		return res.ok;
+	} catch {
+		return false;
+	}
+}
+
+export function explain(failure: unknown): string {
+	return describeFailure(failure, SYNC_URL);
+}
+
+
+===== FILE: src/lib/shop/installations.ts =====
+/**
+ * POS hosts linked to a shop. Platform lists redacted installation ids and
+ * their states; revoking one asks Sync to stop accepting that device key.
+ */
+export type InstallationState = 'active' | 'revocation_pending' | string;
+
+export interface Installation {
+	id: string;
+	status: InstallationState;
+}
+
+export type InstallationsResult<T> = { ok: true; value: T } | { ok: false; status: number; message: string };
+
+async function readJson(res: Response): Promise<Record<string, unknown>> {
+	try {
+		const body: unknown = await res.json();
+		return typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
+	} catch {
+		return {};
+	}
+}
+const str = (v: unknown, fallback = ''): string => (typeof v === 'string' ? v : fallback);
+
+function explain(status: number, detail: string): string {
+	switch (status) {
+		case 401:
+			return 'Your session ended. Sign in again.';
+		case 403:
+			return 'Sign in with your authenticator code to manage linked POS computers.';
+		case 404:
+			return 'That shop is not available for this business.';
+		case 409:
+			return detail || 'That change conflicts with an existing request. Try again.';
+		case 429:
+			return 'Too many attempts. Wait a minute and try again.';
+		default:
+			return detail || `Platform answered ${status}. Try again in a moment.`;
+	}
+}
+
+export async function listInstallations(
+	shopId: string,
+	cookie: string,
+	edge: string,
+	fetchFn: typeof fetch = fetch
+): Promise<InstallationsResult<Installation[]>> {
+	const base = edge.replace(/\/+$/, '');
+	let res: Response;
+	try {
+		res = await fetchFn(`${base}/v1/shops/${encodeURIComponent(shopId)}/installations`, {
+			headers: { Accept: 'application/json', Cookie: cookie },
+			signal: AbortSignal.timeout(8_000)
+		});
+	} catch {
+		return { ok: false, status: 503, message: 'Could not reach Platform. Try again in a moment.' };
+	}
+	const body = await readJson(res);
+	if (!res.ok) return { ok: false, status: res.status, message: explain(res.status, str(body.message)) };
+	const rows = Array.isArray(body.installations) ? body.installations : [];
+	const installations = rows.flatMap<Installation>((row) => {
+		if (typeof row !== 'object' || row === null) return [];
+		const record = row as Record<string, unknown>;
+		const id = str(record.installation_id);
+		const status = str(record.status);
+		return id ? [{ id, status }] : [];
+	});
+	return { ok: true, value: installations };
+}
+
+export async function revokeInstallation(
+	installationId: string,
+	reason: string,
+	idempotencyKey: string,
+	cookie: string,
+	edge: string,
+	fetchFn: typeof fetch = fetch
+): Promise<InstallationsResult<null>> {
+	const base = edge.replace(/\/+$/, '');
+	let res: Response;
+	try {
+		res = await fetchFn(`${base}/v1/installations/${encodeURIComponent(installationId)}/revoke`, {
+			method: 'POST',
+			headers: {
+				Accept: 'application/json',
+				'Content-Type': 'application/json',
+				'Idempotency-Key': idempotencyKey,
+				Cookie: cookie
+			},
+			body: JSON.stringify({ reason }),
+			signal: AbortSignal.timeout(10_000)
+		});
+	} catch {
+		return { ok: false, status: 503, message: 'Could not reach Platform. Try again in a moment.' };
+	}
+	const body = await readJson(res);
+	if (!res.ok) return { ok: false, status: res.status, message: explain(res.status, str(body.message)) };
+	return { ok: true, value: null };
+}
+
+
+===== FILE: src/lib/shop/link.ts =====
+// Pure helpers for POS claim-code linking. No I/O, so they are trivially testable.
+
+export const CLAIM_CODE_MIN = 6;
+export const CLAIM_CODE_MAX = 64;
+
+/** Uppercase, drop spaces/junk, and format 9 bare characters as AAA-BBB-CCC. */
+export function normalizeClaimCode(raw: string): string {
+	const cleaned = raw
+		.toUpperCase()
+		.replace(/[^A-Z0-9-]/g, '')
+		.replace(/-+/g, '-')
+		.replace(/^-|-$/g, '');
+	if (/^[A-Z0-9]{9}$/.test(cleaned)) {
+		return `${cleaned.slice(0, 3)}-${cleaned.slice(3, 6)}-${cleaned.slice(6)}`;
+	}
+	return cleaned;
+}
+
+/** Cheap client-side sanity check. The server is the real authority. */
+export function isPlausibleClaimCode(raw: string): boolean {
+	const code = normalizeClaimCode(raw);
+	return (
+		code.length >= CLAIM_CODE_MIN &&
+		code.length <= CLAIM_CODE_MAX &&
+		/^[A-Z0-9]+(-[A-Z0-9]+)*$/.test(code)
+	);
+}
+
+/** User-facing message for a failed link attempt. status 0 = network failure. */
+export function linkErrorMessage(status: number): string {
+	if (status === 0) return "Can't reach the portal. Check the internet connection.";
+	if (status === 400 || status === 401 || status === 403 || status === 404) {
+		return "That claim code isn't valid. Check it and try again.";
+	}
+	if (status === 410) {
+		return 'That claim code has expired or was already used. Generate a new one.';
+	}
+	if (status === 429) return 'Too many attempts. Wait a minute and try again.';
+	if (status >= 500) return 'The portal had a problem. Try again in a moment.';
+	return `Unexpected response (${status}). Try again.`;
+}
+
+
+===== FILE: src/lib/shop/list.ts =====
+/** The signed-in owner's shops, as Platform reports them. */
+import type { Owner } from '../auth/types';
+import { createPlatformClient, type TenantShop } from '../iam/platform';
+
+export interface ShopList {
+	businessName: string;
+	shops: TenantShop[];
+	/** Set when the list could not be loaded, so "no shops" and "could not ask" look different. */
+	failure: string | null;
+}
+
+const failed = (failure: string): ShopList => ({ businessName: '', shops: [], failure });
+
+export async function loadShopList(
+	owner: Owner | null,
+	cookie: string,
+	edge: string,
+	fetchFn?: typeof fetch
+): Promise<ShopList> {
+	if (!owner) return failed('Sign in to see your shops.');
+	const result = await createPlatformClient({ baseUrl: edge, cookie, fetchFn }).tenant(owner.tenantId);
+	if (!result.ok) return failed(result.failure.message);
+	if (!result.value) return failed('Platform did not let this session read your business.');
+	return {
+		businessName: result.value.displayName,
+		// Main shop first, then by name.
+		shops: [...result.value.shops].sort((a, b) => Number(b.main) - Number(a.main) || a.name.localeCompare(b.name)),
+		failure: null
+	};
+}
+
+
+===== FILE: src/lib/shop/management.ts =====
+/**
+ * Shop management the owner can perform from Portal: staff roles and PINs, and
+ * stock adjustments.
+ *
+ * These call a portal-shaped Platform route (`/pos/v1/portal/shops/{id}/...`).
+ * The local mock implements it today. A server that has not shipped the route
+ * answers 404/405/501 and the portal reports `available: false` instead of
+ * pretending the action worked, so the UI can hide management until the
+ * backend publishes it. Reads never guess: every field is parsed defensively.
+ */
+import type { IamFailureCode } from '../iam/client';
+
+export type StaffRole = 'owner' | 'manager' | 'cashier' | 'staff' | string;
+
+export interface StaffMember {
+	id: string;
+	name: string;
+	phone: string;
+	role: StaffRole;
+	shopIds: string[];
+	active: boolean;
+	pinSet: boolean;
+	addedAt: string | null;
+}
+
+export type ManagementResult<T> =
+	| { ok: true; value: T }
+	| { ok: false; status: number; message: string; available: false };
+
+export interface ManagementOptions {
+	baseUrl?: string;
+	cookie?: string;
+	fetchFn?: typeof fetch;
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+	typeof v === 'object' && v !== null && !Array.isArray(v);
+const str = (v: unknown, fallback = ''): string => (typeof v === 'string' ? v : fallback);
+const bool = (v: unknown): boolean => v === true;
+
+const MESSAGES: Record<IamFailureCode, string> = {
+	no_account: 'We could not find this business.',
+	invalid_credentials: 'Your session ended. Sign in again.',
+	authenticator_required: 'Enter the 6-digit code from your authenticator app.',
+	rate_limited: 'Too many attempts. Wait a minute and try again.',
+	invalid_request: 'That change was not accepted. Check the details and try again.',
+	unavailable: 'Management is temporarily unavailable. Try again in a moment.'
+};
+const unavailable = (status: number, message: string): { ok: false; status: number; message: string; available: false } => ({
+	ok: false,
+	status,
+	message,
+	available: false
+});
+
+function failureFor(status: number, body: Record<string, unknown>): { ok: false; status: number; message: string; available: false } {
+	// 404/405/501 mean the deployment does not carry this route yet.
+	if (status === 404 || status === 405 || status === 501) {
+		return unavailable(status, 'This management feature is not available on this server yet.');
+	}
+	const detail = str(body.message) || str((isRecord(body.error) ? body.error.message : '') as string);
+	if (status === 401) return unavailable(401, 'Your session ended. Sign in again.');
+	if (status === 403) return unavailable(403, 'Sign in with your authenticator code to manage this shop.');
+	if (status === 409) return unavailable(409, detail || 'That change conflicts with an existing one. Reload and try again.');
+	if (status === 429) return unavailable(429, 'Too many attempts. Wait a minute and try again.');
+	return unavailable(status, detail || `The service answered ${status}. Try again in a moment.`);
+}
+
+async function readJson(res: Response): Promise<Record<string, unknown>> {
+	try {
+		const body: unknown = await res.json();
+		return isRecord(body) ? body : {};
+	} catch {
+		return {};
+	}
+}
+
+function staffOf(raw: unknown): StaffMember | null {
+	if (!isRecord(raw)) return null;
+	const id = str(raw.id);
+	const name = str(raw.name);
+	if (!id || !name) return null;
+	return {
+		id,
+		name,
+		phone: str(raw.phone),
+		role: str(raw.role, 'staff'),
+		shopIds: Array.isArray(raw.shop_ids) ? raw.shop_ids.filter((v): v is string => typeof v === 'string') : [],
+		active: bool(raw.active),
+		pinSet: bool(raw.pin_set),
+		addedAt: str(raw.added_at) || null
+	};
+}
+
+export function createManagementClient(options: ManagementOptions = {}) {
+	const base = (options.baseUrl ?? '').replace(/\/+$/, '');
+	const doFetch = options.fetchFn ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init));
+
+	async function call(path: string, init: RequestInit = {}): Promise<Response | null> {
+		const headers: Record<string, string> = { Accept: 'application/json' };
+		if (init.body) headers['Content-Type'] = 'application/json';
+		if (options.cookie) headers.Cookie = options.cookie;
+		try {
+			return await doFetch(`${base}${path}`, {
+				...init,
+				headers,
+				credentials: 'same-origin',
+				signal: AbortSignal.timeout(10_000)
+			});
+		} catch {
+			return null;
+		}
+	}
+
+	const shopPath = (shopId: string) => `/pos/v1/portal/shops/${encodeURIComponent(shopId)}`;
+
+	return {
+		async listStaff(shopId: string): Promise<ManagementResult<StaffMember[]>> {
+			const res = await call(`${shopPath(shopId)}/staff`);
+			if (!res) return unavailable(503, MESSAGES.unavailable);
+			const body = await readJson(res);
+			if (!res.ok) return failureFor(res.status, body);
+			const rows = Array.isArray(body.staff) ? body.staff : [];
+			return { ok: true, value: rows.flatMap((row) => { const next = staffOf(row); return next ? [next] : []; }) };
+		},
+
+		async resetPin(shopId: string, staffId: string): Promise<ManagementResult<StaffMember>> {
+			const res = await call(`${shopPath(shopId)}/staff/${encodeURIComponent(staffId)}/pin-reset`, {
+				method: 'POST',
+				body: '{}'
+			});
+			if (!res) return unavailable(503, MESSAGES.unavailable);
+			const body = await readJson(res);
+			if (!res.ok) return failureFor(res.status, body);
+			const member = staffOf(body.staff);
+			return member
+				? { ok: true, value: member }
+				: unavailable(502, 'The service sent an unexpected reply.');
+		},
+
+		async setStaffActive(shopId: string, staffId: string, active: boolean): Promise<ManagementResult<StaffMember>> {
+			const res = await call(`${shopPath(shopId)}/staff/${encodeURIComponent(staffId)}`, {
+				method: 'PATCH',
+				body: JSON.stringify({ active })
+			});
+			if (!res) return unavailable(503, MESSAGES.unavailable);
+			const body = await readJson(res);
+			if (!res.ok) return failureFor(res.status, body);
+			const member = staffOf(body.staff);
+			return member
+				? { ok: true, value: member }
+				: unavailable(502, 'The service sent an unexpected reply.');
+		},
+
+		/** `delta` adds (or removes) units; `set` makes available stock an exact number. */
+		async adjustStock(
+			shopId: string,
+			sku: string,
+			change: { delta: number } | { set: number }
+		): Promise<ManagementResult<{ sku: string; available: string; onHand: string }>> {
+			const res = await call(`${shopPath(shopId)}/inventory/${encodeURIComponent(sku)}/adjust`, {
+				method: 'POST',
+				body: JSON.stringify(change)
+			});
+			if (!res) return unavailable(503, MESSAGES.unavailable);
+			const body = await readJson(res);
+			if (!res.ok) return failureFor(res.status, body);
+			const item = isRecord(body.item) ? body.item : {};
+			const resultSku = str(item.sku, sku);
+			return {
+				ok: true,
+				value: {
+					sku: resultSku,
+					available: str(item.available, '0'),
+					onHand: str(item.on_hand, '0')
+				}
+			};
+		}
+	};
+}
+
+export function explainManagement(failure: ManagementResult<unknown>): string {
+	return failure.ok ? '' : failure.message;
+}
+
+
+===== FILE: src/lib/shop/messaging.ts =====
+/**
+ * Messaging client for the Portal owner surface.
+ *
+ * Calls Messaging's /v1/owner/* routes through the edge (the same origin that fronts IAM and
+ * Platform). The browser's IAM cookie is forwarded to the edge, which verifies the session and
+ * tells Messaging who the owner is. The portal never sends a tenant: Messaging takes it from the
+ * verified session and checks that the shop and sender belong to it.
+ */
+
+export interface Sender {
+	id: string;
+	scope: string;
+	scopeId: string | null;
+	phone: string;
+	provider: string;
+	status: string;
+}
+
+export type SendersResult =
+	| { ok: true; value: Sender[] }
+	| { ok: false; status: number; message: string };
+
+export type QueueResult =
+	| { ok: true; id: string; status: string }
+	| { ok: false; status: number; message: string };
+
+export type MessageStatus =
+	| { ok: true; status: string; category: string; purpose: string; recipient: string; attempts: number; lastError: string | null }
+	| { ok: false; status: number; message: string };
+
+const readJson = async (res: Response): Promise<Record<string, unknown>> => {
+	try {
+		const body: unknown = await res.json();
+		return typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
+	} catch {
+		return {};
+	}
+};
+
+const str = (v: unknown, fallback = ''): string => (typeof v === 'string' ? v : fallback);
+
+const sendersOf = (raw: unknown): Sender[] | null => {
+	if (!Array.isArray(raw)) return null;
+	return raw.flatMap<Sender>((row) => {
+		if (typeof row !== 'object' || row === null) return [];
+		const r = row as Record<string, unknown>;
+		const id = str(r.id);
+		if (!id) return [];
+		return [{
+			id,
+			scope: str(r.scope),
+			scopeId: typeof r.scope_id === 'string' ? r.scope_id : null,
+			phone: str(r.phone),
+			provider: str(r.provider),
+			status: str(r.status)
+		}];
+	});
+};
+
+const baseOf = (edge: string): string => edge.replace(/\/+$/, '');
+
+const errorMessage = (body: Record<string, unknown>, status: number): string => {
+	const error = body.error;
+	if (typeof error === 'string' && error) return error;
+	if (error && typeof error === 'object' && 'message' in error && typeof (error as Record<string, unknown>).message === 'string') {
+		return (error as Record<string, unknown>).message as string;
+	}
+	return `Messaging answered ${status}.`;
+};
+
+export async function listSenders(
+	cookie: string,
+	edge: string,
+	fetchFn: typeof fetch = fetch
+): Promise<SendersResult> {
+	const base = baseOf(edge);
+	let res: Response;
+	try {
+		res = await fetchFn(`${base}/v1/owner/senders`, {
+			headers: { Accept: 'application/json', Cookie: cookie },
+			signal: AbortSignal.timeout(10_000)
+		});
+	} catch {
+		return { ok: false, status: 503, message: 'Could not reach Messaging. Try again in a moment.' };
+	}
+	const body = await readJson(res);
+	if (!res.ok) {
+		return { ok: false, status: res.status, message: errorMessage(body, res.status) };
+	}
+	const senders = sendersOf(body);
+	if (!senders) return { ok: false, status: 502, message: 'Messaging sent an unexpected reply.' };
+	return { ok: true, value: senders };
+}
+
+export async function queueMessage(
+	senderId: string,
+	to: string,
+	bodyText: string,
+	purpose: string,
+	category: string,
+	idempotencyKey: string,
+	cookie: string,
+	edge: string,
+	shopId: string,
+	fetchFn: typeof fetch = fetch
+): Promise<QueueResult> {
+	const base = baseOf(edge);
+	let res: Response;
+	try {
+		res = await fetchFn(`${base}/v1/owner/messages`, {
+			method: 'POST',
+			headers: {
+				Accept: 'application/json',
+				'Content-Type': 'application/json',
+				'Idempotency-Key': idempotencyKey,
+				Cookie: cookie
+			},
+			body: JSON.stringify({ sender_id: senderId, to, body_text: bodyText, purpose, category, shop_id: shopId }),
+			signal: AbortSignal.timeout(10_000)
+		});
+	} catch {
+		return { ok: false, status: 503, message: 'Could not reach Messaging. Try again in a moment.' };
+	}
+	const body = await readJson(res);
+	if (!res.ok) {
+		return { ok: false, status: res.status, message: errorMessage(body, res.status) };
+	}
+	return { ok: true, id: str(body.id), status: str(body.status, 'queued') };
+}
+
+export async function showMessage(
+	id: string,
+	cookie: string,
+	edge: string,
+	fetchFn: typeof fetch = fetch
+): Promise<MessageStatus> {
+	const base = baseOf(edge);
+	let res: Response;
+	try {
+		res = await fetchFn(`${base}/v1/owner/messages/${encodeURIComponent(id)}`, {
+			headers: { Accept: 'application/json', Cookie: cookie },
+			signal: AbortSignal.timeout(10_000)
+		});
+	} catch {
+		return { ok: false, status: 503, message: 'Could not reach Messaging. Try again in a moment.' };
+	}
+	if (res.status === 404) return { ok: false, status: 404, message: 'Message not found.' };
+	if (!res.ok) {
+		return { ok: false, status: res.status, message: `Messaging answered ${res.status}.` };
+	}
+	const body = await readJson(res);
+	return {
+		ok: true,
+		status: str(body.status),
+		category: str(body.category),
+		purpose: str(body.purpose),
+		recipient: str(body.recipient),
+		attempts: typeof body.attempts === 'number' ? body.attempts : 0,
+		lastError: typeof body.last_error === 'string' ? body.last_error : null
+	};
+}
+
+
+===== FILE: src/lib/shop/monitor-access.ts =====
+/**
+ * Server-side: may this session watch this shop live? Asks Sync's own scope check through the
+ * edge. Sync forwards the IAM cookie to Platform's monitor-access (MFA + shop in the session's
+ * tenant). The portal adds no ownership rule of its own.
+ */
+import type { Owner } from '../auth/types';
+import type { MonitorScope } from './monitor';
+
+export type MonitorAccess =
+	| { state: 'ok'; scope: MonitorScope }
+	| { state: 'signed_out' }
+	| { state: 'needs_mfa' }
+	| { state: 'denied' }
+	| { state: 'unavailable'; message: string };
+
+const unavailable = (): MonitorAccess => ({
+	state: 'unavailable',
+	message: 'Live data is temporarily unavailable. Try again in a moment.'
+});
+
+export async function checkMonitorAccess(
+	shopId: string,
+	owner: Owner | null,
+	cookie: string,
+	edge: string,
+	fetchFn: typeof fetch = fetch
+): Promise<MonitorAccess> {
+	if (!owner) return { state: 'signed_out' };
+	const base = edge.replace(/\/+$/, '');
+	let res: Response;
+	try {
+		res = await fetchFn(`${base}/v1/sync/monitor/scope?shop=${encodeURIComponent(shopId)}`, {
+			headers: { Accept: 'application/json', Cookie: cookie },
+			signal: AbortSignal.timeout(8_000)
+		});
+	} catch {
+		return unavailable();
+	}
+	if (res.status === 401) return { state: 'signed_out' };
+	// Sync answers 403 for every refusal. A password-only session is the one we can explain.
+	if (res.status === 403) return owner.assurance === 'password' ? { state: 'needs_mfa' } : { state: 'denied' };
+	if (!res.ok) return unavailable();
+
+	const body = (await res.json().catch(() => null)) as { data?: Record<string, unknown> } | null;
+	const data = body?.data;
+	if (!data || typeof data.tenant !== 'string' || typeof data.shop !== 'string' || typeof data.stream !== 'string') {
+		return unavailable();
+	}
+	if (data.tenant.toLowerCase() !== owner.tenantId.toLowerCase() || data.shop !== shopId) return { state: 'denied' };
+	return { state: 'ok', scope: { tenant: data.tenant, shop: data.shop, stream: data.stream } };
+}
+
+
+===== FILE: src/lib/shop/monitor.ts =====
+/**
+ * Live shop monitor: typed client for server/sync's monitor socket
+ * (/v1/sync/monitor/ws, subprotocol pos.terminal.v1). Mirrors Sync's own monitor.js.
+ * Every frame is { version: 1, type, ... } with EXACTLY the fields the route allows.
+ * Sync closes with 1008 when the session or MFA ended; that is final, so we do not retry it.
+ */
+export const SUBPROTOCOL = 'pos.terminal.v1';
+export const MONITOR_PATH = '/v1/sync/monitor/ws';
+
+export interface MonitorScope { tenant: string; shop: string; stream: string }
+/** One item snapshot on a sale, when the sender includes it. */
+export interface MonitorLine {
+	sku: string;
+	name: string;
+	quantity: number;
+	unitPriceMinor: string;
+}
+export interface MonitorSale {
+	orderId: string;
+	currency: string;
+	/** Integer minor units as a string (can exceed Number's safe range). */
+	totalMinor: string;
+	/** Only set if Sync sends occurred_at; not part of the confirmed contract. */
+	occurredAt: string | null;
+	/**
+	 * Optional presentation fields. Sync's confirmed sale contract carries only
+	 * order_id, currency and total_minor; a richer producer (or the local mock)
+	 * may add these and the portal will show them. Never required.
+	 */
+	status?: string;
+	customer?: string;
+	paymentMethod?: string;
+	lines?: MonitorLine[];
+}
+export interface MonitorStockItem {
+	sku: string;
+	location: string;
+	onHand: string;
+	reserved: string;
+	available: string;
+	/** Optional presentation fields, same rule as MonitorSale. */
+	name?: string;
+	updatedAt?: string;
+}
+export type MonitorStatus = 'live' | 'catching-up' | 'last-synced';
+export interface MonitorNotification {
+	eventId: string;
+	orderId: string;
+	kind: string;
+	status: string;
+	/** Masked recipient (last 4 digits only). Sync omits the message text. */
+	recipientHint: string;
+	dispatchedAt: string | null;
+	expiresAt: string | null;
+}
+export interface MonitorSnapshot {
+	status: MonitorStatus;
+	stock: MonitorStockItem[];
+	recentSales: MonitorSale[];
+	recentNotifications: MonitorNotification[];
+	totalsMinor: Record<string, string>;
+	lastSeenAt: string | null;
+	asOf: string | null;
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const str = (v: unknown): string | null => (typeof v === 'string' ? v : null);
+
+/** Null when the body is not an object; malformed rows are dropped, never guessed. */
+export function parseSnapshot(body: unknown): MonitorSnapshot | null {
+	if (!isRecord(body)) return null;
+	const status: MonitorStatus = body.status === 'live' || body.status === 'catching-up' ? body.status : 'last-synced';
+
+	const recentSales = (Array.isArray(body.recent_sales) ? body.recent_sales : []).flatMap<MonitorSale>((raw) => {
+		if (!isRecord(raw)) return [];
+		const orderId = str(raw.order_id);
+		const currency = str(raw.currency);
+		const total = str(raw.total_minor);
+		if (!orderId || !currency || total === null || !/^-?\d+$/.test(total)) return [];
+		const sale: MonitorSale = { orderId, currency, totalMinor: total, occurredAt: str(raw.occurred_at) };
+		// Optional presentation fields: keep the object unchanged when absent.
+		const status = str(raw.status);
+		const customer = str(raw.customer);
+		const paymentMethod = str(raw.payment_method);
+		if (status) sale.status = status;
+		if (customer) sale.customer = customer;
+		if (paymentMethod) sale.paymentMethod = paymentMethod;
+		if (Array.isArray(raw.lines)) {
+			const lines = raw.lines.flatMap<MonitorLine>((line) => {
+				if (!isRecord(line)) return [];
+				const sku = str(line.sku);
+				const name = str(line.name) ?? '';
+				const quantity = typeof line.quantity === 'number' && Number.isInteger(line.quantity) ? line.quantity : null;
+				const unitPriceMinor = str(line.unit_price_minor);
+				if (!sku || quantity === null || unitPriceMinor === null || !/^-?\d+$/.test(unitPriceMinor)) return [];
+				return [{ sku, name, quantity, unitPriceMinor }];
+			});
+			if (lines.length) sale.lines = lines;
+		}
+		return [sale];
+	});
+
+	const stock = (Array.isArray(body.stock) ? body.stock : []).flatMap<MonitorStockItem>((raw) => {
+		if (!isRecord(raw)) return [];
+		const sku = str(raw.sku);
+		const location = str(raw.location);
+		if (!sku || !location) return [];
+		const item: MonitorStockItem = {
+			sku,
+			location,
+			onHand: str(raw.on_hand) ?? '0',
+			reserved: str(raw.reserved) ?? '0',
+			available: str(raw.available) ?? '0'
+		};
+		const name = str(raw.name);
+		const updatedAt = str(raw.updated_at);
+		if (name) item.name = name;
+		if (updatedAt) item.updatedAt = updatedAt;
+		return [item];
+	});
+
+	const totalsMinor: Record<string, string> = {};
+	if (isRecord(body.sales_totals_minor)) {
+		for (const [currency, total] of Object.entries(body.sales_totals_minor)) {
+			if (typeof total === 'string') totalsMinor[currency] = total;
+		}
+	}
+	const recentNotifications = (Array.isArray(body.recent_notifications) ? body.recent_notifications : []).flatMap<MonitorNotification>((raw) => {
+		if (!isRecord(raw)) return [];
+		const eventId = str(raw.event_id);
+		const orderId = str(raw.order_id);
+		const kind = str(raw.kind);
+		const status = str(raw.status);
+		if (!eventId || !orderId || !kind || !status) return [];
+		return [{
+			eventId,
+			orderId,
+			kind,
+			status,
+			recipientHint: str(raw.recipient_hint) ?? '',
+			dispatchedAt: str(raw.dispatched_at),
+			expiresAt: str(raw.expires_at)
+		}];
+	});
+	return { status, stock, recentSales, recentNotifications, totalsMinor, lastSeenAt: str(body.last_seen_at), asOf: str(body.as_of) };
+}
+
+const scopeOf = (s: MonitorScope): MonitorScope => ({ tenant: s.tenant, shop: s.shop, stream: s.stream });
+export const helloFrame = () => ({ version: 1, type: 'hello', capabilities: ['monitor'] });
+export const subscribeFrame = (scope: MonitorScope) => ({ version: 1, type: 'subscribe', id: 'owner', scope: scopeOf(scope) });
+export const ackFrame = (scope: MonitorScope, generation: string, cursor: string) => ({
+	version: 1, type: 'ack', scope: scopeOf(scope), generation, cursor
+});
+
+export interface ServerFrame { type: string; generation: string | null; cursor: string | null; body: unknown }
+
+/** Parses one wire frame. Accepts a Buffer too, which is what the server-side socket delivers. */
+export function parseServerFrame(data: unknown): ServerFrame | null {
+	let text: string;
+	if (typeof data === 'string') text = data;
+	else if (data instanceof Uint8Array) text = new TextDecoder().decode(data);
+	else return null;
+	let value: unknown;
+	try { value = JSON.parse(text); } catch { return null; }
+	if (!isRecord(value) || typeof value.type !== 'string') return null;
+	return { type: value.type, generation: str(value.generation), cursor: str(value.cursor), body: value.body };
+}
+
+const parseFrame = parseServerFrame;
+
+export type MonitorState = 'connecting' | 'live' | 'reconnecting' | 'denied' | 'stopped';
+
+/** The slice of WebSocket the client uses, so tests can drive a fake. */
+export interface SocketLike {
+	onopen: ((event: unknown) => void) | null;
+	onmessage: ((event: { data: unknown }) => void) | null;
+	onclose: ((event: { code?: number }) => void) | null;
+	onerror: ((event: unknown) => void) | null;
+	send(data: string): void;
+	close(): void;
+}
+
+export interface MonitorClientOptions {
+	url: string;
+	scope: MonitorScope;
+	onSnapshot(snapshot: MonitorSnapshot): void;
+	onState?(state: MonitorState): void;
+	connect?: (url: string, protocols: string[]) => SocketLike;
+	setTimer?: (fn: () => void, ms: number) => unknown;
+	clearTimer?: (handle: unknown) => void;
+	baseDelayMs?: number;
+	maxDelayMs?: number;
+}
+
+export function createMonitorClient(options: MonitorClientOptions) {
+	const connect = options.connect ?? ((url: string, protocols: string[]) => new WebSocket(url, protocols) as unknown as SocketLike);
+	const setTimer = options.setTimer ?? ((fn: () => void, ms: number) => setTimeout(fn, ms));
+	const clearTimer = options.clearTimer ?? ((handle: unknown) => clearTimeout(handle as ReturnType<typeof setTimeout>));
+	const base = options.baseDelayMs ?? 1000;
+	const max = options.maxDelayMs ?? 20_000;
+	const scope = scopeOf(options.scope);
+
+	let socket: SocketLike | null = null;
+	let timer: unknown = null;
+	let attempt = 0;
+	let stopped = true;
+	let state: MonitorState = 'stopped';
+
+	const setState = (next: MonitorState) => {
+		if (next === state) return;
+		state = next;
+		options.onState?.(next);
+	};
+	const send = (s: SocketLike, frame: unknown) => {
+		try { s.send(JSON.stringify(frame)); } catch { /* closing; onclose decides */ }
+	};
+
+	function scheduleRetry() {
+		if (stopped) return;
+		setState('reconnecting');
+		const delay = Math.min(base * 2 ** attempt, max);
+		attempt += 1;
+		timer = setTimer(open, delay);
+	}
+
+	function open() {
+		timer = null;
+		let s: SocketLike;
+		try { s = connect(options.url, [SUBPROTOCOL]); } catch { scheduleRetry(); return; }
+		socket = s;
+		s.onopen = () => send(s, helloFrame());
+		s.onmessage = (event) => {
+			if (s !== socket) return;
+			const frame = parseFrame(event.data);
+			if (!frame) return;
+			if (frame.type === 'welcome' || frame.type === 'reset') {
+				send(s, subscribeFrame(scope));
+			} else if (frame.type === 'snapshot') {
+				const snapshot = parseSnapshot(frame.body);
+				if (!snapshot) return;
+				attempt = 0;
+				setState('live');
+				options.onSnapshot(snapshot);
+				if (frame.generation && frame.cursor) send(s, ackFrame(scope, frame.generation, frame.cursor));
+			}
+		};
+		s.onclose = (event) => {
+			if (s !== socket) return;
+			socket = null;
+			if (stopped) return;
+			if (event.code === 1008) { setState('denied'); return; }
+			scheduleRetry();
+		};
+		s.onerror = () => { /* onclose follows */ };
+	}
+
+	return {
+		start() {
+			if (!stopped) return;
+			stopped = false;
+			attempt = 0;
+			setState('connecting');
+			open();
+		},
+		stop() {
+			stopped = true;
+			if (timer !== null) clearTimer(timer);
+			timer = null;
+			const s = socket;
+			socket = null;
+			try { s?.close(); } catch { /* already closed */ }
+			setState('stopped');
+		}
+	};
+}
+
+/** ws:// or wss:// on the page's own origin, which is where the edge serves Sync. */
+export function monitorUrl(loc: { protocol: string; host: string }, shop: string): string {
+	const scheme = loc.protocol === 'https:' ? 'wss:' : 'ws:';
+	return `${scheme}//${loc.host}${MONITOR_PATH}?shop=${encodeURIComponent(shop)}`;
+}
+
+/**
+ * The same socket reached from the portal's server through the edge, so a page
+ * load can read one snapshot without the browser. `edge` is http(s)://host.
+ */
+export function monitorUrlForEdge(edge: string, shop: string): string {
+	const base = edge.replace(/\/+$/, '').replace(/^http:/, 'ws:').replace(/^https:/, 'wss:');
+	return `${base}${MONITOR_PATH}?shop=${encodeURIComponent(shop)}`;
+}
+
+/** Minor units to display money. Always 2 decimals: the POS stores paisa/cents, whatever ICU says about the currency. */
+export function formatMinor(currency: string, minor: string): string {
+	const n = Number(minor);
+	if (!Number.isFinite(n)) return `${currency} ${minor}`;
+	try {
+		return new Intl.NumberFormat('en', {
+			style: 'currency',
+			currency,
+			minimumFractionDigits: 2,
+			maximumFractionDigits: 2
+		}).format(n / 100);
+	} catch {
+		return `${currency} ${(n / 100).toFixed(2)}`;
+	}
+}
+
+
+===== FILE: src/lib/shop/portal-data.ts =====
+/**
+ * Portal's read model for a single shop, built from the Sync monitor snapshot.
+ *
+ * Sync's confirmed contract carries recent sales and stock rows. Sales are what
+ * the portal presents as orders; a sale and an order share `order_id`. Optional
+ * presentation fields (line items, customer, payment method, product name) are
+ * passed through when a producer sends them and simply omitted otherwise, so
+ * the same code works against the real Sync server and the local mock.
+ *
+ * Pure: no fetch, no Svelte, no storage. Money stays integer minor units.
+ */
+import type { MonitorLine, MonitorSnapshot, MonitorStockItem } from './monitor';
+
+export type OrderStatus = 'settled' | 'correction' | 'voided' | 'unknown';
+
+export interface OrderLine {
+	sku: string;
+	name: string;
+	quantity: number;
+	unitPriceMinor: string;
+}
+
+export interface Order {
+	orderId: string;
+	shopId: string;
+	currency: string;
+	totalMinor: string;
+	occurredAt: string | null;
+	status: OrderStatus;
+	customer: string;
+	paymentMethod: string;
+	lines: OrderLine[];
+}
+
+export interface InventoryItem {
+	sku: string;
+	name: string;
+	location: string;
+	onHand: string;
+	reserved: string;
+	available: string;
+	updatedAt: string | null;
+	/** True when available stock is at or below the low-stock threshold. */
+	lowStock: boolean;
+}
+
+export interface SalesSummary {
+	currency: string;
+	totalMinor: string;
+	orderCount: number;
+	/** Integer minor units, rounded down, as a string. */
+	averageMinor: string;
+	itemCount: number;
+}
+
+export interface ShopData {
+	status: MonitorSnapshot['status'];
+	orders: Order[];
+	inventory: InventoryItem[];
+	summary: SalesSummary[];
+	notifications: MonitorSnapshot['recentNotifications'];
+	lastSeenAt: string | null;
+	asOf: string | null;
+}
+
+/** A product at or below this available quantity is called low. */
+export const LOW_STOCK_THRESHOLD = 5;
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+	typeof v === 'object' && v !== null && !Array.isArray(v);
+
+const normalizeStatus = (raw: string | undefined): OrderStatus => {
+	switch ((raw ?? '').trim().toLowerCase()) {
+		case 'settled':
+		case 'completed':
+		case 'paid':
+			return 'settled';
+		case 'correction':
+		case 'refunded':
+		case 'partially_refunded':
+			return 'correction';
+		case 'voided':
+		case 'cancelled':
+		case 'canceled':
+			return 'voided';
+		case '':
+			return 'settled';
+		default:
+			return 'unknown';
+	}
+};
+
+const linesOf = (lines: MonitorLine[] | undefined): OrderLine[] =>
+	(lines ?? []).map((line) => ({
+		sku: line.sku,
+		name: line.name || line.sku,
+		quantity: line.quantity,
+		unitPriceMinor: line.unitPriceMinor
+	}));
+
+function compareOrders(a: { occurredAt: string | null; orderId: string }, b: { occurredAt: string | null; orderId: string }) {
+	const at = a.occurredAt ? Date.parse(a.occurredAt) : Number.NEGATIVE_INFINITY;
+	const bt = b.occurredAt ? Date.parse(b.occurredAt) : Number.NEGATIVE_INFINITY;
+	if (Number.isFinite(at) && Number.isFinite(bt) && at !== bt) return bt - at;
+	if (Number.isFinite(at) !== Number.isFinite(bt)) return Number.isFinite(bt) ? 1 : -1;
+	if (!Number.isFinite(at)) return 0; // undated: keep the order Sync sent
+	return a.orderId.localeCompare(b.orderId);
+}
+
+/** Recent sales as orders, newest first. */
+export function ordersFrom(snapshot: MonitorSnapshot, shopId: string): Order[] {
+	return snapshot.recentSales
+		.map<Order>((sale) => ({
+			orderId: sale.orderId,
+			shopId,
+			currency: sale.currency,
+			totalMinor: sale.totalMinor,
+			occurredAt: sale.occurredAt,
+			status: normalizeStatus(sale.status),
+			customer: sale.customer ?? 'Walk-in',
+			paymentMethod: sale.paymentMethod ?? '',
+			lines: linesOf(sale.lines)
+		}))
+		.sort(compareOrders);
+}
+
+export function orderFrom(snapshot: MonitorSnapshot, shopId: string, orderId: string): Order | null {
+	return ordersFrom(snapshot, shopId).find((order) => order.orderId === orderId) ?? null;
+}
+
+const integer = (raw: string): number | null => {
+	const n = Number(raw);
+	return Number.isSafeInteger(n) ? n : null;
+};
+
+/** Stock rows, sorted by name and SKU. A row without a name falls back to its SKU. */
+export function inventoryFrom(snapshot: MonitorSnapshot): InventoryItem[] {
+	return snapshot.stock
+		.map((row: MonitorStockItem): InventoryItem => {
+			const available = row.available;
+			const n = integer(available);
+			return {
+				sku: row.sku,
+				name: row.name || row.sku,
+				location: row.location,
+				onHand: row.onHand,
+				reserved: row.reserved,
+				available,
+				updatedAt: row.updatedAt ?? null,
+				lowStock: n !== null && n <= LOW_STOCK_THRESHOLD
+			};
+		})
+		.sort((a, b) => a.name.localeCompare(b.name) || a.sku.localeCompare(b.sku) || a.location.localeCompare(b.location));
+}
+
+/**
+ * Totals per currency, counted from the snapshot's recent orders. Uses BigInt so
+ * a long-valued minor amount can never lose precision.
+ * `itemCount` counts units only when line items were sent.
+ */
+export function summaryFrom(orders: Order[]): SalesSummary[] {
+	const byCurrency = new Map<string, { total: bigint; count: number; items: number }>();
+	for (const order of orders) {
+		const current = byCurrency.get(order.currency) ?? { total: 0n, count: 0, items: 0 };
+		current.total += BigInt(order.totalMinor);
+		current.count += 1;
+		for (const line of order.lines) current.items += line.quantity;
+		byCurrency.set(order.currency, current);
+	}
+	return [...byCurrency.entries()]
+		.map(([currency, value]) => ({
+			currency,
+			totalMinor: value.total.toString(),
+			orderCount: value.count,
+			averageMinor: value.count ? (value.total / BigInt(value.count)).toString() : '0',
+			itemCount: value.items
+		}))
+		.sort((a, b) => a.currency.localeCompare(b.currency));
+}
+
+export function shopDataFrom(snapshot: MonitorSnapshot, shopId: string): ShopData {
+	const orders = ordersFrom(snapshot, shopId);
+	return {
+		status: snapshot.status,
+		orders,
+		inventory: inventoryFrom(snapshot),
+		summary: summaryFrom(orders),
+		notifications: snapshot.recentNotifications,
+		lastSeenAt: snapshot.lastSeenAt,
+		asOf: snapshot.asOf
+	};
+}
+
+/** Defensive parse of the JSON body the portal's own API returns. */
+export function parseShopData(body: unknown): ShopData | null {
+	if (!isRecord(body) || !Array.isArray(body.orders) || !Array.isArray(body.inventory)) return null;
+	const orders = body.orders.flatMap<Order>((raw) => {
+		if (!isRecord(raw)) return [];
+		const orderId = typeof raw.orderId === 'string' ? raw.orderId : '';
+		const currency = typeof raw.currency === 'string' ? raw.currency : '';
+		const totalMinor = typeof raw.totalMinor === 'string' ? raw.totalMinor : '';
+		if (!orderId || !currency || !/^-?\d+$/.test(totalMinor)) return [];
+		return [{
+			orderId,
+			shopId: typeof raw.shopId === 'string' ? raw.shopId : '',
+			currency,
+			totalMinor,
+			occurredAt: typeof raw.occurredAt === 'string' ? raw.occurredAt : null,
+			status: normalizeStatus(typeof raw.status === 'string' ? raw.status : undefined),
+			customer: typeof raw.customer === 'string' ? raw.customer : 'Walk-in',
+			paymentMethod: typeof raw.paymentMethod === 'string' ? raw.paymentMethod : '',
+			lines: Array.isArray(raw.lines)
+				? raw.lines.flatMap<OrderLine>((line) => {
+						if (!isRecord(line)) return [];
+						const sku = typeof line.sku === 'string' ? line.sku : '';
+						const unitPriceMinor = typeof line.unitPriceMinor === 'string' ? line.unitPriceMinor : '';
+						const quantity = typeof line.quantity === 'number' ? line.quantity : 0;
+						if (!sku || !/^-?\d+$/.test(unitPriceMinor)) return [];
+						return [{ sku, name: typeof line.name === 'string' ? line.name : sku, quantity, unitPriceMinor }];
+					})
+				: []
+		}];
+	});
+	const inventory = body.inventory.flatMap<InventoryItem>((raw) => {
+		if (!isRecord(raw)) return [];
+		const sku = typeof raw.sku === 'string' ? raw.sku : '';
+		if (!sku) return [];
+		return [{
+			sku,
+			name: typeof raw.name === 'string' ? raw.name : sku,
+			location: typeof raw.location === 'string' ? raw.location : '',
+			onHand: typeof raw.onHand === 'string' ? raw.onHand : '0',
+			reserved: typeof raw.reserved === 'string' ? raw.reserved : '0',
+			available: typeof raw.available === 'string' ? raw.available : '0',
+			updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : null,
+			lowStock: raw.lowStock === true
+		}];
+	});
+	const summary = Array.isArray(body.summary)
+		? body.summary.flatMap<SalesSummary>((raw) => {
+				if (!isRecord(raw)) return [];
+				const currency = typeof raw.currency === 'string' ? raw.currency : '';
+				const totalMinor = typeof raw.totalMinor === 'string' ? raw.totalMinor : '';
+				if (!currency || !/^-?\d+$/.test(totalMinor)) return [];
+				return [{
+					currency,
+					totalMinor,
+					orderCount: typeof raw.orderCount === 'number' ? raw.orderCount : 0,
+					averageMinor: typeof raw.averageMinor === 'string' ? raw.averageMinor : '0',
+					itemCount: typeof raw.itemCount === 'number' ? raw.itemCount : 0
+				}];
+			})
+		: [];
+	const notifications = Array.isArray(body.notifications) ? (body.notifications as ShopData['notifications']) : [];
+	return {
+		status: body.status === 'live' || body.status === 'catching-up' ? body.status : 'last-synced',
+		orders,
+		inventory,
+		summary,
+		notifications,
+		lastSeenAt: typeof body.lastSeenAt === 'string' ? body.lastSeenAt : null,
+		asOf: typeof body.asOf === 'string' ? body.asOf : null
+	};
+}
+
+
+===== FILE: src/lib/shop/registry.ts =====
+/** Browser-local repository of known shops. */
+import { forgetShop, parseSavedShops, rememberShop, type SavedShop } from './domain';
+
+const KEY = 'portal.shops.v1';
+
+export function listShops(): SavedShop[] {
+	try {
+		return parseSavedShops(localStorage.getItem(KEY));
+	} catch {
+		return [];
+	}
+}
+
+function persist(shops: SavedShop[]): SavedShop[] {
+	try {
+		localStorage.setItem(KEY, JSON.stringify(shops));
+	} catch {
+		// Private mode or full storage: keep working for this visit.
+	}
+	return shops;
+}
+
+export const saveShop = (shop: SavedShop) => persist(rememberShop(listShops(), shop));
+export const removeShop = (shopId: string) => persist(forgetShop(listShops(), shopId));
+
+
+===== FILE: src/lib/shop/server-access.ts =====
+/**
+ * Shared server-side plumbing for the portal's JSON API. Each route asks the
+ * same two questions the page does: is there a session, and may it watch this
+ * shop? The answer comes from Sync/Platform through the edge, never from a rule
+ * the portal invents.
+ */
+import { getEdgeUrl } from '../iam/runtime';
+import { checkMonitorAccess } from './monitor-access';
+import { shopDataFrom, type ShopData } from './portal-data';
+import { readSnapshot } from './snapshot-server';
+
+export type ApiResult<T> =
+	| { ok: true; value: T }
+	| { ok: false; status: number; code: string; message: string };
+
+export interface ShopDataResult {
+	data: ShopData;
+}
+
+export async function shopDataFor(
+	event: { locals: App.Locals; request: Request },
+	shopId: string,
+	timeoutMs?: number
+): Promise<ApiResult<ShopDataResult>> {
+	const owner = event.locals.owner;
+	if (!owner) return { ok: false, status: 401, code: 'unauthorized', message: 'Sign in again.' };
+	// A password-only session never reaches Sync. Platform also requires MFA; checking here too means
+	// one misconfigured upstream cannot open shop data to a weaker session.
+	if (owner.assurance !== 'mfa') {
+		return { ok: false, status: 403, code: 'mfa_required', message: MFA_REQUIRED_MESSAGE };
+	}
+
+	const cookie = event.request.headers.get('cookie') ?? '';
+	const edge = getEdgeUrl();
+	const access = await checkMonitorAccess(shopId, owner, cookie, edge);
+	if (access.state === 'signed_out') {
+		return { ok: false, status: 401, code: 'unauthorized', message: 'Sign in again.' };
+	}
+	if (access.state === 'needs_mfa') {
+		return {
+			ok: false,
+			status: 403,
+			code: 'mfa_required',
+			message: 'Live shop data needs a sign-in with your authenticator code.'
+		};
+	}
+	if (access.state === 'denied') {
+		return { ok: false, status: 403, code: 'forbidden', message: 'This session cannot read this shop.' };
+	}
+	if (access.state === 'unavailable') {
+		return { ok: false, status: 503, code: 'unavailable', message: access.message };
+	}
+
+	const snapshot = await readSnapshot(access.scope, cookie, edge, timeoutMs ? { timeoutMs } : {});
+	if (!snapshot) {
+		return {
+			ok: false,
+			status: 503,
+			code: 'unavailable',
+			message: 'Live data did not answer in time. Try again in a moment.'
+		};
+	}
+	const data = shopDataFrom(snapshot, shopId);
+	return { ok: true, value: { data } };
+}
+
+export function apiError(failure: { status: number; code: string; message: string }): Response {
+	return new Response(JSON.stringify({ error: { code: failure.code, message: failure.message } }), {
+		status: failure.status,
+		headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'private, no-store' }
+	});
+}
+
+export function apiJson(body: unknown, status = 200): Response {
+	return new Response(JSON.stringify(body), {
+		status,
+		headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'private, no-store' }
+	});
+}
+
+export const MFA_REQUIRED_MESSAGE = 'Live shop data needs a sign-in with your authenticator code.';
+
+/**
+ * Gate for owner-only routes: a signed-in owner whose session passed the authenticator.
+ * Returns the response to send when the request must be refused, or null to carry on.
+ * This is in addition to Platform and Sync, which stay the authority on who may see what.
+ */
+export function requireOwnerMfa(owner: App.Locals['owner']): Response | null {
+	if (!owner) return apiJson({ error: { code: 'unauthorized', message: 'Sign in again.' } }, 401);
+	if (owner.assurance !== 'mfa') {
+		return apiJson({ error: { code: 'mfa_required', message: MFA_REQUIRED_MESSAGE } }, 403);
+	}
+	return null;
+}
+
+
+===== FILE: src/lib/shop/snapshot-server.ts =====
+/**
+ * Server-side one-shot read of Sync's monitor socket.
+ *
+ * The browser keeps its long-lived socket in monitor.ts. A server load or API
+ * route occasionally needs a snapshot without waiting for the UI, so this opens
+ * the same socket through the edge, sends hello + subscribe, keeps the first
+ * snapshot and closes. The owner's IAM cookie is forwarded, so Sync's own
+ * authorization (and Platform's monitor-access check) is still the authority.
+ *
+ * Never imports Svelte. Never retries: a page load should fail quickly and let
+ * the caller show an honest "temporarily unavailable".
+ */
+import WebSocket from 'ws';
+import {
+	SUBPROTOCOL,
+	helloFrame,
+	monitorUrlForEdge,
+	parseServerFrame,
+	parseSnapshot,
+	subscribeFrame,
+	type MonitorScope,
+	type MonitorSnapshot
+} from './monitor';
+
+export interface SnapshotReadOptions {
+	/** Milliseconds to wait for the first snapshot before giving up. */
+	timeoutMs?: number;
+}
+
+export async function readSnapshot(
+	scope: MonitorScope,
+	cookie: string,
+	edge: string,
+	options: SnapshotReadOptions = {}
+): Promise<MonitorSnapshot | null> {
+	const timeoutMs = options.timeoutMs ?? 5_000;
+	const url = monitorUrlForEdge(edge, scope.shop);
+
+	return new Promise((resolve) => {
+		let settled = false;
+		let socket: WebSocket | null = null;
+		let timer: ReturnType<typeof setTimeout> | null = null;
+
+		const finish = (snapshot: MonitorSnapshot | null) => {
+			if (settled) return;
+			settled = true;
+			if (timer) clearTimeout(timer);
+			const current = socket;
+			socket = null;
+			try {
+				current?.close();
+			} catch {
+				// Already closed.
+			}
+			resolve(snapshot);
+		};
+
+		timer = setTimeout(() => finish(null), timeoutMs);
+
+		try {
+			socket = new WebSocket(url, [SUBPROTOCOL], {
+				headers: { Cookie: cookie, Accept: 'application/json' }
+			});
+		} catch {
+			finish(null);
+			return;
+		}
+
+		socket.on('open', () => {
+			try {
+				socket?.send(JSON.stringify(helloFrame()));
+			} catch {
+				finish(null);
+			}
+		});
+
+		socket.on('message', (raw) => {
+			const frame = parseServerFrame(raw);
+			if (!frame) return;
+			if (frame.type === 'welcome' || frame.type === 'reset') {
+				try {
+					socket?.send(JSON.stringify(subscribeFrame(scope)));
+				} catch {
+					finish(null);
+				}
+				return;
+			}
+			if (frame.type === 'snapshot') {
+				finish(parseSnapshot(frame.body));
+			}
+		});
+
+		socket.on('error', () => finish(null));
+		socket.on('close', () => finish(null));
+	});
+}
+
+
+===== FILE: src/lib/shop/testing/access-fixtures.ts =====
+/** Shared fakes for the permission tests: two businesses, one fake Sync, one fake owner session. */
+import { vi } from 'vitest';
+import type { Owner } from '../../auth/types';
+import type { MonitorSnapshot } from '../monitor';
+
+export const TENANT_A = 'a1111111-1111-4111-8111-111111111111';
+export const TENANT_B = 'b2222222-2222-4222-8222-222222222222';
+export const SHOP_A = 'a1000000-0000-4000-8000-000000000001';
+export const SHOP_B = 'b2000000-0000-4000-8000-000000000001';
+export const COOKIE = 'mock-iam-session=session-of-the-owner';
+
+export const ownerOf = (tenantId: string, assurance: 'password' | 'mfa'): Owner =>
+	({ tenantId, assurance }) as unknown as Owner;
+
+export function eventFor(owner: Owner | null, cookie = COOKIE) {
+	return {
+		locals: { owner } as App.Locals,
+		request: new Request('http://portal.test/', { headers: { cookie } })
+	};
+}
+
+export const json = (status: number, body: unknown = {}) =>
+	new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+
+export const scopeBody = (tenant: string, shop: string) => ({
+	ok: true,
+	data: { tenant, shop, stream: 'monitor' }
+});
+
+type Answer = (url: URL, init?: RequestInit) => Response | Promise<Response>;
+
+/** Replaces global fetch. Returns the mock so a test can see what was (not) called. */
+export function fakeSync(answer: Answer) {
+	const mock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
+		answer(new URL(String(input)), init)
+	);
+	vi.stubGlobal('fetch', mock);
+	return mock;
+}
+
+/** Sync as it really behaves: scope only for the session's own business, and only with MFA. */
+export function realisticSync(session: { tenant: string; assurance: 'password' | 'mfa' }) {
+	const shops: Record<string, string> = { [SHOP_A]: TENANT_A, [SHOP_B]: TENANT_B };
+	return fakeSync((url) => {
+		const shop = url.searchParams.get('shop') ?? '';
+		if (session.assurance !== 'mfa' || shops[shop] !== session.tenant) {
+			return json(403, { ok: false, error: { code: 'permission_denied' } });
+		}
+		return json(200, scopeBody(session.tenant, shop));
+	});
+}
+
+export const snapshot: MonitorSnapshot = {
+	status: 'live',
+	stock: [{ sku: 'TEE-1', location: 'shop-1', onHand: '4', reserved: '0', available: '4', name: 'Tee' }],
+	recentSales: [{ orderId: 'ORDER-1', currency: 'PKR', totalMinor: '1000', occurredAt: '2026-12-12T09:00:00Z' }],
+	recentNotifications: [],
+	totalsMinor: { PKR: '1000' },
+	lastSeenAt: '2026-12-12T09:59:00Z',
+	asOf: '2026-12-12T10:00:00Z'
+};
+
+
+===== FILE: src/lib/shop/view-load.ts =====
+/**
+ * Shared server loader for the read-only shop views.
+ *
+ * Order matters: the owner's own shop list (Platform) is read first, and a shop
+ * that is not in it is a 404 before Sync is touched. Sync and Platform still
+ * decide access to live data (MFA, tenant); this only avoids asking about shops
+ * that are plainly not the owner's.
+ */
+import { error } from '@sveltejs/kit';
+import { getEdgeUrl } from '../iam/runtime';
+import type { TenantShop } from '../iam/platform';
+import { loadShopList } from './list';
+import type { ShopData } from './portal-data';
+import { shopDataFor } from './server-access';
+
+export interface Freshness {
+	status: ShopData['status'];
+	asOf: string | null;
+	lastSeenAt: string | null;
+}
+
+export interface ShopView {
+	shopId: string;
+	shop: TenantShop | null;
+	feed: ShopData | null;
+	/** Message to show in an alert, or null. */
+	failure: string | null;
+	/** Machine-readable reason (for example `mfa_required`), so the page can offer the next step. */
+	code: string | null;
+}
+
+export async function loadShopView(
+	event: { locals: App.Locals; request: Request },
+	shopId: string
+): Promise<ShopView> {
+	const cookie = event.request.headers.get('cookie') ?? '';
+	const list = await loadShopList(event.locals.owner, cookie, getEdgeUrl());
+	const shop = list.shops.find((candidate) => candidate.id === shopId) ?? null;
+	if (!shop && !list.failure) error(404, 'Shop not found');
+
+	const result = await shopDataFor(event, shopId);
+	if (!result.ok) return { shopId, shop, feed: null, failure: result.message, code: result.code };
+	return { shopId, shop, feed: result.value.data, failure: list.failure, code: null };
+}
+
+export const freshnessOf = (feed: ShopData | null): Freshness | null =>
+	feed ? { status: feed.status, asOf: feed.asOf, lastSeenAt: feed.lastSeenAt } : null;
+
+
+===== FILE: src/lib/shop/whatsapp-watch.ts =====
+/** Re-reads a status on an interval and whenever the tab comes back. */
+export function watchStatus<T>(options: {
+	read: () => Promise<T | null>;
+	apply: (value: T) => void;
+	paused: () => boolean;
+	intervalMs?: number;
+}): () => void {
+	const { read, apply, paused, intervalMs = 5000 } = options;
+	let stopped = false;
+	let reading = false;
+
+	async function check() {
+		if (stopped || reading || paused() || document.visibilityState === 'hidden') return;
+		reading = true;
+		try {
+			const value = await read();
+			// The owner may have started something while we were waiting.
+			if (value !== null && !stopped && !paused()) apply(value);
+		} catch {
+			// A missed check is retried on the next tick.
+		} finally {
+			reading = false;
+		}
+	}
+
+	const timer = setInterval(check, intervalMs);
+	window.addEventListener('focus', check);
+	document.addEventListener('visibilitychange', check);
+	return () => {
+		stopped = true;
+		clearInterval(timer);
+		window.removeEventListener('focus', check);
+		document.removeEventListener('visibilitychange', check);
+	};
+}
+
+
+===== FILE: src/lib/mock/fixtures.ts =====
+/** Mock data for design work. Shapes match what the pages already render, so swapping in
+ *  the real loaders later means changing where the data comes from, not the components. */
+
+const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+
+export type MockShop = { id: string; name: string; status: 'active' | 'pending'; main: boolean };
+export type MockStock = {
+	name: string;
+	sku: string;
+	location: string;
+	onHand: number;
+	reserved: number;
+	available: number;
+	lowStock: boolean;
+	updatedAt: string;
+};
+export type MockOrder = {
+	orderId: string;
+	occurredAt: string;
+	status: 'settled' | 'correction' | 'voided';
+	paymentMethod: string;
+	totalMinor: number;
+	currency: string;
+};
+
+export const shops: MockShop[] = [
+	{ id: 'shop_7f3a9c21', name: "Wajahat's General Store", status: 'active', main: true },
+	{ id: 'shop_b81e04d7', name: 'Mingora Bakery', status: 'active', main: false },
+	{ id: 'shop_52c9ae10', name: 'Swat Fresh Fruits', status: 'pending', main: false }
+];
+
+export const inventory: MockStock[] = [
+	{ name: 'Basmati Rice 5kg', sku: 'RICE-5KG', location: 'Main', onHand: 42, reserved: 2, available: 40, lowStock: false, updatedAt: ago(4) },
+	{ name: 'Cooking Oil 1L', sku: 'OIL-1L', location: 'Main', onHand: 6, reserved: 1, available: 5, lowStock: true, updatedAt: ago(18) },
+	{ name: 'Green Tea 100 bags', sku: 'TEA-GRN-100', location: 'Main', onHand: 120, reserved: 0, available: 120, lowStock: false, updatedAt: ago(95) },
+	{ name: 'Sugar 1kg', sku: 'SUGAR-1KG', location: 'Counter', onHand: 3, reserved: 0, available: 3, lowStock: true, updatedAt: ago(7) },
+	{ name: 'Wheat Flour 10kg', sku: 'FLOUR-10KG', location: 'Main', onHand: 28, reserved: 4, available: 24, lowStock: false, updatedAt: ago(240) }
+];
+
+export const orders: MockOrder[] = [
+	{ orderId: 'ORD-10492', occurredAt: ago(6), status: 'settled', paymentMethod: 'Cash', totalMinor: 285000, currency: 'PKR' },
+	{ orderId: 'ORD-10491', occurredAt: ago(31), status: 'settled', paymentMethod: 'Card', totalMinor: 1249900, currency: 'PKR' },
+	{ orderId: 'ORD-10490', occurredAt: ago(58), status: 'correction', paymentMethod: 'Cash', totalMinor: 99000, currency: 'PKR' },
+	{ orderId: 'ORD-10489', occurredAt: ago(130), status: 'voided', paymentMethod: 'Card', totalMinor: 540000, currency: 'PKR' }
+];
+
+
+===== FILE: src/routes/(app)/shops/[id]/inventory/+page.server.ts =====
+import { freshnessOf, loadShopView } from '../../../../../lib/shop/view-load';
+import type { PageServerLoad } from './$types';
+
+export const load: PageServerLoad = async ({ locals, request, params }) => {
+	const view = await loadShopView({ locals, request }, params.id);
+	return {
+		shopId: view.shopId,
+		shop: view.shop,
+		failure: view.failure,
+		code: view.code,
+		freshness: freshnessOf(view.feed),
+		inventory: view.feed?.inventory ?? []
+	};
+};
+
+
+===== FILE: src/routes/(app)/shops/[id]/inventory/+page.svelte =====
+<script lang="ts">
+	import '../../../../../lib/ui/data-table.css';
+	import ShopViewHeader from '../../../../../lib/ui/ShopViewHeader.svelte';
+	import Time from '../../../../../lib/ui/Time.svelte';
+	import type { PageData } from './$types';
+
+	let { data }: { data: PageData } = $props();
+
+	let query = $state('');
+	let lowOnly = $state(false);
+
+	const lowCount = $derived(data.inventory.filter((item) => item.lowStock).length);
+	const shown = $derived.by(() => {
+		const q = query.trim().toLowerCase();
+		return data.inventory.filter(
+			(item) =>
+				(!lowOnly || item.lowStock) &&
+				(!q || item.name.toLowerCase().includes(q) || item.sku.toLowerCase().includes(q))
+		);
+	});
+</script>
+
+<svelte:head><title>Inventory · {data.shop?.name ?? 'Shop'} · Portal</title></svelte:head>
+
+<ShopViewHeader
+	shopId={data.shopId}
+	shopName={data.shop?.name ?? 'Shop'}
+	title="Inventory"
+	freshness={data.freshness}
+	failure={data.failure}
+	code={data.code}
+/>
+
+{#if data.freshness}
+	<section class="card enter" style="--i: 1">
+		{#if data.inventory.length === 0}
+			<h3>No stock reported yet</h3>
+			<p class="muted">
+				Stock appears here once the POS has synced. Check that the POS computer is linked and online.
+			</p>
+		{:else}
+			<div class="dt-toolbar">
+				<label class="sr-only" for="inventory-search">Search products</label>
+				<input
+					id="inventory-search"
+					class="input"
+					type="search"
+					placeholder="Search by name or SKU"
+					bind:value={query}
+				/>
+				<label class="check">
+					<input type="checkbox" bind:checked={lowOnly} />
+					Low stock only ({lowCount})
+				</label>
+			</div>
+
+			{#if shown.length === 0}
+				<p class="muted">Nothing matches that search.</p>
+			{:else}
+				<div class="dt-scroll">
+					<table class="data-table">
+						<thead>
+							<tr>
+								<th scope="col">Product</th>
+								<th scope="col">SKU</th>
+								<th scope="col">Location</th>
+								<th scope="col" class="num">On hand</th>
+								<th scope="col" class="num">Reserved</th>
+								<th scope="col" class="num">Available</th>
+								<th scope="col">Updated</th>
+							</tr>
+						</thead>
+						<tbody>
+							{#each shown as item (`${item.sku}|${item.location}`)}
+								<tr>
+									<th scope="row">{item.name}</th>
+									<td><code>{item.sku}</code></td>
+									<td>{item.location}</td>
+									<td class="num">{item.onHand}</td>
+									<td class="num">{item.reserved}</td>
+									<td class="num">
+										{item.available}
+										{#if item.lowStock}<span class="badge warn"><i class="dot"></i>Low</span>{/if}
+									</td>
+									<td><Time iso={item.updatedAt} /></td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+				<p class="hint">Showing {shown.length} of {data.inventory.length} stock rows.</p>
+			{/if}
+		{/if}
+	</section>
+{/if}
+
+<style>
+	.sr-only {
+		position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+		overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+	}
+</style>
+
+
+===== FILE: src/routes/(app)/shops/[id]/link/+page.server.ts =====
+import { fail, error, redirect } from '@sveltejs/kit';
+import { getEdgeUrl } from '../../../../../lib/iam/runtime';
+import { issueClaimCode } from '../../../../../lib/shop/claim';
+import { loadShopList } from '../../../../../lib/shop/list';
+import type { Actions, PageServerLoad } from './$types';
+
+export const load: PageServerLoad = async ({ locals, request, params }) => {
+	const cookie = request.headers.get('cookie') ?? '';
+	const edge = getEdgeUrl();
+	const list = await loadShopList(locals.owner, cookie, edge);
+	const shop = list.shops.find((s) => s.id === params.id) ?? null;
+	if (!shop && !list.failure) error(404, 'Shop not found');
+	return { shop, failure: list.failure };
+};
+
+export const actions: Actions = {
+	link: async ({ locals, request, params }) => {
+		if (!locals.owner) return fail(401, { message: 'Sign in again.' });
+		const result = await issueClaimCode(params.id, request.headers.get('cookie') ?? '', getEdgeUrl());
+		if (!result.ok) return fail(result.status, { message: result.message });
+		return { claim: { code: result.code, expiresAt: result.expiresAt } };
+	}
+};
+
+
+===== FILE: src/routes/(app)/shops/[id]/link/+page.svelte =====
+<script lang="ts">
+	import { enhance } from '$app/forms';
+	import CopyButton from '../../../../../lib/ui/CopyButton.svelte';
+	import type { ActionData, PageData } from './$types';
+
+	let { data, form }: { data: PageData; form: ActionData } = $props();
+	let pending = $state(false);
+
+	const expires = $derived(
+		form?.claim
+			? new Date(form.claim.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+			: null
+	);
+
+	const copy = async (code: string) => {
+		await navigator.clipboard.writeText(code);
+	};
+</script>
+
+<svelte:head><title>Link POS · {data.shop?.name ?? 'Shop'} · Portal</title></svelte:head>
+
+<header class="row spread">
+	<div>
+		<a class="hint" href="/shops/{data.shop?.id}">← {data.shop?.name ?? 'Shop'}</a>
+		<h2>Link to Storefront</h2>
+	</div>
+</header>
+
+{#if data.failure}<p class="banner" role="alert">{data.failure}</p>{/if}
+
+{#if data.shop}
+	<section class="card enter" style="--i: 1">
+		<h3>Connect your POS</h3>
+		<p class="muted">Copy this code and paste it on the POS. It works once and expires soon.</p>
+
+		{#if form?.message}<p class="banner" role="alert">{form.message}</p>{/if}
+
+		{#if form?.claim}
+			<code class="code">{form.claim.code}</code>
+			<span class="hint">Expires at {expires}</span>
+			<div class="row"><CopyButton value={form.claim.code} label="Copy claim code" /></div>
+		{/if}
+
+		<form
+			method="POST"
+			action="?/link"
+			use:enhance={() => {
+				pending = true;
+				return async ({ update }) => {
+					await update();
+					pending = false;
+				};
+			}}
+		>
+			<button class="btn primary" disabled={pending}>
+				{pending ? 'Getting code…' : form?.claim ? 'Get a new code' : 'Get claim code'}
+			</button>
+		</form>
+	</section>
+
+	<section class="card enter" style="--i: 2">
+		<h3>POS instructions</h3>
+		<ol class="muted">
+			<li>Open your POS desktop app → Settings → Link to Storefront.</li>
+			<li>Paste the code above into the POS.</li>
+			<li>Tap <em>Link</em> — your sales will flow to this dashboard.</li>
+		</ol>
+	</section>
+{/if}
+
+<style>
+	@keyframes cs-rise {
+		from { opacity: 0; transform: translateY(8px); }
+		to { opacity: 1; transform: none; }
+	}
+	@keyframes cs-shake {
+		0%, 100% { transform: translateX(0); }
+		20% { transform: translateX(-6px); }
+		40% { transform: translateX(6px); }
+		60% { transform: translateX(-4px); }
+		80% { transform: translateX(3px); }
+	}
+	@keyframes cs-bar {
+		from { background-position: -50% 0; }
+		to { background-position: 150% 0; }
+	}
+</style>
+
+
+===== FILE: src/routes/(app)/shops/[id]/orders/[orderId]/+page.server.ts =====
+import { freshnessOf, loadShopView } from '../../../../../../lib/shop/view-load';
+import type { PageServerLoad } from './$types';
+
+export const load: PageServerLoad = async ({ locals, request, params }) => {
+	const view = await loadShopView({ locals, request }, params.id);
+	return {
+		shopId: view.shopId,
+		shop: view.shop,
+		failure: view.failure,
+		code: view.code,
+		freshness: freshnessOf(view.feed),
+		orderId: params.orderId,
+		order: view.feed?.orders.find((candidate) => candidate.orderId === params.orderId) ?? null
+	};
+};
+
+
+===== FILE: src/routes/(app)/shops/[id]/orders/[orderId]/+page.svelte =====
+<script lang="ts">
+	import '../../../../../../lib/ui/data-table.css';
+	import { formatMoney, lineTotalMinor, statusTone } from '../../../../../../lib/shop/format';
+	import ShopViewHeader from '../../../../../../lib/ui/ShopViewHeader.svelte';
+	import Time from '../../../../../../lib/ui/Time.svelte';
+	import type { PageData } from './$types';
+
+	let { data }: { data: PageData } = $props();
+	const back = $derived(`/shops/${data.shopId}/orders`);
+</script>
+
+<svelte:head><title>Order {data.orderId} · {data.shop?.name ?? 'Shop'} · Portal</title></svelte:head>
+
+<ShopViewHeader
+	shopId={data.shopId}
+	shopName={data.shop?.name ?? 'Shop'}
+	title="Order {data.orderId}"
+	freshness={data.freshness}
+	failure={data.failure}
+	code={data.code}
+	backHref={back}
+	backLabel="Orders"
+/>
+
+{#if data.freshness && !data.order}
+	<section class="card enter" style="--i: 1">
+		<h3>This order is not in the recent feed</h3>
+		<p class="muted">
+			The portal shows the most recent orders the POS has synced. This one may be older, or it has not synced yet.
+		</p>
+		<a class="btn small" href={back}>Back to orders</a>
+	</section>
+{:else if data.order}
+	{@const order = data.order}
+	<section class="card enter" style="--i: 1">
+		<dl class="dt-facts">
+			<div>
+				<dt>Status</dt>
+				<dd><span class="badge {statusTone(order.status)}"><i class="dot"></i>{order.status}</span></dd>
+			</div>
+			<div><dt>When</dt><dd><Time iso={order.occurredAt} /></dd></div>
+			{#if order.paymentMethod}<div><dt>Payment</dt><dd>{order.paymentMethod}</dd></div>{/if}
+			<div><dt>Total</dt><dd>{formatMoney(order.totalMinor, order.currency)}</dd></div>
+		</dl>
+	</section>
+
+	<section class="card enter" style="--i: 2">
+		<h3>Items</h3>
+		{#if order.lines.length === 0}
+			<p class="muted">The POS did not send item details for this order.</p>
+		{:else}
+			<div class="dt-scroll">
+				<table class="data-table">
+					<thead>
+						<tr>
+							<th scope="col">Product</th>
+							<th scope="col">SKU</th>
+							<th scope="col" class="num">Quantity</th>
+							<th scope="col" class="num">Unit price</th>
+							<th scope="col" class="num">Line total</th>
+						</tr>
+					</thead>
+					<tbody>
+						{#each order.lines as line, index (`${line.sku}|${index}`)}
+							<tr>
+								<th scope="row">{line.name}</th>
+								<td><code>{line.sku}</code></td>
+								<td class="num">{line.quantity}</td>
+								<td class="num">{formatMoney(line.unitPriceMinor, order.currency)}</td>
+								<td class="num">{formatMoney(lineTotalMinor(line.unitPriceMinor, line.quantity), order.currency)}</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+		{/if}
+	</section>
+{/if}
+
+
+===== FILE: src/routes/(app)/shops/[id]/orders/+page.server.ts =====
+import { freshnessOf, loadShopView } from '../../../../../lib/shop/view-load';
+import type { PageServerLoad } from './$types';
+
+export const load: PageServerLoad = async ({ locals, request, params }) => {
+	const view = await loadShopView({ locals, request }, params.id);
+	return {
+		shopId: view.shopId,
+		shop: view.shop,
+		failure: view.failure,
+		code: view.code,
+		freshness: freshnessOf(view.feed),
+		orders: view.feed?.orders ?? [],
+		summary: view.feed?.summary ?? []
+	};
+};
+
+
+===== FILE: src/routes/(app)/shops/[id]/orders/+page.svelte =====
+<script lang="ts">
+	import '../../../../../lib/ui/data-table.css';
+	import { formatMoney, statusTone } from '../../../../../lib/shop/format';
+	import ShopViewHeader from '../../../../../lib/ui/ShopViewHeader.svelte';
+	import Time from '../../../../../lib/ui/Time.svelte';
+	import type { PageData } from './$types';
+
+	let { data }: { data: PageData } = $props();
+
+	let status = $state('all');
+	const shown = $derived(
+		status === 'all' ? data.orders : data.orders.filter((order) => order.status === status)
+	);
+	const showPayment = $derived(data.orders.some((order) => order.paymentMethod));
+</script>
+
+<svelte:head><title>Orders · {data.shop?.name ?? 'Shop'} · Portal</title></svelte:head>
+
+<ShopViewHeader
+	shopId={data.shopId}
+	shopName={data.shop?.name ?? 'Shop'}
+	title="Orders"
+	freshness={data.freshness}
+	failure={data.failure}
+	code={data.code}
+/>
+
+{#if data.freshness}
+	{#each data.summary as total (total.currency)}
+		<dl class="dt-stats enter" style="--i: 1" aria-label="Recent orders in {total.currency}">
+			<div><dt>Recent orders</dt><dd>{total.orderCount}</dd></div>
+			<div><dt>Sales in these orders</dt><dd>{formatMoney(total.totalMinor, total.currency)}</dd></div>
+			<div><dt>Average order</dt><dd>{formatMoney(total.averageMinor, total.currency)}</dd></div>
+		</dl>
+	{/each}
+
+	<section class="card enter" style="--i: 2">
+		{#if data.orders.length === 0}
+			<h3>No orders yet</h3>
+			<p class="muted">Sales appear here as soon as the POS syncs them.</p>
+		{:else}
+			<div class="dt-toolbar">
+				<label for="order-status">Status</label>
+				<select id="order-status" class="input" bind:value={status}>
+					<option value="all">All</option>
+					<option value="settled">Settled</option>
+					<option value="correction">Correction</option>
+					<option value="voided">Voided</option>
+				</select>
+			</div>
+
+			{#if shown.length === 0}
+				<p class="muted">No orders with that status in the recent feed.</p>
+			{:else}
+				<div class="dt-scroll">
+					<table class="data-table">
+						<thead>
+							<tr>
+								<th scope="col">Order</th>
+								<th scope="col">When</th>
+								<th scope="col">Status</th>
+								{#if showPayment}<th scope="col">Payment</th>{/if}
+								<th scope="col" class="num">Total</th>
+							</tr>
+						</thead>
+						<tbody>
+							{#each shown as order (order.orderId)}
+								<tr>
+									<th scope="row">
+										<a href="/shops/{data.shopId}/orders/{encodeURIComponent(order.orderId)}">{order.orderId}</a>
+									</th>
+									<td><Time iso={order.occurredAt} /></td>
+									<td><span class="badge {statusTone(order.status)}"><i class="dot"></i>{order.status}</span></td>
+									{#if showPayment}<td>{order.paymentMethod || '—'}</td>{/if}
+									<td class="num">{formatMoney(order.totalMinor, order.currency)}</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+				<p class="hint">
+					Showing the {shown.length} most recent orders the POS has synced. Older orders are not listed here yet.
+				</p>
+			{/if}
+		{/if}
+	</section>
+{/if}
+
+
+===== FILE: src/routes/(app)/shops/[id]/+page.server.ts =====
+import { error, fail } from '@sveltejs/kit';
+import { getEdgeUrl } from '../../../../lib/iam/runtime';
+import { issueClaimCode } from '../../../../lib/shop/claim';
+import { isIdempotencyKey, newIdempotencyKey } from '../../../../lib/shop/create';
+import { listInstallations, revokeInstallation } from '../../../../lib/shop/installations';
+import { loadShopList } from '../../../../lib/shop/list';
+import { checkMonitorAccess } from '../../../../lib/shop/monitor-access'; // step4
+import type { Actions, PageServerLoad } from './$types';
+
+const field = (form: FormData, name: string): string => {
+	const value = form.get(name);
+	return typeof value === 'string' ? value : '';
+};
+
+export const load: PageServerLoad = async ({ locals, request, params }) => {
+	const cookie = request.headers.get('cookie') ?? '';
+	const edge = getEdgeUrl();
+	// step4: the live-data check runs beside the list; Sync + Platform decide ownership and MFA.
+	const [list, monitor] = await Promise.all([
+		loadShopList(locals.owner, cookie, edge),
+		checkMonitorAccess(params.id, locals.owner, cookie, edge)
+	]);
+	const shop = list.shops.find((s) => s.id === params.id) ?? null;
+	if (!shop && !list.failure) error(404, 'Shop not found');
+
+	// Linked POS hosts need an owner session with MFA. Asking without one would just
+	// return 403, so the page shows the gate instead of an error.
+	let installations: { id: string; status: string; key: string }[] = [];
+	let installationsFailure: string | null = null;
+	if (shop && locals.owner?.assurance === 'mfa') {
+		const result = await listInstallations(params.id, cookie, edge);
+		// One idempotency key per row, so a double click cannot request the same revocation twice.
+		if (result.ok) installations = result.value.map((row) => ({ ...row, key: newIdempotencyKey() }));
+		else installationsFailure = result.message;
+	}
+
+	return {
+		shop,
+		failure: list.failure,
+		monitor: shop ? monitor : ({ state: 'denied' } as const),
+		installations,
+		installationsFailure,
+		installationsAvailable: Boolean(shop && locals.owner?.assurance === 'mfa')
+	};
+};
+
+export const actions: Actions = {
+	claim: async ({ locals, request, params }) => {
+		if (!locals.owner) return fail(401, { message: 'Sign in again.' });
+		const result = await issueClaimCode(params.id, request.headers.get('cookie') ?? '', getEdgeUrl());
+		if (!result.ok) return fail(result.status, { message: result.message });
+		return { claim: { code: result.code, expiresAt: result.expiresAt } };
+	},
+
+	revoke: async ({ locals, request, params }) => {
+		if (!locals.owner) return fail(401, { message: 'Sign in again.' });
+		const form = await request.formData();
+		const installationId = field(form, 'installationId').trim();
+		const key = field(form, 'idempotencyKey');
+		if (!installationId) return fail(400, { message: 'Choose a host to revoke.' });
+		if (!isIdempotencyKey(key)) return fail(400, { message: 'This page expired. Reload it and try again.' });
+
+		const result = await revokeInstallation(
+			installationId,
+			'Owner revoked host from the portal',
+			key,
+			request.headers.get('cookie') ?? '',
+			getEdgeUrl()
+		);
+		if (!result.ok) return fail(result.status, { message: result.message });
+
+		// Show the new state without a full reload.
+		const refreshed = await listInstallations(
+			params.id,
+			request.headers.get('cookie') ?? '',
+			getEdgeUrl()
+		);
+		return {
+			revoked: installationId,
+			message: 'Revocation requested. The host loses access as soon as the POS syncs.',
+			installations: refreshed.ok
+				? refreshed.value.map((row) => ({ ...row, key: newIdempotencyKey() }))
+				: null
+		};
+	}
+};
+
+
+===== FILE: src/routes/(app)/shops/[id]/+page.svelte =====
+<script lang="ts">
+	import { enhance } from '$app/forms';
+	import { appPath } from '../../../../lib/paths';
+	import CopyButton from '../../../../lib/ui/CopyButton.svelte';
+	import MonitorPanel from '../../../../lib/ui/MonitorPanel.svelte'; // step4
+	import type { ActionData, PageData } from './$types';
+
+	let { data, form }: { data: PageData; form: ActionData } = $props();
+
+	let pending = $state('');
+	type Host = { id: string; status: string; key?: string };
+	const installations: Host[] = $derived((form?.installations ?? data.installations ?? []) as Host[]);
+
+	const expires = $derived(
+		form?.claim
+			? new Date(form.claim.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+			: null
+	);
+</script>
+
+<svelte:head><title>{data.shop?.name ?? 'Shop'} · Portal</title></svelte:head>
+
+<header class="enter">
+	<a class="hint" href="/shops">← My shops</a>
+	<h2>{data.shop?.name ?? 'Shop'}</h2>
+	{#if import.meta.env.DEV && data.shop}
+		<a class="hint" href="/dev/backend?shop={encodeURIComponent(data.shop.id)}">Backend console →</a>
+	{/if}
+</header>
+
+{#if data.failure}<p class="banner" role="alert">{data.failure}</p>{/if}
+{#if form?.message}<p class="banner" role="status">{form.message}</p>{/if}
+
+{#if data.shop && !data.installationsAvailable}
+	<section class="card enter" style="--i: 1">
+		<h3>Secure your account first</h3>
+		<p class="muted">
+			Claim codes, linked POS computers and the live monitor need an account protected by an
+			authenticator app.
+		</p>
+		<a class="btn primary" href="/account">Finish account setup</a>
+	</section>
+{/if}
+
+{#if data.shop}
+	<section class="card enter" style="--i: 1">
+		<h3>Connect your POS</h3>
+		<p class="muted">Get a code, then enter it on the POS. It works once and expires after a few minutes.</p>
+
+		{#if form?.claim}
+			<code class="code">{form.claim.code}</code>
+			<span class="hint">Expires at {expires}</span>
+			<div class="row"><CopyButton value={form.claim.code} label="Copy claim code" /></div>
+		{/if}
+
+		<form
+			method="POST"
+			action="?/claim"
+			use:enhance={() => {
+				pending = 'claim';
+				return async ({ update }) => {
+					await update();
+					pending = '';
+				};
+			}}
+		>
+			<button class="btn primary" disabled={pending === 'claim' || !data.installationsAvailable}>
+				{pending === 'claim' ? 'Getting code…' : form?.claim ? 'Get a new code' : 'Get claim code'}
+			</button>
+		</form>
+	</section>
+
+	{#if data.installationsAvailable}
+		<section class="card enter" style="--i: 2">
+			<h3>Linked POS computers</h3>
+			{#if data.installationsFailure}
+				<p class="banner" role="alert">{data.installationsFailure}</p>
+			{:else if installations.length === 0}
+				<p class="muted">No POS computer is linked to this shop yet.</p>
+			{:else}
+				<ul class="hosts">
+					{#each installations as host (host.id)}
+						<li>
+							<code>{host.id}</code>
+							{#if host.status === 'active'}
+								<form
+									method="POST"
+									action="?/revoke"
+									use:enhance={() => {
+										pending = host.id;
+										return async ({ update }) => {
+											await update();
+											pending = '';
+										};
+									}}
+									onsubmit={(event) => {
+										if (!confirm('Revoke remote access for this POS computer?')) event.preventDefault();
+									}}
+								>
+									<input type="hidden" name="installationId" value={host.id} />
+									<input type="hidden" name="idempotencyKey" value={host.key} />
+									<button class="btn small" disabled={pending === host.id}>
+										{pending === host.id ? 'Revoking…' : 'Revoke'}
+									</button>
+								</form>
+							{:else}
+								<span class="badge warn"><i class="dot"></i>{host.status.replace(/_/g, ' ')}</span>
+							{/if}
+						</li>
+					{/each}
+				</ul>
+			{/if}
+		</section>
+	{/if}
+
+	<nav class="card enter" style="--i: 3" aria-label="Shop data">
+		<h3>Shop data</h3>
+		<div class="row">
+			<a class="btn small" href="/shops/{data.shop.id}/inventory">Inventory</a>
+			<a class="btn small" href="/shops/{data.shop.id}/orders">Orders</a>
+		</div>
+	</nav>
+
+	<MonitorPanel monitor={data.monitor} />
+{/if}
+
+<style>
+	.hosts {
+		list-style: none;
+		margin: 12px 0 0;
+		padding: 0;
+		display: grid;
+		gap: 10px;
+	}
+	.hosts li {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		padding: 10px 12px;
+		border-radius: var(--r-control);
+		background: var(--alt);
+		border: 1px solid var(--border-subtle);
+	}
+	.hosts code {
+		font-size: 0.85rem;
+		word-break: break-all;
+	}
+</style>
+
+
+===== FILE: src/routes/(app)/shops/+page.server.ts =====
+import { getEdgeUrl } from '../../../lib/iam/runtime';
+import { loadShopList } from '../../../lib/shop/list';
+import type { PageServerLoad } from './$types';
+
+export const load: PageServerLoad = async ({ locals, request }) =>
+	loadShopList(locals.owner, request.headers.get('cookie') ?? '', getEdgeUrl());
+
+
+===== FILE: src/routes/(app)/shops/+page.svelte =====
+<script lang="ts">
+	import { appPath } from '../../../lib/paths';
+	import { filterShops } from '../../../lib/shop/filter';
+	import { initials } from '../../../lib/shop/domain';
+	import type { PageData } from './$types';
+
+	const SEARCH_THRESHOLD = 3;
+	const MAX_STAGGER = 8;
+
+	let { data }: { data: PageData } = $props();
+	let query = $state('');
+
+	const visible = $derived(filterShops(data.shops, query));
+	const total = $derived(data.shops.length);
+
+	function followPointer(event: PointerEvent) {
+		const card = event.currentTarget as HTMLElement;
+		const box = card.getBoundingClientRect();
+		card.style.setProperty('--x', `${event.clientX - box.left}px`);
+		card.style.setProperty('--y', `${event.clientY - box.top}px`);
+	}
+</script>
+
+<svelte:head><title>My Shops · Portal</title></svelte:head>
+
+<header class="row spread enter">
+	<div>
+		<h2>My shops</h2>
+		{#if data.businessName}<p class="muted">{data.businessName}</p>{/if}
+		{#if total > 0}<p class="hint">{total} {total === 1 ? 'shop' : 'shops'}</p>{/if}
+	</div>
+	{#if !data.failure}<a class="btn primary" href={appPath('/create-storefront')}>New storefront</a>{/if}
+</header>
+
+{#if data.failure}
+	<p class="banner" role="alert">{data.failure}</p>
+	<div class="row"><a class="btn" href={appPath('/shops')} data-sveltekit-reload>Try again</a></div>
+{:else if total === 0}
+	<section class="card empty enter" style="--i: 1">
+		<span class="empty-mark" aria-hidden="true">✦</span>
+		<h3>No shops yet</h3>
+		<p class="muted">Platform has no shops for this business.</p>
+	</section>
+{:else}
+	{#if total > SEARCH_THRESHOLD}
+		<input
+			class="input enter"
+			style="--i: 1"
+			type="search"
+			bind:value={query}
+			placeholder="Search by name or ID"
+			aria-label="Search shops"
+		/>
+	{/if}
+
+	<section class="grid">
+		{#each visible as shop, index (shop.id)}
+			<article
+				class="card tile enter"
+				class:featured={shop.main}
+				style="--i: {Math.min(index, MAX_STAGGER) + 2}"
+				aria-label={shop.name}
+				onpointermove={followPointer}
+			>
+				<div class="row">
+					<b class="monogram">{initials(shop.name)}</b>
+					<a class="title" href={appPath(`/shops/${shop.id}`)}><strong>{shop.name}</strong></a>
+				</div>
+				<div class="row">
+					<span class="badge" class:ok={shop.status === 'active'} class:warn={shop.status !== 'active'}>
+						<i class="dot"></i>{shop.status}
+					</span>
+					{#if shop.main}<span class="main-chip">Main shop</span>{/if}
+				</div>
+				<span class="hint id">{shop.id}</span>
+			</article>
+		{:else}
+			<p class="muted" role="status">No shop matches “{query}”.</p>
+		{/each}
+	</section>
+{/if}
+
+<style>
+	h2,
+	p {
+		margin-block: 0 4px;
+	}
+
+	.tile {
+		position: relative;
+		overflow: hidden;
+		isolation: isolate;
+		transition: translate 0.25s ease, border-color 0.25s, box-shadow 0.25s;
+	}
+
+	/* Gold spotlight that follows the pointer. */
+	.tile::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		background: radial-gradient(240px circle at var(--x, 50%) var(--y, 0%), var(--primary-tint), transparent 70%);
+		opacity: 0;
+		transition: opacity 0.3s;
+	}
+
+	.tile::after {
+		content: '→';
+		position: absolute;
+		right: 20px;
+		bottom: 18px;
+		color: var(--primary);
+		font-size: 1.2rem;
+		opacity: 0;
+		translate: -8px 0;
+		transition: opacity 0.25s, translate 0.25s;
+	}
+
+	/* `translate`, because the entrance animation owns `transform`. */
+	.tile:hover,
+	.tile:focus-within {
+		translate: 0 -4px;
+		border-color: var(--border-gold);
+		box-shadow: 0 12px 32px var(--glow);
+	}
+
+	.tile:hover::before,
+	.tile:focus-within::before {
+		opacity: 1;
+	}
+
+	.tile:hover::after,
+	.tile:focus-within::after {
+		opacity: 1;
+		translate: 0 0;
+	}
+
+	.featured {
+		border-color: var(--border-gold);
+	}
+
+	.title {
+		color: var(--text);
+		text-decoration: none;
+		font-size: 1.05rem;
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+
+	/* Makes the whole card clickable while the link keeps a clean name. */
+	.title::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+	}
+
+	.title:focus-visible {
+		outline: none;
+	}
+
+	.title:focus-visible::after {
+		outline: 2px solid var(--primary);
+		outline-offset: -4px;
+		border-radius: var(--r-card);
+	}
+
+	.main-chip {
+		padding: 4px 10px;
+		border: 1px solid var(--border-gold);
+		border-radius: 999px;
+		color: var(--primary);
+		font-size: 0.75rem;
+		font-weight: 700;
+	}
+
+	/* Sits above the card-wide link so the ID can still be selected. */
+	.id {
+		position: relative;
+		z-index: 1;
+		justify-self: start;
+		padding-right: 36px;
+		font-family: ui-monospace, monospace;
+		overflow-wrap: anywhere;
+	}
+
+	.empty {
+		justify-items: center;
+		text-align: center;
+		padding-block: 48px;
+	}
+
+	.empty-mark {
+		color: var(--primary);
+		font-size: 2.4rem;
+		animation: float 3s ease-in-out infinite;
+	}
+
+	@keyframes float {
+		50% {
+			transform: translateY(-8px) rotate(12deg);
+		}
+	}
+</style>
+
+
+===== FILE: src/routes/(app)/dashboard/+server.ts =====
+import { redirect } from '@sveltejs/kit';
+import type { RequestHandler } from './$types';
+
+/** The old shop list is retired; My Shops replaces it. */
+export const GET: RequestHandler = () => redirect(307, '/shops');
+
+
+===== FILE: src/routes/(app)/dashboard/[shopId]/+page.svelte =====
+<script lang="ts">
+	import { tick } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import { MAX_NAME_LENGTH, initials, safeWebUrl, type SavedShop } from '../../../../lib/shop/domain';
+	import { explain, fetchShopStatus } from '../../../../lib/shop/gateway';
+	import { listShops, removeShop, saveShop } from '../../../../lib/shop/registry';
+	import CopyButton from '../../../../lib/ui/CopyButton.svelte';
+
+	type Status = Awaited<ReturnType<typeof fetchShopStatus>>;
+
+	const shopId = $derived(page.params.shopId ?? '');
+
+	let saved = $state<SavedShop | null>(null);
+	let status = $state<Status | null>(null);
+	let failure = $state<string | null>(null);
+	let checkedAt = $state<Date | null>(null);
+	let refreshing = $state(false);
+
+	let renaming = $state(false);
+	let renameValue = $state('');
+	let renameInput = $state<HTMLInputElement>();
+	let renameButton = $state<HTMLButtonElement>();
+	let confirmingRemove = $state(false);
+	let cancelRemoveButton = $state<HTMLButtonElement>();
+
+	const name = $derived(saved?.name ?? 'Your shop');
+	const storefrontUrl = $derived(status?.storefront_url ?? saved?.storefrontUrl ?? null);
+	const loading = $derived(status === null && failure === null);
+	const checkedLabel = $derived(
+		checkedAt ? checkedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : null
+	);
+
+	async function refresh(id: string) {
+		refreshing = true;
+		try {
+			const next = await fetchShopStatus(id);
+			if (id !== shopId) return;
+			status = next;
+			failure = null;
+			checkedAt = new Date();
+		} catch (error) {
+			if (id === shopId) failure = explain(error);
+		} finally {
+			if (id === shopId) refreshing = false;
+		}
+	}
+
+	$effect(() => {
+		const id = shopId;
+		saved = listShops().find((s) => s.shopId === id) ?? null;
+		status = null;
+		failure = null;
+		checkedAt = null;
+		renaming = false;
+		confirmingRemove = false;
+		refresh(id);
+		const timer = setInterval(() => refresh(id), 15_000);
+		return () => clearInterval(timer);
+	});
+
+	async function startRename() {
+		renameValue = name;
+		renaming = true;
+		await tick();
+		renameInput?.select();
+	}
+
+	async function closeRename() {
+		renaming = false;
+		await tick();
+		renameButton?.focus();
+	}
+
+	function saveRename(event: SubmitEvent) {
+		event.preventDefault();
+		const next = renameValue.trim();
+		if (next) {
+			saved = {
+				shopId,
+				storefrontUrl,
+				domainType: saved?.domainType ?? null,
+				addedAt: saved?.addedAt ?? new Date().toISOString(),
+				name: next
+			};
+			saveShop(saved);
+		}
+		void closeRename();
+	}
+
+	async function askRemove() {
+		confirmingRemove = true;
+		await tick();
+		cancelRemoveButton?.focus();
+	}
+
+	async function cancelRemove() {
+		confirmingRemove = false;
+	}
+
+	async function confirmRemove() {
+		removeShop(shopId);
+		await goto('/shops');
+	}
+</script>
+
+<svelte:head><title>{name} · Portal</title></svelte:head>
+
+<header class="row spread enter">
+	<div class="row">
+		<b class="monogram">{initials(name)}</b>
+		{#if renaming}
+			<form class="inline-form" onsubmit={saveRename}>
+				<label class="sr-only" for="rename-input">Display name in this browser</label>
+				<input
+					id="rename-input"
+					class="input"
+					bind:value={renameValue}
+					bind:this={renameInput}
+					maxlength={MAX_NAME_LENGTH}
+					onkeydown={(event) => event.key === 'Escape' && closeRename()}
+				/>
+				<button class="btn small primary">Save</button>
+				<button type="button" class="btn small" onclick={closeRename}>Cancel</button>
+			</form>
+		{:else}
+			<h2>{name}</h2>
+		{/if}
+
+		{#if status}
+			{#key status.linked}
+				<span class="badge pop-in" class:ok={status.linked} class:warn={!status.linked} role="status">
+					<i class="dot"></i>{status.linked ? 'POS linked' : 'Waiting for POS'}
+				</span>
+			{/key}
+		{:else if loading}
+			<span class="skeleton pill" aria-hidden="true"></span>
+			<span class="sr-only" role="status">Loading shop status…</span>
+		{/if}
+	</div>
+	<div class="row">
+		<span class="hint checked" class:refreshing>
+			<i class="refresh-dot" aria-hidden="true"></i>
+			{#if checkedLabel}Checked at {checkedLabel}{:else if refreshing}Checking…{/if}
+		</span>
+		<button type="button" class="btn small" onclick={() => !refreshing && refresh(shopId)}>Refresh</button>
+	</div>
+</header>
+
+{#if failure}<p class="banner" role="alert">{failure}</p>{/if}
+
+<div class="split">
+	<section class="card enter" style="--i: 1" aria-busy={loading}>
+		<h3>Storefront</h3>
+		{#if storefrontUrl}
+			<code class="code">{storefrontUrl}</code>
+			<div class="row">
+				<CopyButton value={storefrontUrl} label="Copy address" />
+				{#if safeWebUrl(storefrontUrl)}
+					<a class="btn small" href={safeWebUrl(storefrontUrl)} target="_blank" rel="noopener noreferrer">Open</a>
+				{/if}
+			</div>
+		{:else if loading}
+			<span class="skeleton line" aria-hidden="true"></span>
+			<span class="skeleton line short" aria-hidden="true"></span>
+		{:else}
+			<p class="muted">No address yet.</p>
+		{/if}
+		{#if saved?.domainType === 'custom'}
+			<p class="hint">Custom domains need DNS verification, which is still a manual step.</p>
+		{/if}
+	</section>
+
+	<section class="card enter" style="--i: 2" aria-busy={loading}>
+		<h3>Connect your POS</h3>
+		<code class="code">{shopId}</code>
+		<div class="row"><CopyButton value={shopId} label="Copy Shop ID" /></div>
+		{#if loading}
+			<span class="skeleton line" aria-hidden="true"></span>
+			<span class="skeleton line short" aria-hidden="true"></span>
+		{:else}
+			<ul class="checklist">
+				<li class:done={!!status}>Storefront registered</li>
+				<li class:done={!!storefrontUrl}>Address assigned</li>
+				<li class:done={status?.linked}>POS linked</li>
+			</ul>
+		{/if}
+	</section>
+</div>
+
+<div class="enter" style="--i: 3">
+	{#if confirmingRemove}
+		<div
+			class="confirm card pop-in"
+			role="alertdialog"
+			aria-labelledby="remove-title"
+			aria-describedby="remove-text"
+			tabindex="-1"
+			onkeydown={(event) => event.key === 'Escape' && cancelRemove()}
+		>
+			<strong id="remove-title">Remove this shop from this browser?</strong>
+			<p id="remove-text" class="muted">
+				The storefront itself is not deleted. You can add it again later with its Shop ID.
+			</p>
+			<div class="row">
+				<button type="button" class="btn small danger" onclick={confirmRemove}>Remove</button>
+				<button type="button" class="btn small" bind:this={cancelRemoveButton} onclick={cancelRemove}>Cancel</button>
+			</div>
+		</div>
+	{:else}
+		<div class="row">
+			<button type="button" class="btn small" bind:this={renameButton} onclick={startRename} disabled={renaming}>Rename</button>
+			<button type="button" class="btn small danger" onclick={askRemove}>Remove from this browser</button>
+		</div>
+	{/if}
+</div>
+
+<style>
+	.sr-only {
+		position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+		overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+	}
+	.skeleton.pill { width: 8.5rem; height: 28px; border-radius: 999px; }
+	.skeleton.line { height: 2.4em; }
+	.skeleton.line.short { width: 60%; }
+	.inline-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+	.inline-form .input { width: min(100%, 22ch); min-height: 38px; }
+	.checked { display: inline-flex; align-items: center; gap: 8px; }
+	.refresh-dot {
+		width: 8px; height: 8px; border-radius: 50%; color: var(--primary); background: var(--success);
+		opacity: 0.6; transition: opacity 0.3s, background 0.3s;
+	}
+	.checked.refreshing .refresh-dot { background: var(--primary); opacity: 1; animation: pulse-ring 1s ease-out infinite; }
+	.checklist li { transition: color 0.3s; }
+	.checklist li.done { color: var(--text); }
+	.checklist li.done::before { display: inline-block; animation: pop 0.3s ease-out; }
+	.btn.danger:hover:not(:disabled) { border-color: var(--danger); background: var(--danger-tint); }
+	.confirm { border-color: var(--danger); }
+</style>
+
+
+===== FILE: src/routes/(app)/create-storefront/+page.server.ts =====
+import { fail, redirect } from '@sveltejs/kit';
+import { getEdgeUrl } from '../../../lib/iam/runtime';
+import { createShopViaPlatform, isIdempotencyKey, newIdempotencyKey } from '../../../lib/shop/create';
+import { validateDraft, type ShopDraft } from '../../../lib/shop/domain';
+import type { Actions, PageServerLoad } from './$types';
+
+/** One key per page view: a double-click or a retry after a timeout reuses it; a fresh page gets a fresh one. */
+export const load: PageServerLoad = async ({ locals }) => ({
+	idempotencyKey: newIdempotencyKey(),
+	// Creating a shop is an owner action Platform only allows with MFA.
+	mfa: locals?.owner?.assurance === 'mfa'
+});
+
+const field = (form: FormData, name: string): string => {
+	const value = form.get(name);
+	return typeof value === 'string' ? value : '';
+};
+
+export const actions: Actions = {
+	create: async ({ locals, request }) => {
+		if (!locals.owner) {
+			return fail(401, { message: 'Your session ended. Sign in again.', errors: {}, values: null });
+		}
+
+		const form = await request.formData();
+		const domainType = field(form, 'domainType');
+		const values: ShopDraft = {
+			name: field(form, 'name'),
+			domainType: domainType === 'custom' ? 'custom' : 'subdomain',
+			customDomain: field(form, 'customDomain')
+		};
+
+		if (domainType !== 'subdomain' && domainType !== 'custom') {
+			return fail(400, { message: 'Choose a subdomain or a custom domain.', errors: {}, values });
+		}
+		const errors = validateDraft(values);
+		if (Object.keys(errors).length > 0) {
+			return fail(400, { message: 'Check the highlighted fields.', errors, values });
+		}
+		const key = field(form, 'idempotencyKey');
+		if (!isIdempotencyKey(key)) {
+			return fail(400, { message: 'This page expired. Reload it and try again.', errors: {}, values });
+		}
+
+		const result = await createShopViaPlatform(
+			values,
+			locals.owner.tenantId,
+			key,
+			request.headers.get('cookie') ?? '',
+			getEdgeUrl()
+		);
+		if (!result.ok) return fail(result.status, { message: result.message, errors: {}, values });
+
+		redirect(303, `/shops/${encodeURIComponent(result.shop.shopId)}`);
+	}
+};
+
+
+===== FILE: src/routes/(app)/create-storefront/+page.svelte =====
+<script lang="ts">
+	import { tick, untrack } from 'svelte';
+	import { enhance } from '$app/forms';
+	import { MAX_NAME_LENGTH, previewSlug, validateDraft, type DraftErrors, type ShopDraft } from '../../../lib/shop/domain';
+	import ShopPreviewCard from '../../../lib/ui/ShopPreviewCard.svelte';
+	import type { ActionData, PageData } from './$types';
+
+	let { data, form }: { data: PageData; form: ActionData } = $props();
+
+	// Start from what the server sent back (no-JS fallback); after that the fields are the source of truth.
+	const initial = untrack(() => form?.values ?? null);
+	let name = $state(initial?.name ?? '');
+	// Platform owns shops and accepts only a name. The address fields stay empty so the
+	// preview and validators keep working without offering an option the server ignores.
+	const domainType = 'subdomain' as const;
+	const customDomain = '';
+
+	let key = $state(untrack(() => data.idempotencyKey));
+	let attempted = $state(untrack(() => form != null));
+	let pending = $state(false);
+	let dismissed = $state(false);
+	let submitted = false;
+
+	const RING = 2 * Math.PI * 9;
+
+	const draft: ShopDraft = $derived({ name, domainType, customDomain });
+	const errors: DraftErrors = $derived(attempted ? validateDraft(draft) : {});
+	const length = $derived([...name.trim()].length);
+	const ratio = $derived(Math.min(length / MAX_NAME_LENGTH, 1));
+	const message = $derived(pending || dismissed ? null : (form?.message ?? null));
+	const slug = $derived(previewSlug(name));
+
+	const perks = [
+		'Your own storefront address',
+		'A one-time claim code to connect your POS',
+		'Sales and WhatsApp messages in one place'
+	];
+
+	/**
+	 * A retry with the same details must reuse the idempotency key (a timed-out request may have created the
+	 * shop, and the same key makes Platform answer with that shop instead of making a second one). Changed
+	 * details are a different request, so they get a fresh key.
+	 */
+	function edited() {
+		dismissed = true;
+		if (submitted) {
+			submitted = false;
+			key = globalThis.crypto?.randomUUID?.() ?? key;
+		}
+	}
+
+	const onSubmit = ({ cancel }: { cancel: () => void }) => {
+		attempted = true;
+		dismissed = false;
+		if (Object.keys(validateDraft(draft)).length > 0) {
+			cancel();
+			void tick().then(() => document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+			return;
+		}
+		pending = true;
+		submitted = true;
+		return async ({ update }: { update: (options?: { reset?: boolean }) => Promise<void> }) => {
+			await update({ reset: false });
+			pending = false;
+		};
+	};
+</script>
+
+<svelte:head><title>Create storefront · Portal</title></svelte:head>
+
+<div class="cs-stage">
+	<div class="cs-aurora" aria-hidden="true"><i class="o1"></i><i class="o2"></i></div>
+
+	<header class="cs-head enter">
+		<h2>Create your storefront</h2>
+		<p class="muted">Two details and you're set. On the next screen you can connect your POS with a one-time code.</p>
+	</header>
+
+	{#if !data.mfa}
+		<section class="card enter" style="--i: 1">
+			<h3>Secure your account first</h3>
+			<p class="muted">Adding a shop needs an account protected by an authenticator app.</p>
+			<a class="btn primary" href="/account">Finish account setup</a>
+		</section>
+	{/if}
+
+	{#if data.mfa}
+	<div class="cs-grid">
+		<form
+			class="card cs-form enter"
+			style="--i: 1"
+			method="POST"
+			action="?/create"
+			use:enhance={onSubmit}
+			novalidate
+			aria-busy={pending}
+		>
+			{#if pending}<span class="cs-bar" aria-hidden="true"></span>{/if}
+
+			{#key message}
+				{#if message}<p class="banner cs-banner" role="alert">{message}</p>{/if}
+			{/key}
+
+			<input type="hidden" name="idempotencyKey" value={key} />
+
+			<div class="cs-field">
+				<div class="cs-labelrow">
+					<label for="cs-name">Shop or organisation name</label>
+					<span class="cs-count hint" id="cs-name-hint" class:over={ratio > 0.9}>
+						{length}/{MAX_NAME_LENGTH}
+						<svg class="cs-ring" viewBox="0 0 22 22" aria-hidden="true">
+							<circle class="track" cx="11" cy="11" r="9" />
+							<circle
+								class="prog"
+								cx="11"
+								cy="11"
+								r="9"
+								transform="rotate(-90 11 11)"
+								stroke-dasharray={RING}
+								stroke-dashoffset={RING * (1 - ratio)}
+							/>
+						</svg>
+					</span>
+				</div>
+				<input
+					class="input"
+					id="cs-name"
+					name="name"
+					autocomplete="organization"
+					placeholder="Wajahat's General Store"
+					bind:value={name}
+					oninput={edited}
+					aria-invalid={!!errors.name}
+					aria-describedby={errors.name ? 'cs-name-error' : 'cs-name-hint'}
+				/>
+				{#if errors.name}<span class="error cs-rise" id="cs-name-error">{errors.name}</span>{/if}
+			</div>
+
+			<input type="hidden" name="domainType" value="subdomain" />
+			<input type="hidden" name="customDomain" value="" />
+
+			<button class="btn primary cs-submit" disabled={pending}>
+				{#if pending}<i class="cs-spin" aria-hidden="true"></i>{/if}{pending ? 'Creating…' : 'Create storefront'}
+			</button>
+		</form>
+
+		<aside class="cs-side enter" style="--i: 2" aria-label="Preview and benefits">
+			<ShopPreviewCard {name} {slug} />
+
+			<section class="card cs-perks">
+				<h3>What you get</h3>
+				<ul>
+					{#each perks as perk, n (perk)}
+						<li style={`--n:${n}`}>
+							<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" /><path d="M6 10.5l2.8 2.8L14 8" /></svg>
+							<span>{perk}</span>
+						</li>
+					{/each}
+				</ul>
+			</section>
+		</aside>
+	</div>
+	{/if}
+</div>
+
+<style>
+	.cs-stage {
+		position: relative;
+		isolation: isolate;
+		display: grid;
+		gap: 24px;
+	}
+	.cs-aurora {
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		overflow: hidden;
+		pointer-events: none;
+		border-radius: 28px;
+	}
+	.cs-aurora i {
+		position: absolute;
+		border-radius: 50%;
+		filter: blur(64px);
+		animation: cs-drift 18s ease-in-out infinite alternate;
+	}
+	.o1 {
+		width: 340px;
+		height: 340px;
+		right: -60px;
+		top: -90px;
+		background: var(--primary, #c9a227);
+		opacity: 0.22;
+	}
+	.o2 {
+		width: 300px;
+		height: 300px;
+		left: 8%;
+		bottom: -140px;
+		background: var(--success, #2fb36d);
+		opacity: 0.16;
+		animation-duration: 24s;
+		animation-delay: -8s;
+	}
+	@media (max-width: 899px) {
+		.cs-aurora i {
+			opacity: 0.1;
+		}
+	}
+
+	.cs-head h2 {
+		margin: 0 0 6px;
+	}
+	.cs-head p {
+		margin: 0;
+	}
+
+	.cs-grid {
+		display: grid;
+		gap: 24px;
+		grid-template-columns: minmax(0, 1fr);
+	}
+	@media (min-width: 900px) {
+		.cs-grid {
+			grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+			align-items: start;
+		}
+		.cs-side {
+			position: sticky;
+			top: 88px;
+		}
+	}
+	.cs-side {
+		display: grid;
+		gap: 16px;
+	}
+
+	.cs-form {
+		position: relative;
+		overflow: hidden;
+		display: grid;
+		gap: 20px;
+	}
+	.cs-bar {
+		position: absolute;
+		inset: 0 0 auto 0;
+		height: 3px;
+		background: linear-gradient(90deg, transparent, var(--primary, #c9a227), transparent);
+		background-size: 50% 100%;
+		background-repeat: no-repeat;
+		animation: cs-bar 1.1s ease-in-out infinite;
+	}
+	.cs-banner {
+		margin: 0;
+		animation: cs-shake 0.45s;
+	}
+
+	.cs-field {
+		display: grid;
+		gap: 6px;
+	}
+	.cs-field label {
+		font-weight: 600;
+	}
+	.cs-labelrow {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+	}
+	.cs-count {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.cs-ring {
+		width: 22px;
+		height: 22px;
+	}
+	.cs-ring circle {
+		fill: none;
+		stroke-width: 2.5;
+	}
+	.cs-ring .track {
+		stroke: color-mix(in srgb, currentColor 16%, transparent);
+	}
+	.cs-ring .prog {
+		stroke: var(--primary, #c9a227);
+		stroke-linecap: round;
+		transition: stroke-dashoffset 0.25s ease, stroke 0.25s;
+	}
+	.cs-count.over .prog {
+		stroke: var(--danger, #e5484d);
+	}
+
+	:global(:root[data-theme='light']) .cs-aurora i {
+		opacity: 0.07;
+	}
+
+	.cs-submit {
+		position: relative;
+		overflow: hidden;
+		width: 100%;
+		min-height: 48px;
+	}
+	.cs-submit::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+		transform: translateX(-130%) skewX(-20deg);
+		transition: transform 0.7s ease;
+		pointer-events: none;
+	}
+	.cs-submit:hover:not(:disabled)::after {
+		transform: translateX(130%) skewX(-20deg);
+	}
+	.cs-spin {
+		display: inline-block;
+		width: 16px;
+		height: 16px;
+		margin-right: 8px;
+		vertical-align: -3px;
+		border-radius: 50%;
+		border: 2px solid currentColor;
+		border-right-color: transparent;
+		animation: cs-spin 0.7s linear infinite;
+	}
+
+	.cs-perks h3 {
+		margin: 0 0 12px;
+	}
+	.cs-perks ul {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		gap: 12px;
+	}
+	.cs-perks li {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		animation: cs-rise 0.45s ease-out both;
+		animation-delay: calc(0.25s + var(--n) * 0.12s);
+	}
+	.cs-perks svg {
+		flex: none;
+		width: 22px;
+		height: 22px;
+		fill: color-mix(in srgb, var(--success, #2fb36d) 18%, transparent);
+		stroke: var(--success, #2fb36d);
+		stroke-width: 1.6;
+	}
+	.cs-perks svg path {
+		fill: none;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+
+	.cs-rise {
+		animation: cs-rise 0.3s ease-out;
+	}
+
+	@keyframes cs-rise {
+		from { opacity: 0; transform: translateY(8px); }
+		to { opacity: 1; transform: none; }
+	}
+	@keyframes cs-shake {
+		0%, 100% { transform: translateX(0); }
+		20% { transform: translateX(-6px); }
+		40% { transform: translateX(6px); }
+		60% { transform: translateX(-4px); }
+		80% { transform: translateX(3px); }
+	}
+	@keyframes cs-spin {
+		to { transform: rotate(360deg); }
+	}
+	@keyframes cs-bar {
+		from { background-position: -50% 0; }
+		to { background-position: 150% 0; }
+	}
+	@keyframes cs-drift {
+		from { transform: translate(0, 0) scale(1); }
+		to { transform: translate(-40px, 30px) scale(1.15); }
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.cs-stage *, .cs-stage {
+			animation: none !important;
+			transition: none !important;
+		}
+	}
+</style>
+
+
+===== FILE: src/routes/api/shops/[id]/data/+server.ts =====
+import type { RequestHandler } from './$types';
+import { apiError, apiJson, shopDataFor } from '../../../../../lib/shop/server-access';
+
+/**
+ * Everything the shop UI needs from the live feed in one round trip:
+ * status, orders (recent sales), inventory, totals and recent notifications.
+ */
+export const GET: RequestHandler = async (event) => {
+	const result = await shopDataFor(event, event.params.id);
+	if (!result.ok) return apiError(result);
+	return apiJson({
+		shopId: event.params.id,
+		generatedAt: new Date().toISOString(),
+		...result.value.data
+	});
+};
+
+
+===== FILE: src/routes/api/shops/[id]/inventory/+server.ts =====
+import type { RequestHandler } from './$types';
+import { getEdgeUrl } from '../../../../../lib/iam/runtime';
+import { createManagementClient } from '../../../../../lib/shop/management';
+import { apiError, apiJson, requireOwnerMfa, shopDataFor } from '../../../../../lib/shop/server-access';
+
+/** Read the live stock rows for this shop. */
+export const GET: RequestHandler = async (event) => {
+	const result = await shopDataFor(event, event.params.id);
+	if (!result.ok) return apiError(result);
+	return apiJson({
+		shopId: event.params.id,
+		inventory: result.value.data.inventory,
+		summary: result.value.data.summary
+	});
+};
+
+/**
+ * Adjust one SKU. Body: `{ "sku": "...", "delta": 5 }` or `{ "sku": "...", "set": 20 }`.
+ * Served by the portal-shaped management route; a deployment without it gets
+ * 501 `not_available` and the UI can hide the control.
+ */
+export const POST: RequestHandler = async (event) => {
+	const refused = requireOwnerMfa(event.locals.owner);
+	if (refused) return refused;
+
+	let body: Record<string, unknown>;
+	try {
+		const parsed: unknown = await event.request.json();
+		body = typeof parsed === 'object' && parsed !== null ? (parsed as Record<string, unknown>) : {};
+	} catch {
+		return apiJson({ error: { code: 'invalid_body', message: 'Send a JSON object.' } }, 400);
+	}
+	const sku = typeof body.sku === 'string' ? body.sku.trim() : '';
+	if (!sku) return apiJson({ error: { code: 'invalid_request', message: 'sku is required.' } }, 400);
+	const delta = typeof body.delta === 'number' && Number.isSafeInteger(body.delta) ? body.delta : null;
+	const set = typeof body.set === 'number' && Number.isSafeInteger(body.set) ? body.set : null;
+	if (delta === null && set === null) {
+		return apiJson({ error: { code: 'invalid_request', message: 'Send an integer delta or set.' } }, 400);
+	}
+
+	const client = createManagementClient({
+		baseUrl: getEdgeUrl(),
+		cookie: event.request.headers.get('cookie') ?? ''
+	});
+	const result = await client.adjustStock(event.params.id, sku, delta !== null ? { delta } : { set: set! });
+	if (!result.ok) {
+		return apiJson({ error: { code: result.available ? 'upstream' : 'not_available', message: result.message } }, result.status || 502);
+	}
+	return apiJson({ shopId: event.params.id, item: result.value });
+};
+
+
+===== FILE: src/routes/api/shops/[id]/orders/[orderId]/+server.ts =====
+import type { RequestHandler } from './$types';
+import { apiError, apiJson, shopDataFor } from '../../../../../../lib/shop/server-access';
+
+/** One order with its line items when the producer sent them. */
+export const GET: RequestHandler = async (event) => {
+	const result = await shopDataFor(event, event.params.id);
+	if (!result.ok) return apiError(result);
+
+	const order = result.value.data.orders.find((candidate) => candidate.orderId === event.params.orderId);
+	if (!order) {
+		return apiJson({ error: { code: 'not_found', message: 'That order is not in the recent feed.' } }, 404);
+	}
+	return apiJson({ shopId: event.params.id, order });
+};
+
+
+===== FILE: src/routes/api/shops/[id]/orders/+server.ts =====
+import type { RequestHandler } from './$types';
+import { apiError, apiJson, shopDataFor } from '../../../../../lib/shop/server-access';
+
+/**
+ * Recent orders. In Portal an order is the sale Sync projects from the POS.
+ * Optional query: `status` (settled, correction, voided) and `limit` (1-50).
+ */
+export const GET: RequestHandler = async (event) => {
+	const result = await shopDataFor(event, event.params.id);
+	if (!result.ok) return apiError(result);
+
+	const url = event.url;
+	const status = (url.searchParams.get('status') ?? '').trim().toLowerCase();
+	const rawLimit = Number(url.searchParams.get('limit') ?? '');
+	const limit = Number.isSafeInteger(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 50) : 50;
+
+	const orders = result.value.data.orders
+		.filter((order) => !status || order.status === status)
+		.slice(0, limit);
+	return apiJson({ shopId: event.params.id, orders, total: result.value.data.orders.length });
+};
+
+
+===== FILE: src/routes/api/shops/[id]/staff/+server.ts =====
+import type { RequestHandler } from './$types';
+import { getEdgeUrl } from '../../../../../lib/iam/runtime';
+import { createManagementClient } from '../../../../../lib/shop/management';
+import { apiJson, requireOwnerMfa } from '../../../../../lib/shop/server-access';
+
+/** Staff for this shop. `available: false` means this deployment has no management route yet. */
+export const GET: RequestHandler = async (event) => {
+	const refused = requireOwnerMfa(event.locals.owner);
+	if (refused) return refused;
+
+	const result = await createManagementClient({
+		baseUrl: getEdgeUrl(),
+		cookie: event.request.headers.get('cookie') ?? ''
+	}).listStaff(event.params.id);
+
+	if (!result.ok) {
+		return apiJson(
+			{
+				error: {
+					code: result.available ? 'upstream' : 'not_available',
+					message: result.message
+				},
+				available: result.available
+			},
+			result.status || 502
+		);
+	}
+	return apiJson({ shopId: event.params.id, staff: result.value, available: true });
+};
+
+
+===== FILE: src/routes/api/shops/[id]/staff/[staffId]/reset-pin/+server.ts =====
+import type { RequestHandler } from './$types';
+import { getEdgeUrl } from '../../../../../../../lib/iam/runtime';
+import { createManagementClient } from '../../../../../../../lib/shop/management';
+import { apiJson, requireOwnerMfa } from '../../../../../../../lib/shop/server-access';
+
+/** Clear one staff member's POS PIN so the next sign-in asks for a new one. */
+export const POST: RequestHandler = async (event) => {
+	const refused = requireOwnerMfa(event.locals.owner);
+	if (refused) return refused;
+
+	const result = await createManagementClient({
+		baseUrl: getEdgeUrl(),
+		cookie: event.request.headers.get('cookie') ?? ''
+	}).resetPin(event.params.id, event.params.staffId);
+
+	if (!result.ok) {
+		return apiJson({ error: { code: result.available ? 'upstream' : 'not_available', message: result.message } }, result.status || 502);
+	}
+	return apiJson({ shopId: event.params.id, staff: result.value });
+};
+
+
+===== FILE: src/routes/api/shops/[id]/staff/[staffId]/+server.ts =====
+import type { RequestHandler } from './$types';
+import { getEdgeUrl } from '../../../../../../lib/iam/runtime';
+import { createManagementClient } from '../../../../../../lib/shop/management';
+import { apiJson, requireOwnerMfa } from '../../../../../../lib/shop/server-access';
+
+/** Enable or disable one staff member. Body: `{ "active": true|false }`. */
+export const PATCH: RequestHandler = async (event) => {
+	const refused = requireOwnerMfa(event.locals.owner);
+	if (refused) return refused;
+
+	let active: boolean | null = null;
+	try {
+		const parsed: unknown = await event.request.json();
+		if (typeof parsed === 'object' && parsed !== null && typeof (parsed as { active?: unknown }).active === 'boolean') {
+			active = (parsed as { active: boolean }).active;
+		}
+	} catch {
+		// Fall through to the validation error.
+	}
+	if (active === null) return apiJson({ error: { code: 'invalid_request', message: 'active must be true or false.' } }, 400);
+
+	const result = await createManagementClient({
+		baseUrl: getEdgeUrl(),
+		cookie: event.request.headers.get('cookie') ?? ''
+	}).setStaffActive(event.params.id, event.params.staffId, active);
+
+	if (!result.ok) {
+		return apiJson({ error: { code: result.available ? 'upstream' : 'not_available', message: result.message } }, result.status || 502);
+	}
+	return apiJson({ shopId: event.params.id, staff: result.value });
+};
+
+
+===== FILE: src/routes/api/shops/[id]/summary/+server.ts =====
+import type { RequestHandler } from './$types';
+import { apiError, apiJson, shopDataFor } from '../../../../../lib/shop/server-access';
+
+/** Sales totals, order count, freshness — the owner-home style summary for one shop. */
+export const GET: RequestHandler = async (event) => {
+	const result = await shopDataFor(event, event.params.id);
+	if (!result.ok) return apiError(result);
+
+	const { data } = result.value;
+	return apiJson({
+		shopId: event.params.id,
+		status: data.status,
+		summary: data.summary,
+		orderCount: data.orders.length,
+		lowStock: data.inventory.filter((item) => item.lowStock).length,
+		lastSeenAt: data.lastSeenAt,
+		asOf: data.asOf
+	});
+};
+
+
+===== FILE: src/lib/sync-client.ts =====
+const SYNC_URL = import.meta.env.PUBLIC_SYNC_URL || 'http://localhost:8081';
+
+export interface CreateShopRequest {
+	name: string;
+	domain_type: 'subdomain' | 'custom';
+	domain?: string;
+}
+
+export interface CreateShopResponse {
+	shop_id: string;
+	subdomain: string | null;
+	status: string;
+	storefront_url: string;
+}
+
+export interface ShopStatus {
+	linked: boolean;
+	storefront_url: string | null;
+	shop_id: string | null;
+}
+
+class SyncClient {
+	private base: string;
+
+	constructor(base: string = SYNC_URL) {
+		this.base = base;
+	}
+
+	private async request<T>(path: string, options: RequestInit = {}): Promise<T> {
+		const res = await fetch(`${this.base}${path}`, {
+			headers: {
+				'Content-Type': 'application/json',
+				...options.headers,
+			},
+			...options,
+		});
+		if (!res.ok) {
+			const body = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+			throw new Error(`Sync API error: ${res.status} ${res.statusText} — ${body.error?.message ?? 'unknown'}`);
+		}
+		return ((await res.json()) as { data: T }).data;
+	}
+
+	async createShop(body: CreateShopRequest): Promise<CreateShopResponse> {
+		return this.request<CreateShopResponse>('/v1/shops', {
+			method: 'POST',
+			body: JSON.stringify(body),
+		});
+	}
+
+	async getShopStatus(shopId: string): Promise<ShopStatus> {
+		return this.request<ShopStatus>(`/v1/shops/${shopId}`);
+	}
+}
+
+export const syncClient = new SyncClient();
+
+
+===== FILE: src/routes/(app)/shops/[id]/inventory/page.test.ts =====
+import { fireEvent, render, screen } from '@testing-library/svelte';
+import { describe, expect, it } from 'vitest';
+import Page from './+page.svelte';
+
+const base = {
+	owner: null,
+	shopId: 's1',
+	shop: { id: 's1', name: 'Main Branch', status: 'active', main: true },
+	failure: null as string | null,
+	code: null as string | null,
+	freshness: { status: 'live' as const, asOf: '2026-12-12T10:00:00Z', lastSeenAt: '2026-12-12T09:59:00Z' },
+	inventory: [
+		{ sku: 'TEE-RED', name: 'Red tee', location: 'shop-1', onHand: '40', reserved: '0', available: '40', updatedAt: null, lowStock: false },
+		{ sku: 'CAP-BLK', name: 'Black cap', location: 'shop-1', onHand: '3', reserved: '1', available: '2', updatedAt: null, lowStock: true }
+	]
+};
+
+describe('inventory page', () => {
+	it('lists stock and flags low items', () => {
+		render(Page, { props: { data: base } });
+		expect(screen.getByText('Red tee')).toBeTruthy();
+		expect(screen.getByText('Low')).toBeTruthy();
+	});
+
+	it('filters by search text', async () => {
+		render(Page, { props: { data: base } });
+		await fireEvent.input(screen.getByLabelText('Search products'), { target: { value: 'cap' } });
+		expect(screen.queryByText('Red tee')).toBeNull();
+		expect(screen.getByText('Black cap')).toBeTruthy();
+	});
+
+	it('shows an empty state, not an empty table', () => {
+		render(Page, { props: { data: { ...base, inventory: [] } } });
+		expect(screen.getByRole('heading', { name: 'No stock reported yet' })).toBeTruthy();
+		expect(screen.queryByRole('table')).toBeNull();
+	});
+
+	it('shows a failure as an alert and no table', () => {
+		render(Page, { props: { data: { ...base, freshness: null, inventory: [], failure: 'Live data did not answer in time.' } } });
+		expect(screen.getByRole('alert').textContent).toContain('did not answer');
+		expect(screen.queryByRole('table')).toBeNull();
+	});
+
+	it('points to account setup when MFA is missing', () => {
+		render(Page, { props: { data: { ...base, freshness: null, inventory: [], failure: 'Needs authenticator.', code: 'mfa_required' } } });
+		expect(screen.getByRole('link', { name: 'Finish account setup' })).toBeTruthy();
+	});
+});
+
+
+===== FILE: src/lib/iam/nav.test.ts =====
+import { describe, expect, it, vi } from 'vitest';
+import { navOwner } from './nav';
+
+const owner = { tenantId: 't-1', assurance: 'mfa' };
+const asFetch = (fn: unknown) => fn as typeof fetch;
+
+describe('navOwner', () => {
+	it('is null when nobody is signed in, without calling Platform', async () => {
+		const fetchFn = vi.fn();
+		expect(await navOwner(null, '', 'http://edge', asFetch(fetchFn))).toBeNull();
+		expect(fetchFn).not.toHaveBeenCalled();
+	});
+
+	it('shows the business name', async () => {
+		const fetchFn = vi.fn(async () => new Response(JSON.stringify({ tenant_id: 't-1', display_name: ' Mock Store ' }), { status: 200 }));
+		expect(await navOwner(owner, 'c=1', 'http://edge', asFetch(fetchFn))).toEqual({ name: 'Mock Store' });
+	});
+
+	it('stays signed in with no name when Platform is down', async () => {
+		const fetchFn = vi.fn(async () => new Response('', { status: 503 }));
+		expect(await navOwner(owner, 'c=1', 'http://edge', asFetch(fetchFn))).toEqual({ name: null });
+	});
+});

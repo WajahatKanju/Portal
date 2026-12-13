@@ -1,4 +1,4 @@
-import { loadCatalog } from '../../../lib/inventory/source';
 import type { PageServerLoad } from './$types';
+import { loadCatalogFromMonitor } from '../../../lib/inventory/source';
 
-export const load: PageServerLoad = async ({ locals }) => loadCatalog(locals.owner);
+export const load: PageServerLoad = async (event) => loadCatalogFromMonitor(event);

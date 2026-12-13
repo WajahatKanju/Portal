@@ -65,6 +65,18 @@ interface StockRecord {
 	available: string;
 	updated_at: string;
 }
+interface CatalogRecord {
+	id: string;
+	name: string;
+	sku: string;
+	price_minor: string;
+	cost_minor: string;
+	category: string;
+	picture: string;
+	unit: string;
+	low_at: string;
+	updated_at: string;
+}
 interface StaffRecord {
 	id: string;
 	name: string;
@@ -135,6 +147,7 @@ export function createMockEdge(options: { now?: () => number } = {}) {
 	// step6: shop data the local UI needs: orders (sales), stock, staff, linked hosts.
 	const orderBook = new Map<string, OrderRecord[]>();
 	const stockBook = new Map<string, StockRecord[]>();
+	const catalogBook = new Map<string, CatalogRecord[]>();
 	const staffBook = new Map<string, StaffRecord[]>();
 	const installationsByShop = new Map<string, InstallationRecord[]>();
 	let revision = 0; // bumped whenever a snapshot-visible value changes
@@ -154,6 +167,7 @@ export function createMockEdge(options: { now?: () => number } = {}) {
 		messageQueue.clear(); // step5
 		orderBook.clear(); // step6
 		stockBook.clear();
+		catalogBook.clear();
 		staffBook.clear();
 		installationsByShop.clear();
 		revision = 0;
@@ -562,6 +576,26 @@ export function createMockEdge(options: { now?: () => number } = {}) {
 			{ id: `stf-${shopId.slice(0, 8)}-2`, name: 'Sana Iqbal', phone: '+923004445566', role: 'cashier', shop_ids: [shopId], active: true, pin_set: true, added_at: at(60 * 24 * 40) },
 			{ id: `stf-${shopId.slice(0, 8)}-3`, name: 'Omar Farooq', phone: '+923007778899', role: 'cashier', shop_ids: [shopId], active: false, pin_set: false, added_at: at(60 * 24 * 12) }
 		]);
+		catalogBook.set(shopId, [
+			{ id: 'rice', name: 'Basmati Rice 5 kg', sku: 'rice', price_minor: '245000', cost_minor: '210000', category: 'Grocery', picture: '🍚', unit: 'bag', low_at: '10', updated_at: at(3) },
+			{ id: 'flour', name: 'Wheat Flour 10 kg', sku: 'flour', price_minor: '165000', cost_minor: '148000', category: 'Grocery', picture: '🌾', unit: 'bag', low_at: '8', updated_at: at(14) },
+			{ id: 'sugar', name: 'Sugar 1 kg', sku: 'sugar', price_minor: '18000', cost_minor: '16200', category: 'Grocery', picture: '🧂', unit: 'pack', low_at: '10', updated_at: at(26) },
+			{ id: 'oil', name: 'Cooking Oil 1 L', sku: 'oil', price_minor: '56000', cost_minor: '50500', category: 'Grocery', picture: '🌻', unit: 'bottle', low_at: '8', updated_at: at(38) },
+			{ id: 'daal', name: 'Daal Chana 1 kg', sku: 'daal', price_minor: '34000', cost_minor: '29000', category: 'Grocery', picture: '🫘', unit: 'pack', low_at: '6', updated_at: at(51) },
+			{ id: 'tea', name: 'Green Tea, 100 bags', sku: 'tea', price_minor: '62000', cost_minor: '49500', category: 'Drinks', picture: '🍵', unit: 'box', low_at: '10', updated_at: at(74) },
+			{ id: 'juice', name: 'Mango Juice 1 L', sku: 'juice', price_minor: '29000', cost_minor: '24000', category: 'Drinks', picture: '🧃', unit: 'carton', low_at: '12', updated_at: at(3) },
+			{ id: 'water', name: 'Mineral Water 1.5 L', sku: 'water', price_minor: '10000', cost_minor: '7000', category: 'Drinks', picture: '💧', unit: 'bottle', low_at: '24', updated_at: at(14) },
+			{ id: 'milk', name: 'Fresh Milk 1 L', sku: 'milk', price_minor: '27000', cost_minor: '24500', category: 'Dairy & eggs', picture: '🥛', unit: 'pack', low_at: '10', updated_at: at(26) },
+			{ id: 'eggs', name: 'Eggs, dozen', sku: 'eggs', price_minor: '33000', cost_minor: '29500', category: 'Dairy & eggs', picture: '🥚', unit: 'tray', low_at: '6', updated_at: at(38) },
+			{ id: 'butter', name: 'Butter 200 g', sku: 'butter', price_minor: '52000', cost_minor: '45000', category: 'Dairy & eggs', picture: '🧈', unit: 'pack', low_at: '5', updated_at: at(51) },
+			{ id: 'bread', name: 'Sandwich Bread', sku: 'bread', price_minor: '18000', cost_minor: '13000', category: 'Bakery', picture: '🍞', unit: 'loaf', low_at: '6', updated_at: at(74) },
+			{ id: 'rusk', name: 'Cake Rusk 500 g', sku: 'rusk', price_minor: '38000', cost_minor: '26000', category: 'Bakery', picture: '🍪', unit: 'pack', low_at: '5', updated_at: at(3) },
+			{ id: 'apple', name: 'Swat Apples', sku: 'apple', price_minor: '32000', cost_minor: '23000', category: 'Fruit', picture: '🍎', unit: 'kg', low_at: '15', updated_at: at(14) },
+			{ id: 'peach', name: 'Peaches', sku: 'peach', price_minor: '28000', cost_minor: '20000', category: 'Fruit', picture: '🍑', unit: 'kg', low_at: '15', updated_at: at(26) },
+			{ id: 'soap', name: 'Bath Soap', sku: 'soap', price_minor: '14000', cost_minor: '11200', category: 'Household', picture: '🧼', unit: 'bar', low_at: '12', updated_at: at(38) },
+			{ id: 'powder', name: 'Washing Powder 1 kg', sku: 'powder', price_minor: '48000', cost_minor: '40500', category: 'Household', picture: '🧺', unit: 'pack', low_at: '6', updated_at: at(51) },
+			{ id: 'shirt', name: 'Cotton T-Shirt', sku: 'shirt', price_minor: '950000', cost_minor: '620000', category: 'Clothing', picture: '👕', unit: 'piece', low_at: '3', updated_at: at(74) }
+		]);
 		installationsByShop.set(shopId, installationsByShop.get(shopId) ?? []);
 		revision += 1;
 	}
@@ -579,12 +613,28 @@ export function createMockEdge(options: { now?: () => number } = {}) {
 		}));
 	}
 
-	function wireSales(shopId: string): unknown[] {
-		ensureDemo(shopId);
-		return (orderBook.get(shopId) ?? []).slice(0, 50);
-	}
+function wireSales(shopId: string): unknown[] {
+	ensureDemo(shopId);
+	return (orderBook.get(shopId) ?? []).slice(0, 50);
+}
 
-	function snapshotFor(shopId: string) {
+function wireCatalog(shopId: string): unknown[] {
+	ensureDemo(shopId);
+	return (catalogBook.get(shopId) ?? []).map((row) => ({
+		id: row.id,
+		name: row.name,
+		sku: row.sku,
+		price_minor: row.price_minor,
+		cost_minor: row.cost_minor,
+		category: row.category,
+		picture: row.picture,
+		unit: row.unit,
+		low_at: row.low_at,
+		updated_at: row.updated_at
+	}));
+}
+
+function snapshotFor(shopId: string) {
 		ensureDemo(shopId);
 		const list = orderBook.get(shopId) ?? [];
 		const totals: Record<string, string> = {};
@@ -607,6 +657,7 @@ export function createMockEdge(options: { now?: () => number } = {}) {
 				status: 'live',
 				stock: wireStock(shopId),
 				recent_sales: wireSales(shopId),
+				catalog: wireCatalog(shopId),
 				sales_totals_minor: totals,
 				last_seen_at: new Date(now()).toISOString(),
 				...(list[0] ? { as_of: list[0].occurred_at } : {}),
