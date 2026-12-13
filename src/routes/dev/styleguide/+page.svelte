@@ -38,7 +38,7 @@
 		{ key: 'occurredAt', label: 'When' },
 		{ key: 'status', label: 'Status' },
 		{ key: 'paymentMethod', label: 'Payment' },
-		{ key: 'totalMinor', label: 'Total', num: true, value: (o: (typeof orders)[number]) => formatMoney(o.totalMinor, o.currency) }
+		{ key: 'totalMinor', label: 'Total', num: true, value: (o: (typeof orders)[number]) => formatMoney(String(o.totalMinor), o.currency) }
 	];
 	const tone = { settled: 'ok', correction: 'warn', voided: 'bad' } as const;
 
@@ -93,8 +93,8 @@
 		<h3>Stat cards</h3>
 		<div class="stats">
 			<StatCard label="Recent orders" value="24" hint="Last 24 hours" {loading} />
-			<StatCard label="Sales" value={formatMoney(1250000, 'PKR')} hint="Settled only" {loading} />
-			<StatCard label="Average order" value={formatMoney(52000, 'PKR')} {loading} />
+			<StatCard label="Sales" value={formatMoney('1250000', 'PKR')} hint="Settled only" {loading} />
+			<StatCard label="Average order" value={formatMoney('52000', 'PKR')} {loading} />
 		</div>
 	</section>
 

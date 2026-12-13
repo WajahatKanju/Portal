@@ -45,4 +45,26 @@ describe('order detail page', () => {
 		render(Page, { props: { data: { ...base, freshness: null, order: null, failure: 'Sign in again.' } } });
 		expect(screen.getByRole('alert').textContent).toContain('Sign in again.');
 	});
+
+	it('shows the data freshness label', () => {
+		render(Page, { props: { data: { ...base, order } } });
+		const header = screen.getByRole('heading', { name: 'Order ORDER-1001' }).parentElement!;
+		expect(header.textContent).toContain('Data as of');
+		expect(header.textContent).toContain('POS last seen');
+		const timeElements = header.querySelectorAll('time');
+		expect(timeElements.length).toBeGreaterThanOrEqual(2);
+		expect(timeElements[0].getAttribute('datetime')).toBe('2026-12-12T10:00:00Z');
+		expect(timeElements[1].getAttribute('datetime')).toBe('2026-12-12T09:59:00Z');
+	});
+
+	it('shows offline state when freshness is last-synced', () => {
+		render(Page, { props: { data: { ...base, freshness: { status: 'last-synced' as const, asOf: '2026-12-12T08:00:00Z', lastSeenAt: '2026-12-12T07:59:00Z' }, order } } });
+		expect(screen.getByText('Last synced')).toBeTruthy();
+	});
+
+	it('shows MFA required message when code is mfa_required', () => {
+		render(Page, { props: { data: { ...base, freshness: null, order: null, code: 'mfa_required' } } });
+		expect(screen.getByText('Sign in with your authenticator')).toBeTruthy();
+		expect(screen.getByRole('link', { name: 'Finish account setup' })).toBeTruthy();
+	});
 });
