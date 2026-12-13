@@ -31,6 +31,9 @@
 	function applyTheme(next: 'dark' | 'light') {
 		theme = next;
 		document.documentElement.dataset.theme = next;
+		document
+			.querySelector('meta[name="theme-color"]')
+			?.setAttribute('content', next === 'light' ? '#faf7f0' : '#0d0c0a');
 		try {
 			localStorage.setItem('portal.theme', next);
 		} catch {
@@ -106,4 +109,4 @@
 {/if}
 
 {#if DevTools}<DevTools />{/if}
-{#if !owner}<GoldCursor />{/if}
+<GoldCursor />

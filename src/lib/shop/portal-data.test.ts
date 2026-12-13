@@ -14,6 +14,7 @@ const snapshot = (over: Partial<MonitorSnapshot> = {}): MonitorSnapshot => ({
 	status: 'live',
 	stock: [],
 	recentSales: [],
+	catalog: [],
 	recentNotifications: [],
 	totalsMinor: {},
 	lastSeenAt: null,
@@ -170,7 +171,7 @@ describe('shopDataFrom and parseShopData', () => {
 	it('rejects a body that is not the portal shape', () => {
 		expect(parseShopData(null)).toBeNull();
 		expect(parseShopData({ orders: [] })).toBeNull();
-		expect(parseShopData({ orders: [], inventory: [] })).not.toBeNull();
+		expect(parseShopData({ orders: [], inventory: [], catalog: [] })).not.toBeNull();
 	});
 
 	it('drops malformed orders but keeps the valid ones', () => {
@@ -181,7 +182,8 @@ describe('shopDataFrom and parseShopData', () => {
 				{ orderId: 'ok', currency: 'PKR', totalMinor: 'not-a-number' },
 				{ orderId: 'good', currency: 'PKR', totalMinor: '5' }
 			],
-			inventory: []
+			inventory: [],
+			catalog: []
 		});
 		expect(parsed?.orders.map((order) => order.orderId)).toEqual(['good']);
 		expect(parsed?.orders[0].status).toBe('settled');

@@ -54,6 +54,7 @@ export const snapshot: MonitorSnapshot = {
 	status: 'live',
 	stock: [{ sku: 'TEE-1', location: 'shop-1', onHand: '4', reserved: '0', available: '4', name: 'Tee' }],
 	recentSales: [{ orderId: 'ORDER-1', currency: 'PKR', totalMinor: '1000', occurredAt: '2026-12-12T09:00:00Z' }],
+	catalog: [],
 	recentNotifications: [],
 	totalsMinor: { PKR: '1000' },
 	lastSeenAt: '2026-12-12T09:59:00Z',

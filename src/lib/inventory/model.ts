@@ -61,6 +61,7 @@ export interface Product {
 	picture?: string;
 	unit?: string;
 	code?: string;
+	sku?: string;
 	priceMinor?: number;
 	costMinor?: number;
 	/** At or below this many, the product is running low. */

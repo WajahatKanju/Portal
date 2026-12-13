@@ -61,7 +61,7 @@
 </div>
 
 <div class="inv-tools enter" style="--i: 2">
-	<input class="input search" type="search" bind:value={query} placeholder="Find a product by name or barcode" aria-label="Find a product" />
+	<input class="input search" type="search" spellcheck="false" enterkeyhint="search" bind:value={query} placeholder="Find a product by name or barcode" aria-label="Find a product" />
 	{#if data.shops.length > 1}
 		<select class="input" bind:value={shopId} onchange={() => (category = '')} aria-label="Choose a shop">
 			<option value="">All my shops</option>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DateField from '../../../../lib/ui/DateField.svelte';
 	import { enhance } from '$app/forms';
 	import DetailFields from '../../../../lib/inventory/DetailFields.svelte';
 	import { ago, available, freshness, freshnessLabel, level, levelText, money, prettyDay, stockOf, today, type Product, type Shop } from '../../../../lib/inventory/model';
@@ -106,7 +107,7 @@
 				<label class="field">Shop <select class="input" name="shopId">{#each data.shops as s (s.id)}<option value={s.id}>{s.name}</option>{/each}</select></label>
 				{#if options.length}<label class="field">Option <select class="input" name="variantId">{#each options as v (v.id)}<option value={v.id}>{v.name}</option>{/each}</select></label>{/if}
 				<label class="field">How many arrived <input class="input" name="quantity" type="number" min="1" required /></label>
-				<label class="field">Expiry date (if it has one) <input class="input" name="expiresOn" type="date" min={today()} /></label>
+				<label class="field">Expiry date (if it has one) <DateField name="expiresOn" min={today()} /></label>
 				<label class="field">Batch number (if it has one) <input class="input" name="batchNumber" maxlength="30" /></label>
 			</div>
 			<button class="btn primary">Add to stock</button>

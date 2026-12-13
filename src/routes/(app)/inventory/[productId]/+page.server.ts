@@ -3,20 +3,20 @@ import { can } from '../../../../lib/access';
 import * as changes from '../../../../lib/inventory/changes';
 import { attempt, details, text } from '../../../../lib/inventory/forms';
 import type { Product } from '../../../../lib/inventory/model';
-import { changeProduct, loadCatalog } from '../../../../lib/inventory/source';
+import { changeProduct, loadCatalogFromMonitor } from '../../../../lib/inventory/source';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 
-export const load: PageServerLoad = async ({ locals, params, url }) => {
-	const catalog = await loadCatalog(locals.owner);
-	const product = catalog.products.find((p) => p.id === params.productId);
-	if (!product) error(404, 'We couldn’t find that product.');
+export const load: PageServerLoad = async (event) => {
+	const catalog = await loadCatalogFromMonitor(event);
+	const product = catalog.products.find((p) => p.id === event.params.productId);
+	if (!product) error(404, 'We couldn't find that product.');
 	return {
 		product,
 		shops: catalog.shops,
 		sample: catalog.sample,
-		view: url.searchParams.get('view') ?? 'overview',
-		canEdit: can(locals.owner, 'products.edit'),
-		money: can(locals.owner, 'money.view')
+		view: event.url.searchParams.get('view') ?? 'overview',
+		canEdit: can(event.locals.owner, 'products.edit'),
+		money: can(event.locals.owner, 'money.view')
 	};
 };
 
