@@ -668,7 +668,6 @@
 		position: absolute; left: 50%; top: calc(var(--c) / 2 + 12px); translate: -50% 0; width: 16cqw;
 		display: grid; gap: 2px; justify-items: center; text-align: center; line-height: 1.25;
 	}
-	.node.upper .txt { top: auto; bottom: calc(var(--c) / 2 + 12px); }
 	.txt strong, .lbl strong { color: var(--text); font-size: clamp(0.8rem, 1.6cqw, 1rem); font-weight: 700; letter-spacing: -0.01em; }
 	.txt span, .lbl span { color: var(--muted); font-size: clamp(0.7rem, 1.3cqw, 0.86rem); }
 

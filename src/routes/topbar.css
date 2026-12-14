@@ -173,9 +173,9 @@
 			translate: 0 -6px;
 			transition: opacity 0.2s var(--ease), translate 0.2s var(--ease);
 		}
-		.nav select.picker::picker(select):popover-open { opacity: 1; translate: 0 0; }
+		.nav select.picker:open::picker(select) { opacity: 1; translate: 0 0; }
 		@starting-style {
-			.nav select.picker::picker(select):popover-open { opacity: 0; translate: 0 -6px; }
+			.nav select.picker:open::picker(select) { opacity: 0; translate: 0 -6px; }
 		}
 
 		/* Each choice: roomy, with the tick on the right. */
