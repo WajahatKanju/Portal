@@ -155,11 +155,12 @@ export function createWhatsAppClient(options: WhatsAppClientOptions = {}): Whats
 			return { ok: true, value: { state: str(body.state, 'pairing'), qrPng: str(body.qr_png) || null } };
 		},
 
-		async unlink(tenantId) {
-			const res = await call(`${tenantPath(tenantId)}/pairing`, { method: 'DELETE' });
-			if (!res) return fail('unavailable');
-			if (!res.ok) return failureFor(res.status, await readJson(res));
-			return { ok: true, value: null };
-		}
+	async unlink(tenantId) {
+		const res = await call(`${tenantPath(tenantId)}/pairing`, { method: 'DELETE' });
+		if (!res) return fail('unavailable');
+		if (res.status === 409) return { ok: true, value: null };
+		if (!res.ok) return failureFor(res.status, await readJson(res));
+		return { ok: true, value: null };
+	}
 	};
 }

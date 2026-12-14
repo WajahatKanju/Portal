@@ -19,6 +19,11 @@ export const GET: RequestHandler = async (event) => {
 		purpose: result.purpose,
 		recipient: result.recipient,
 		attempts: result.attempts,
-		lastError: result.lastError
+		lastError: result.lastError,
+		bodyText: result.bodyText,
+		sender: result.sender,
+		queuedAt: result.queuedAt,
+		device: result.device,
+		user: result.user
 	});
 };

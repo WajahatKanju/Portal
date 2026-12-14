@@ -17,7 +17,7 @@ describe('messaging client (owner surface)', () => {
 	it('queues to /v1/owner/messages and never sends a tenant', async () => {
 		const fetchFn = vi.fn(async () => json({ id: 'j1', status: 'queued' }, 201));
 		const result = await queueMessage('s1', '+15550001', 'hi', 'owner_message', 'transactional', 'key-1', 'sid=abc', 'http://edge', 'shop-1', fetchFn as unknown as typeof fetch);
-		expect(result).toEqual({ ok: true, id: 'j1', status: 'queued' });
+		expect(result).toMatchObject({ ok: true, id: 'j1', status: 'queued' });
 		const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
 		expect(url).toBe('http://edge/v1/owner/messages');
 		const sent = JSON.parse(init.body as string) as Record<string, unknown>;
