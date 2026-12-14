@@ -24,8 +24,31 @@ describe('messages page', () => {
 describe('message status', () => {
 	it('says an unclear send is not confirmed', async () => {
 		localStorage.setItem('portal_message_ids', '["a"]');
-		render(Page, { props: { data: data('tenant-1'), form: { checked: { id: 'a', status: 'reconcile' } } } });
+		render(Page, { props: { data: data('tenant-1'), form: { checked: { id: 'a', status: 'reconcile', recipient: '+923001234567', attempts: 1, lastError: null } } } });
 		expect(await screen.findByText('Not confirmed')).toBeTruthy();
+		localStorage.clear();
+	});
+
+	it('shows the failure reason, recipient, and pairing link when sender is not paired', async () => {
+		localStorage.setItem('portal_message_ids', '["job-1"]');
+		render(Page, {
+			props: {
+				data: data('tenant-1'),
+				form: {
+					checked: {
+						id: 'job-1',
+						status: 'failed',
+						recipient: '+923007654321',
+						attempts: 1,
+						lastError: 'sender not paired'
+					}
+				}
+			}
+		});
+		expect(await screen.findByText('Failed')).toBeTruthy();
+		expect(screen.getByText('+923007654321')).toBeTruthy();
+		expect(screen.getByText(/sender not paired/)).toBeTruthy();
+		expect(screen.getByText('Pair your WhatsApp number in Account')).toBeTruthy();
 		localStorage.clear();
 	});
 });

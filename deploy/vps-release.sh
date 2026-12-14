@@ -23,12 +23,16 @@ ssh_opts=(
 	-i "$credentials/key"
 )
 
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+verify_script="$(cat "$script_dir/verify-services.sh")"
+
 # Pass optional GHCR credentials on stdin (never via argv) and pass the script via bash -c.
 IFS= read -r -d '' remote_script <<'REMOTE' || true
 set -euo pipefail
 
 image_ref="$1"
 revision="$2"
+verify_script="$3"
 IFS= read -r ghcr_user
 IFS= read -r ghcr_token
 
@@ -96,7 +100,7 @@ fi
 
 if ! grep -q '^HOST=' "$env_file"; then echo 'HOST=0.0.0.0' >> "$env_file"; fi
 if ! grep -q '^PORT=' "$env_file"; then echo 'PORT=3000' >> "$env_file"; fi
-if ! grep -q '^EDGE_URL=' "$env_file"; then echo 'EDGE_URL=http://127.0.0.1:18087' >> "$env_file"; fi
+if ! grep -q '^EDGE_URL=' "$env_file"; then echo 'EDGE_URL=https://portal.wajahatkanju.com' >> "$env_file"; fi
 if ! grep -q '^ORIGIN=' "$env_file"; then echo 'ORIGIN=https://portal.wajahatkanju.com' >> "$env_file"; fi
 
 if [ -n "$container" ]; then
@@ -126,8 +130,12 @@ for attempt in $(seq 1 20); do
 done
 [ "$ready" = true ] || { echo "$target_name did not become ready on :${port}" >&2; exit 1; }
 
-curl -fsS --max-time 5 "https://portal.wajahatkanju.com/" >/dev/null || {
-	echo "Public https://portal.wajahatkanju.com/ check failed" >&2
+printf '%s\n' "$verify_script" > "$stage/verify-services.sh"
+chmod +x "$stage/verify-services.sh"
+edge_url="$(awk -F= '$1=="EDGE_URL" {print $2; exit}' "$env_file")"
+edge_url="${edge_url:-https://portal.wajahatkanju.com}"
+"$stage/verify-services.sh" "$edge_url" "http://127.0.0.1:${port}" || {
+	echo "Service verification failed; aborting release" >&2
 	exit 1
 }
 
@@ -143,4 +151,4 @@ echo "Portal release healthy: $target_name ($revision)"
 REMOTE
 
 printf '%s\n%s\n' "${GHCR_USER:-}" "${GHCR_TOKEN:-}" |
-	ssh "${ssh_opts[@]}" "$VPS_DEPLOY_HOST" "$(printf 'bash -c %q _ %q %q' "$remote_script" "$IMAGE_REF" "$revision")"
+	ssh "${ssh_opts[@]}" "$VPS_DEPLOY_HOST" "$(printf 'bash -c %q _ %q %q %q' "$remote_script" "$IMAGE_REF" "$revision" "$verify_script")"
