@@ -6,7 +6,7 @@ set -euo pipefail
 : "${VPS_DEPLOY_KNOWN_HOSTS:?set VPS_DEPLOY_KNOWN_HOSTS}"
 
 revision="${1:?pass the release commit}"
-[[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+[[ "$revision" =~ ^[0-9a-f]{40,64}$ ]]
 archive="${DIST_DIR:-dist}/portal-image.tar.gz"
 test -f "$archive"
 
