@@ -16,7 +16,7 @@ export const load: PageServerLoad = async ({ locals, request }) => {
 	const edge = getEdgeUrl();
 	const [senders, list] = await Promise.all([listSenders(cookie, edge), loadShopList(locals.owner, cookie, edge)]);
 	return {
-		senders: senders.ok ? senders.value : [],
+		senders: senders.ok ? senders.value.filter((s) => s.status !== 'revoked') : [],
 		shops: list.shops.map(({ id, name }) => ({ id, name })),
 		failure: senders.ok ? list.failure : senders.message,
 		sendKey
@@ -42,7 +42,7 @@ export const actions: Actions = {
 				mfaRequired
 			});
 		}
-		return { queued: { id: result.id, status: result.status } };
+		return { queued: { id: result.id, status: result.status, bodyText: result.bodyText, to: result.to, senderId: result.senderId, shopId: result.shopId, queuedAt: result.queuedAt } };
 	},
 
 	status: async ({ locals, request }) => {
@@ -56,7 +56,12 @@ export const actions: Actions = {
 				status: result.status,
 				recipient: result.recipient,
 				attempts: result.attempts,
-				lastError: result.lastError
+				lastError: result.lastError,
+				bodyText: result.bodyText,
+				sender: result.sender,
+				queuedAt: result.queuedAt,
+				device: result.device,
+				user: result.user
 			}
 		};
 	}

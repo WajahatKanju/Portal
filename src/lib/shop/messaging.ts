@@ -14,6 +14,7 @@ export interface Sender {
 	phone: string;
 	provider: string;
 	status: string;
+	name?: string;
 }
 
 export type SendersResult =
@@ -21,11 +22,11 @@ export type SendersResult =
 	| { ok: false; status: number; message: string };
 
 export type QueueResult =
-	| { ok: true; id: string; status: string }
+	| { ok: true; id: string; status: string; bodyText?: string; to?: string; senderId?: string; shopId?: string; queuedAt?: string }
 	| { ok: false; status: number; message: string };
 
 export type MessageStatus =
-	| { ok: true; status: string; category: string; purpose: string; recipient: string; attempts: number; lastError: string | null }
+	| { ok: true; status: string; category: string; purpose: string; recipient: string; attempts: number; lastError: string | null; bodyText?: string; sender?: string; queuedAt?: string; device?: string; user?: string }
 	| { ok: false; status: number; message: string };
 
 const readJson = async (res: Response): Promise<Record<string, unknown>> => {
@@ -52,7 +53,8 @@ const sendersOf = (raw: unknown): Sender[] | null => {
 			scopeId: typeof r.scope_id === 'string' ? r.scope_id : null,
 			phone: str(r.phone),
 			provider: str(r.provider),
-			status: str(r.status)
+			status: str(r.status),
+			name: str(r.name) || str(r.display_name) || str(r.phone)
 		}];
 	});
 };
@@ -125,7 +127,16 @@ export async function queueMessage(
 	if (!res.ok) {
 		return { ok: false, status: res.status, message: errorMessage(body, res.status) };
 	}
-	return { ok: true, id: str(body.id), status: str(body.status, 'queued') };
+	return {
+		ok: true,
+		id: str(body.id),
+		status: str(body.status, 'queued'),
+		bodyText: str(body.body_text) || str(body.body),
+		to: str(body.to),
+		senderId: str(body.sender_id),
+		shopId: str(body.shop_id),
+		queuedAt: str(body.queued_at) || str(body.created_at)
+	};
 }
 
 export async function showMessage(
@@ -156,6 +167,11 @@ export async function showMessage(
 		purpose: str(body.purpose),
 		recipient: str(body.recipient),
 		attempts: typeof body.attempts === 'number' ? body.attempts : 0,
-		lastError: typeof body.last_error === 'string' ? body.last_error : null
+		lastError: typeof body.last_error === 'string' ? body.last_error : null,
+		bodyText: str(body.body_text) || str(body.body) || str(body.content) || str(body.message),
+		sender: str(body.sender) || str(body.sender_phone) || str(body.from) || str(body.sender_name),
+		queuedAt: str(body.queued_at) || str(body.created_at) || str(body.queued),
+		device: str(body.device) || str(body.device_id) || str(body.device_name),
+		user: str(body.user) || str(body.user_id) || str(body.sent_by) || str(body.user_name)
 	};
 }

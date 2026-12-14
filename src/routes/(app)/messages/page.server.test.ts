@@ -39,7 +39,12 @@ describe('status action', () => {
 			purpose: 'operational',
 			recipient: '+923007654321',
 			attempts: 1,
-			lastError: 'sender not paired'
+			lastError: 'sender not paired',
+			bodyText: 'hello world',
+			sender: '+923001234567',
+			queuedAt: '2026-12-14T10:00:00Z',
+			device: 'Phone',
+			user: 'owner'
 		});
 		const body = new FormData();
 		body.set('id', 'job-1');
@@ -51,7 +56,12 @@ describe('status action', () => {
 				status: 'failed',
 				recipient: '+923007654321',
 				attempts: 1,
-				lastError: 'sender not paired'
+				lastError: 'sender not paired',
+				bodyText: 'hello world',
+				sender: '+923001234567',
+				queuedAt: '2026-12-14T10:00:00Z',
+				device: 'Phone',
+				user: 'owner'
 			}
 		});
 	});

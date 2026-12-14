@@ -11,10 +11,25 @@
 		recipient?: string;
 		attempts?: number;
 		lastError?: string | null;
+		bodyText?: string;
+		sender?: string;
+		queuedAt?: string;
+		device?: string;
+		user?: string;
+	}
+
+	interface RecentMessage {
+		id: string;
+		bodyText?: string;
+		to?: string;
+		senderId?: string;
+		shopId?: string;
+		queuedAt?: string;
+		status?: string;
 	}
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
-	const KEY = 'portal_message_ids';
+	const KEY = 'portal_messages';
 	const LABELS: Record<string, string> = {
 		queued: 'Waiting to send',
 		sending: 'Sending',
@@ -40,7 +55,7 @@
 	let bodyText = $state('');
 	let pending = $state(false);
 	let checkingId = $state<string | null>(null);
-	let recent = $state<string[]>([]);
+	let recent = $state<RecentMessage[]>([]);
 	let checkedCache = $state<Record<string, CheckedInfo>>({});
 
 	const sender = $derived(data.senders.find((s) => s.id === senderId) ?? data.senders[0]);
@@ -52,14 +67,15 @@
 
 	onMount(() => {
 		try {
-			recent = JSON.parse(localStorage.getItem(KEY) ?? '[]');
+			const raw = JSON.parse(localStorage.getItem(KEY) ?? '[]');
+			recent = Array.isArray(raw) ? raw : [];
 		} catch {
 			recent = [];
 		}
 	});
 
-	function remember(id: string) {
-		recent = [id, ...recent.filter((v) => v !== id)].slice(0, 20);
+	function remember(msg: RecentMessage) {
+		recent = [msg, ...recent.filter((v) => v.id !== msg.id)].slice(0, 20);
 		try {
 			localStorage.setItem(KEY, JSON.stringify(recent));
 		} catch {
@@ -86,6 +102,31 @@
 	function needsPairingHint(reason: string | null | undefined): boolean {
 		return typeof reason === 'string' && /not paired|unpaired/i.test(reason);
 	}
+
+	function shortTime(ts: string | undefined): string {
+		if (!ts) return '—';
+		try {
+			return new Date(ts).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+		} catch {
+			return ts;
+		}
+	}
+
+	function displaySender(info: CheckedInfo | null, recent: RecentMessage): string {
+		if (info?.sender) return info.sender;
+		if (recent.senderId) return recent.senderId;
+		return '—';
+	}
+
+	function displayDevice(info: CheckedInfo | null): string {
+		if (info?.device) return info.device;
+		return '—';
+	}
+
+	function displayUser(info: CheckedInfo | null): string {
+		if (info?.user) return info.user;
+		return '—';
+	}
 </script>
 
 <svelte:head><title>Messages · Portal</title></svelte:head>
@@ -102,7 +143,9 @@
 {#if form?.message}<p class="banner" role="alert">{form.message}</p>{/if}
 {#if form?.queued}
 	<p class="banner success" role="status">
-		Message queued ({LABELS[form.queued.status] ?? form.queued.status}). ID: <code>{form.queued.id}</code>
+		Message queued ({LABELS[form.queued.status] ?? form.queued.status}).
+		{#if form.queued.bodyText}<strong>{form.queued.bodyText}</strong>{/if}
+		<code class="hint msg-id">{form.queued.id}</code>
 	</p>
 {/if}
 
@@ -124,9 +167,9 @@
 				use:enhance={() => {
 					pending = true;
 					return async ({ result, update }) => {
-						const queued = result.type === 'success' ? (result.data?.queued as { id?: string } | undefined) : undefined;
+						const queued = result.type === 'success' ? (result.data?.queued as { id?: string; bodyText?: string; to?: string; senderId?: string; shopId?: string; queuedAt?: string; status?: string } | undefined) : undefined;
 						if (queued?.id) {
-							remember(queued.id);
+							remember({ id: queued.id, bodyText: queued.bodyText, to: queued.to, senderId: queued.senderId, shopId: queued.shopId, queuedAt: queued.queuedAt, status: queued.status });
 							bodyText = '';
 						}
 						await update();
@@ -193,9 +236,9 @@
 
 		{#if recent.length}
 			<ul class="message-list">
-				{#each recent as id (id)}
-					{@const info = statusInfo(id)}
-					{@const tone = info ? toneOf(info.status) : null}
+				{#each recent as msg (msg.id)}
+					{@const info = statusInfo(msg.id)}
+					{@const tone = info ? toneOf(info.status) : (msg.status ? toneOf(msg.status) : null)}
 					<li class="message-item">
 						<div class="row spread">
 							<div class="message-meta">
@@ -203,18 +246,24 @@
 									<span class="badge {tone}">
 										<i class="dot"></i>{LABELS[info.status] ?? info.status}
 									</span>
+								{:else if msg.status}
+									<span class="badge {tone}">
+										<i class="dot"></i>{LABELS[msg.status] ?? msg.status}
+									</span>
 								{:else}
 									<span class="badge">Not checked</span>
 								{/if}
 								{#if info?.recipient}
 									<strong>{info.recipient}</strong>
+								{:else if msg.to}
+									<strong>{msg.to}</strong>
 								{/if}
 							</div>
 							<form
 								method="POST"
 								action="?/status"
 								use:enhance={() => {
-									checkingId = id;
+									checkingId = msg.id;
 									return async ({ result, update }) => {
 										if (result.type === 'success') {
 											const checked = result.data?.checked as CheckedInfo | undefined;
@@ -227,31 +276,48 @@
 									};
 								}}
 							>
-								<input type="hidden" name="id" value={id} />
-								<button class="btn small" disabled={checkingId === id}>
-									{checkingId === id ? 'Checking…' : 'Check status'}
+								<input type="hidden" name="id" value={msg.id} />
+								<button class="btn small" disabled={checkingId === msg.id}>
+									{checkingId === msg.id ? 'Checking…' : 'Check status'}
 								</button>
 							</form>
 						</div>
 
-						{#if info}
-							<p class="hint">
-								{EXPLANATIONS[info.status] ?? `Status: ${info.status}.`}
-								{#if typeof info.attempts === 'number' && info.attempts > 0}
-									({info.attempts} {info.attempts === 1 ? 'attempt' : 'attempts'})
+						{#if info || msg.bodyText}
+							<p class="hint message-body">
+								{#if info?.bodyText}
+									{info.bodyText}
+								{:else if msg.bodyText}
+									{msg.bodyText}
 								{/if}
 							</p>
-							{#if info.lastError}
-								<p class="error-detail" role="status">
-									<strong>Reason:</strong> {info.lastError}
-									{#if needsPairingHint(info.lastError)}
-										— <a href={appPath('/account')}>Pair your WhatsApp number in Account</a>.
+							<div class="message-details">
+								<span class="detail"><strong>From:</strong> {displaySender(info, msg)}</span>
+								<span class="detail"><strong>Queued:</strong> {shortTime(info?.queuedAt ?? msg.queuedAt)}</span>
+								<span class="detail"><strong>Device:</strong> {displayDevice(info)}</span>
+								<span class="detail"><strong>User:</strong> {displayUser(info)}</span>
+							</div>
+							{#if info}
+								<p class="hint">
+									{EXPLANATIONS[info.status] ?? `Status: ${info.status}.`}
+									{#if typeof info.attempts === 'number' && info.attempts > 0}
+										({info.attempts} {info.attempts === 1 ? 'attempt' : 'attempts'})
 									{/if}
 								</p>
+								{#if info.lastError}
+									<p class="error-detail" role="status">
+										<strong>Reason:</strong> {info.lastError}
+										{#if needsPairingHint(info.lastError)}
+											— <a href={appPath('/account')}>Pair your WhatsApp number in Account</a>.
+										{/if}
+									</p>
+								{/if}
+							{:else if msg.status}
+								<p class="hint">{LABELS[msg.status] ?? msg.status}</p>
 							{/if}
 						{/if}
 
-						<code class="hint msg-id">{id}</code>
+						<code class="hint msg-id">{msg.id}</code>
 					</li>
 				{/each}
 			</ul>
@@ -345,5 +411,24 @@
 	.msg-id {
 		font-size: 0.75rem;
 		word-break: break-all;
+	}
+	.message-body {
+		margin: 6px 0 8px 0;
+		font-size: 0.95rem;
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+	}
+	.message-details {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 14px;
+		font-size: 0.8rem;
+		color: var(--text-dim);
+		margin-bottom: 6px;
+	}
+	.message-details .detail {
+		display: flex;
+		align-items: center;
+		gap: 4px;
 	}
 </style>
