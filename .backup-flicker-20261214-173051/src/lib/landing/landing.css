@@ -1,0 +1,137 @@
+/*
+ * Shared styles for the landing page. Global, but every rule lives under .land so nothing leaks.
+ * Anything used by only one component stays in that component.
+ */
+.main:has(> .land) { display: block; max-width: none; padding: 0; }
+
+.land { --page: var(--surface); --tile: var(--card); }
+/* Gold dark is the default, including before the saved theme loads. */
+:root:not([data-theme='light'], [data-theme='noir'], [data-theme='editorial']) .land { --page: #000; --tile: #14130f; }
+
+.land .band { padding: clamp(64px, 11vw, 144px) 20px; background: var(--page); color: var(--text); display: grid; grid-template-columns: minmax(0, 1fr); gap: 56px; justify-items: center; }
+.land .band.alt { background: var(--alt); --tile: var(--elevated); }
+/* In gold dark the alternate bands turn ivory, so their tokens turn with them. */
+:root:not([data-theme='light'], [data-theme='noir'], [data-theme='editorial']) .land .band.alt {
+	--alt: #faf7f0; --card: #fff; --elevated: #fff; --tile: #fff;
+	--border: #e6dfd1; --border-subtle: #efe9dc; --border-gold: #d4af37;
+	--primary: #7e6214; --primary-hover: #9a7a1e; --primary-tint: #f5edd8; --on-primary: #fff;
+	--text: #1a1714; --text-2: #4a453e; --muted: #6f6a60;
+	--success: #5f6b45; --success-tint: #eff3ea; --warning: #8a5a1e; --warning-tint: #fbf1e0;
+	--danger: #8c2b2b; --danger-tint: #f5e8e8;
+}
+.land .band.closing { gap: 32px; text-align: center; background: radial-gradient(ellipse 60% 80% at 50% 100%, var(--primary-tint), var(--page)); padding-bottom: calc(clamp(64px, 11vw, 144px) + 72px + env(safe-area-inset-bottom, 0px)); }
+
+.land .wrap { width: min(1080px, 100%); margin: 0; padding: 0; list-style: none; display: grid; gap: 20px; }
+.land .wrap.narrow { width: min(680px, 100%); }
+.land .two { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+.land .three { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.land .four { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+.land .tile { background: var(--tile); border-radius: 28px; padding: clamp(20px, 3vw, 40px); display: grid; gap: 14px; align-content: start; min-width: 0; }
+.land .center { justify-items: center; text-align: center; }
+
+/* Headings and text */
+.land .head { display: grid; gap: 20px; justify-items: center; text-align: center; max-width: 900px; }
+.land h2 { font-weight: 800; letter-spacing: -0.04em; text-wrap: balance; font-size: clamp(1.9rem, 5.5vw, 4.25rem); line-height: 1.07; scroll-margin-top: 24px; }
+.land h3 { font-size: 1.4rem; letter-spacing: -0.02em; }
+.land h4 { margin: 0; font-size: 1.05rem; }
+.land .head p { max-width: 56ch; font-size: clamp(1.05rem, 2vw, 1.4rem); line-height: 1.5; color: var(--muted); }
+.land .note { font-size: 0.85rem; color: var(--muted); }
+.land .figure { font-size: 1.6rem; font-weight: 800; letter-spacing: -0.02em; }
+.land .good { color: var(--success); font-weight: 700; }
+.land .bad { color: var(--danger); }
+.land .caution { color: var(--warning); font-weight: 700; }
+
+/* Icons */
+.land .icon { width: 32px; height: 32px; fill: none; stroke: var(--primary); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transform-origin: 50% 80%; }
+.land .center .icon { width: 56px; height: 56px; }
+.land .chip .icon { width: 44%; height: 44%; stroke: currentColor; }
+
+/* The round icon node, and the light that runs through it. */
+.land .chip {
+	--chip-b: color-mix(in srgb, var(--primary) 28%, var(--border));
+	display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 50%;
+	background-color: var(--tile); border: 1px solid var(--chip-b); color: var(--primary);
+	animation: orb 7.2s ease-in-out infinite; animation-delay: calc(var(--n) * var(--step));
+}
+@keyframes orb {
+	0%, 6%, 34%, 100% { background-color: var(--tile); border-color: var(--chip-b); color: var(--primary); box-shadow: 0 0 0 0 transparent; }
+	10%, 24% {
+		background-color: color-mix(in srgb, var(--border-gold) 45%, var(--primary));
+		border-color: var(--border-gold); color: var(--on-primary);
+		box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 16%, transparent);
+	}
+}
+
+/* Bars, lists and rows */
+.land .track { height: 12px; border-radius: 999px; background: var(--alt); overflow: hidden; }
+.land .track i { display: block; height: 100%; border-radius: 999px; background: var(--success); animation: fill 1s var(--ease) backwards; }
+.land .track i.low { background: var(--danger); }
+.land .line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; padding-block: 14px; border-top: 1px solid var(--border-subtle); font-variant-numeric: tabular-nums; }
+.land .chart { display: flex; align-items: stretch; gap: clamp(6px, 1.4vw, 16px); height: 180px; }
+.land .chart.tall { height: 220px; }
+.land .chart div { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; text-align: center; font-size: 0.75rem; color: var(--muted); }
+.land .chart i { border-radius: 8px 8px 3px 3px; background: linear-gradient(var(--primary), var(--primary-tint)); transition: height 0.7s cubic-bezier(0.34, 1.56, 0.64, 1); animation: rise 0.9s var(--ease) backwards; }
+.land .chart i.soft { background: var(--primary-tint); }
+.land .chart span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+@keyframes rise { from { height: 0; } }
+@keyframes fill { from { width: 0; } }
+
+/* Supplier-style flow with icon nodes (used twice) */
+.land .buyflow { --step: 1.2s; }
+.land .buyflow ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.land .buyflow li { position: relative; display: grid; justify-items: center; gap: 8px; text-align: center; font-weight: 600; font-size: 0.9rem; }
+.land .buyflow li:not(:last-child)::after { content: ''; position: absolute; top: 24px; left: calc(50% + 32px); width: calc(100% - 64px); height: 1px; background: var(--border-gold); opacity: 0.5; }
+.land .callout { padding: 12px 16px; border-radius: 14px; background: var(--warning-tint); color: var(--warning); font-weight: 600; font-size: 0.9rem; }
+
+/* Buttons: spring on press, lift on hover, a shine on the primary. */
+.land .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; }
+.land .btn.pill {
+	min-height: 52px; padding: 0 32px; border-radius: 999px; position: relative; overflow: hidden;
+	transition: translate 0.25s var(--ease), scale 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s var(--ease), background 0.15s, border-color 0.15s;
+}
+.land .btn.pill:hover { translate: 0 -2px; }
+.land .btn.pill:active { scale: 0.95; }
+.land .btn.pill.primary::after {
+	content: ''; position: absolute; inset: 0 auto 0 0; width: 50%; pointer-events: none;
+	background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.35), transparent);
+	transform: translateX(-130%) skewX(-18deg); transition: transform 0.8s var(--ease);
+}
+.land .btn.pill.primary:hover::after { transform: translateX(300%) skewX(-18deg); }
+.land .closing .btn.primary { animation: cta-glow 3.2s ease-out infinite; }
+@keyframes cta-glow {
+	0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 40%, transparent); }
+	70%, 100% { box-shadow: 0 0 0 16px transparent; }
+}
+
+/* Thin gold scroll-progress line (browsers without scroll timelines simply do not show it). */
+.land .scrollbar { display: none; }
+@supports (animation-timeline: scroll()) {
+	.land .scrollbar {
+		display: block; position: fixed; inset: 0 0 auto 0; height: 2px; z-index: 40; pointer-events: none;
+		background: linear-gradient(90deg, var(--border-gold), var(--primary));
+		transform-origin: 0 50%; scale: 0 1; animation: scrollgrow linear both; animation-timeline: scroll(root);
+	}
+}
+@keyframes scrollgrow { to { scale: 1 1; } }
+
+/* Animations wait until their band is on screen (see ui/gate.ts). */
+.land .band.gated:not(.playing) *,
+.land .band.gated:not(.playing) *::before,
+.land .band.gated:not(.playing) *::after { animation-play-state: paused !important; }
+
+/* Small phones */
+@media (max-width: 559px) {
+	.land .buyflow ol { grid-template-columns: repeat(2, 1fr); row-gap: 20px; }
+	.land .buyflow li::after { display: none; }
+}
+@media (max-width: 480px) {
+	.land .band { padding-inline: 14px; gap: 40px; }
+	.land .tile { border-radius: 22px; padding: 18px 16px; }
+	.land .chart { height: 150px; }
+	.land .chart.tall { height: 180px; }
+	.land h3 { font-size: 1.2rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+	.land .chip { animation: none; }
+	.land .closing .btn.primary { animation: none; }
+}
