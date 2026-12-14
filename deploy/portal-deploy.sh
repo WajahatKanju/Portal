@@ -3,7 +3,8 @@ set -euo pipefail
 
 # Portal production deploy script.
 # Runs on the VPS after a push to main. Pulls latest, rebuilds the Docker image,
-# and restarts the portal container on 127.0.0.1:3000.
+# restarts the portal container, and ensures Caddy is proxying
+# portal.wajahatkanju.com -> 127.0.0.1:3000.
 #
 # Requires: a production .env in the portal directory (PUBLIC_SYNC_URL, EDGE_URL,
 # ORIGIN, SESSION_SECRET, AUTH_MODE). PUBLIC_SYNC_URL is baked in at build time;
@@ -37,11 +38,23 @@ echo "[deploy] stopping existing portal container"
 docker stop portal-app 2>/dev/null || true
 docker rm portal-app 2>/dev/null || true
 
-echo "[deploy] starting portal container on 127.0.0.1:3000"
+echo "[deploy] starting portal container on 0.0.0.0:3000"
 docker run -d --name portal-app --restart unless-stopped \
-  -p 127.0.0.1:3000:3000 \
+  -p 3000:3000 \
   --env-file .env \
   portal:latest
+
+echo "[deploy] ensuring Caddy reverse proxy for portal.wajahatkanju.com"
+if docker ps --format '{{.Names}}' | grep -q '^caddy-portal$'; then
+  docker restart caddy-portal 2>/dev/null || true
+else
+  docker rm caddy-portal 2>/dev/null || true
+  docker run -d --name caddy-portal --restart unless-stopped \
+    --add-host host.docker.internal:host-gateway \
+    -p 80:80 -p 443:443 \
+    -v "$REPO_DIR/deploy/Caddyfile.portal:/etc/caddy/Caddyfile:ro" \
+    caddy:latest
+fi
 
 echo "[deploy] waiting for portal to become healthy"
 for i in $(seq 1 30); do
