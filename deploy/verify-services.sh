@@ -139,6 +139,7 @@ check_backend "IAM" "/v1/sessions/current" "200 401"
 # 3. Platform service (direct /readyz + forward_auth-protected /v1/tenants/*)
 check_backend "Platform" "/readyz" "200" "ready"
 check_backend "Platform" "/v1/tenants/00000000-0000-0000-0000-000000000000" "200 401 403"
+check_backend "Platform WhatsApp" "/v1/tenants/00000000-0000-0000-0000-000000000000/whatsapp" "200 401 403"
 
 # 4. Sync service (/healthz + /v1/sync/monitor/scope)
 check_backend "Sync" "/healthz" "200" "ok"
