@@ -6,7 +6,16 @@
 	import { jelly } from '../../lib/ui/jelly';
 	import '../../lib/ui/orbit.css';
 	import { parallax } from '../../lib/ui/parallax';
+	import { pinnedScroll } from '../../lib/ui/pinned-scroll';
 	import { onMount } from 'svelte';
+	import DayArc from '../../lib/landing/DayArc.svelte';
+	import MoneyStreams from '../../lib/landing/MoneyStreams.svelte';
+	import ShopsToPhone from '../../lib/landing/ShopsToPhone.svelte';
+	import { captionAt, counterSteps, restockSteps, runningTotal } from '../../lib/landing/story';
+	import QuestionMenu from '../../lib/landing/QuestionMenu.svelte';
+	import OldWayNewWay from '../../lib/landing/OldWayNewWay.svelte';
+	import StepFlow from '../../lib/landing/StepFlow.svelte';
+	import MoneyFlow from '../../lib/landing/MoneyFlow.svelte';
 
 	const stock = [
 		{ name: 'Rice', pct: 82 },
@@ -312,7 +321,7 @@
 	let stickEl: HTMLElement | undefined = $state();
 	const e = (a: number, b: number) => ez(clamp01((p - a) / (b - a)));
 	const on = (a: number, b: number) => p > a && p < b + 0.05;
-	const dim = (a: number, b: number) => 0.45 + 0.55 * e(a, b);
+	const dim = (a: number, b: number) => 0.72 + 0.28 * e(a, b);
 
 	const rcpt: [string, number, number][] = [['Rice 2 kg', 360, 0.02], ['Cooking oil 1 L', 420, 0.06], ['Tea 250 g', 120, 0.1]];
 	const shelf = [{ n: 'Rice', a: 82, b: 74 }, { n: 'Cooking oil', a: 26, b: 9 }, { n: 'Tea', a: 56, b: 50 }];
@@ -336,8 +345,15 @@
 			raf = 0;
 			if (!railEl || !stickEl) return;
 			if (wide.matches) {
-				const r = railEl.getBoundingClientRect();
-				p = clamp01((16 - r.top) / Math.max(1, r.height - stickEl.offsetHeight));
+				const rail = railEl.getBoundingClientRect();
+				const pinned = pinnedScroll({
+					railTop: rail.top,
+					railHeight: rail.height,
+					stageHeight: stickEl.offsetHeight,
+					viewportHeight: innerHeight
+				});
+				stickEl.style.top = `${pinned.top}px`;
+				p = pinned.progress;
 			} else {
 				const s = stickEl.getBoundingClientRect();
 				p = clamp01((innerHeight * 0.92 - s.top) / (s.height * 0.95));
@@ -475,6 +491,11 @@
 		<p class="note fx" use:parallax={{ speed: 0.09, page: true }}>Sample numbers for illustration</p>
 	</section>
 
+	<section class="band" aria-labelledby="start">
+		{@render heading('start', 'What do you want to know?', 'Tap a question to go straight to the answer.')}
+		<QuestionMenu />
+	</section>
+
 	<section class="band alt" aria-labelledby="hub">
 		{@render heading('hub', 'One system for your whole business', 'Scroll, and watch a single sale reach every part of your shop.')}
 		<div class="wrap rail" class:live bind:this={railEl}>
@@ -501,7 +522,7 @@
 							{/each}
 							<li class="offer" style="opacity: {e(0.12, 0.15)}"><span>Offer applied</span><b>−50</b></li>
 						</ul>
-						<div class="tot"><span>Total</span><strong>Rs {fmt(850 * e(0.1, 0.17))}</strong></div>
+						<div class="tot"><span>Total</span><strong>Rs {fmt(runningTotal(p))}</strong></div>
 						<i class="stamp" style="opacity: {e(0.17, 0.19)}; scale: {1.5 - 0.5 * e(0.17, 0.19)}">PAID</i>
 					</div>
 
@@ -562,6 +583,7 @@
 						{@render okb(0.76)}
 					</div>
 				</div>
+				<p class="storycap" aria-hidden="true">{captionAt(p)}</p>
 				<div class="prog" aria-hidden="true"><i style="width: {p * 100}%"></i></div>
 			</div>
 		</div>
@@ -574,8 +596,14 @@
 		</div>
 	</section>
 
+	<section class="band" aria-labelledby="change">
+		{@render heading('change', 'Less notebook. Less guessing.', 'What changes in your shop, in plain words.')}
+		<OldWayNewWay />
+	</section>
+
 	<section class="band" aria-labelledby="day">
 		{@render heading('day', 'A day in your shop', 'Here is how Portal looks after you from opening to closing.')}
+		<DayArc />
 		<ol class="wrap four">
 			{#each day as item, n (item.time)}
 				<li class="tile" use:reveal style="--i: {n}">
@@ -585,6 +613,11 @@
 				</li>
 			{/each}
 		</ol>
+	</section>
+
+	<section class="band" aria-labelledby="counter">
+		{@render heading('counter', 'Easy for your cashier', 'Four steps from the shelf to the next customer.')}
+		<StepFlow steps={counterSteps} note="Fast enough for a long queue." />
 	</section>
 
 	<section class="band alt" aria-labelledby="offline">
@@ -742,8 +775,14 @@
 		</div>
 	</section>
 
+	<section class="band" aria-labelledby="restock">
+		{@render heading('restock', 'Never say “sorry, it’s finished”', 'How your shelf stays full, round after round.')}
+		<StepFlow steps={restockSteps} note="Then it starts again with the next sale." />
+	</section>
+
 	<section class="band" aria-labelledby="money">
 		{@render heading('money', 'Know where every rupee is', 'Cash, bank and wallet balances, how customers paid, and what you spent, all in one place.', 'now')}
+		<MoneyStreams />
 		<div class="wrap three">
 			<div class="tile" use:reveal>
 				<h3>Your money accounts</h3>
@@ -767,6 +806,11 @@
 				{/each}
 			</div>
 		</div>
+	</section>
+
+	<section class="band" aria-labelledby="left">
+		{@render heading('left', 'What is left at the end of the day?', 'Sales, minus what you paid out.')}
+		<MoneyFlow />
 	</section>
 
 	<section class="band alt" aria-labelledby="people">
@@ -858,6 +902,7 @@
 
 	<section class="band" aria-labelledby="shops">
 		{@render heading('shops', 'More than one shop? One login.', 'Switch between your shops with a tap. Each one stays separate and private.', 'now')}
+		<ShopsToPhone />
 		<div class="wrap three">
 			{#each shops as s, n (s.name)}
 				<article class="tile" use:reveal style="--i: {n}">
@@ -1392,4 +1437,11 @@
 		.prog { display: block; }
 	}
 	@media (prefers-reduced-motion: reduce) { .typing i, .pulse { animation: none; } }
+
+	/* ---- easier to read ---- */
+	.storycap { margin: 0; text-align: center; font-weight: 800; font-size: clamp(1rem, 2vw, 1.3rem); }
+	.stamp { top: auto; bottom: 14px; left: 32%; right: auto; }
+	@media (min-width: 880px) {
+		.rail.live .rb { width: min(100%, calc((100svh - 170px) * 1.5625)); }
+	}
 </style>
