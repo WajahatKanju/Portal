@@ -121,4 +121,15 @@ describe('deploy/verify-services.sh', () => {
 		expect(res.stderr).toContain('IAM');
 		expect(res.stderr).toContain('502');
 	});
+
+	it('fails when Platform WhatsApp /v1/tenants/*/whatsapp returns 503', async () => {
+		const base = await startMockEdge((req) => {
+			if ((req.url ?? '').endsWith('/whatsapp')) return { status: 503, body: 'unavailable' };
+			return healthyReply(req);
+		});
+		const res = await runVerify(base);
+		expect(res.code).toBe(1);
+		expect(res.stderr).toContain('Platform WhatsApp');
+		expect(res.stderr).toContain('503');
+	});
 });
