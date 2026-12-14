@@ -1,9 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ queueMessage: vi.fn() }));
+const mocks = vi.hoisted(() => ({ queueMessage: vi.fn(), showMessage: vi.fn() }));
 vi.mock('../../../lib/iam/runtime', () => ({ getEdgeUrl: () => 'http://edge.test' }));
-vi.mock('../../../lib/shop/messaging', () => ({ queueMessage: mocks.queueMessage, listSenders: vi.fn(), showMessage: vi.fn() }));
+vi.mock('../../../lib/shop/messaging', () => ({ queueMessage: mocks.queueMessage, listSenders: vi.fn(), showMessage: mocks.showMessage }));
 import { actions } from './+page.server';
 
 const key = '3f6c1c52-8a3e-4c9e-9a53-6d2b1a0f7e11';
@@ -27,5 +27,32 @@ describe('queue action', () => {
 		mocks.queueMessage.mockClear();
 		expect(await send({ ...good, idempotency_key: '' })).toMatchObject({ status: 400 });
 		expect(mocks.queueMessage).not.toHaveBeenCalled();
+	});
+});
+
+describe('status action', () => {
+	it('returns recipient, attempts, and lastError so the UI can explain failures', async () => {
+		mocks.showMessage.mockResolvedValue({
+			ok: true,
+			status: 'failed',
+			category: 'transactional',
+			purpose: 'operational',
+			recipient: '+923007654321',
+			attempts: 1,
+			lastError: 'sender not paired'
+		});
+		const body = new FormData();
+		body.set('id', 'job-1');
+		const request = new Request('http://portal.test', { method: 'POST', body });
+		const res = await actions.status({ locals: { owner: { tenantId: 't1' } }, request } as never);
+		expect(res).toEqual({
+			checked: {
+				id: 'job-1',
+				status: 'failed',
+				recipient: '+923007654321',
+				attempts: 1,
+				lastError: 'sender not paired'
+			}
+		});
 	});
 });

@@ -50,6 +50,14 @@ export const actions: Actions = {
 		const id = field(await request.formData(), 'id');
 		const result = await showMessage(id, request.headers.get('cookie') ?? '', getEdgeUrl());
 		if (!result.ok) return fail(result.status, { message: result.message });
-		return { checked: { id, status: result.status } };
+		return {
+			checked: {
+				id,
+				status: result.status,
+				recipient: result.recipient,
+				attempts: result.attempts,
+				lastError: result.lastError
+			}
+		};
 	}
 };
