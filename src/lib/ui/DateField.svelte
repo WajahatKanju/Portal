@@ -225,6 +225,8 @@
 
 <svelte:window onpointerdown={onWindowPointer} />
 
+<!-- Delegated Escape / focus-out handling only; the interactive controls are the buttons inside. -->
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div class="datefield {className}" role="group" bind:this={root} onkeydown={onKey} onfocusout={onFocusOut}>
 	<button
 		type="button"
@@ -249,7 +251,7 @@
 
 	{#if open}
 		<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-		<div class="popup" class:above role="dialog" aria-label="Choose a date" onclick={(e) => e.preventDefault()}>
+		<div class="popup" class:above role="dialog" aria-label="Choose a date" tabindex="-1" onclick={(e) => e.preventDefault()}>
 			<div class="head">
 				{#if view === 'days'}
 					<button type="button" class="nav" aria-label="Previous year" onclick={() => shiftYear(-1)}>
