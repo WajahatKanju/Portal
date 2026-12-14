@@ -42,6 +42,9 @@ jobs:
     needs: test
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/deploy')
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     concurrency:
       group: pos-production-deploy
       cancel-in-progress: false
@@ -51,17 +54,41 @@ jobs:
         run: |
           git clone --depth=1 --branch "${GITHUB_REF_NAME}" "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" .
 
-      - name: Build portal Docker image
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Resolve image name
+        id: meta
         run: |
-          mkdir -p dist
-          docker build \
-            --build-arg PUBLIC_SYNC_URL="${{ vars.PUBLIC_SYNC_URL || 'https://portal.wajahatkanju.com' }}" \
-            -t pos-portal:release .
-          docker save pos-portal:release | gzip > dist/portal-image.tar.gz
+          owner="$(printf '%s' '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')"
+          echo "image=ghcr.io/${owner}/portal" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push portal image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ steps.meta.outputs.image }}:${{ github.sha }}
+            ${{ steps.meta.outputs.image }}:latest
+          build-args: |
+            PUBLIC_SYNC_URL=${{ vars.PUBLIC_SYNC_URL || 'https://portal.wajahatkanju.com' }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
 
       - name: Deploy and verify release
         env:
           VPS_DEPLOY_HOST: ${{ secrets.VPS_DEPLOY_HOST }}
           VPS_DEPLOY_KEY: ${{ secrets.VPS_DEPLOY_KEY }}
           VPS_DEPLOY_KNOWN_HOSTS: ${{ secrets.VPS_DEPLOY_KNOWN_HOSTS }}
+          IMAGE_REF: ${{ steps.meta.outputs.image }}:${{ github.sha }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash deploy/vps-release.sh "$GITHUB_SHA"
