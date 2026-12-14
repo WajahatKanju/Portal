@@ -1,0 +1,27 @@
+/** Line icons on a 24 by 24 grid. */
+export const icons: Record<string, string> = {
+	receipt: 'M6 3h12v18l-3-2-3 2-3-2-3 2V3Zm3 5h6M9 12h6',
+	bag: 'M5 8h14l-1 13H6L5 8Zm4 0V6a3 3 0 0 1 6 0v2',
+	tag: 'M3 12V4h8l10 10-8 8L3 12Zm5-4h.01',
+	people: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 7M18 15a6 6 0 0 1 4 6',
+	box: 'M3 7l9-4 9 4v10l-9 4-9-4V7Zm0 0l9 4 9-4M12 11v10',
+	bars: 'M5 21V11M12 21V4M19 21v-7',
+	truck: 'M2 6h11v11H2V6Zm11 4h5l3 3v4h-8M6 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm11 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z',
+	clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-14v5l3 2',
+	wallet: 'M3 7h16a2 2 0 0 1 2 2v10H3V5h13M16 14h.01',
+	card: 'M2 6h20v12H2V6Zm0 4h20M6 15h4',
+	calc: 'M5 3h14v18H5V3Zm3 4h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01',
+	bank: 'M3 9l9-6 9 6H3Zm3 3v6m6-6v6m6-6v6M3 21h18',
+	moon: 'M20 14A8 8 0 0 1 10 4a8 8 0 1 0 10 10Z',
+	trophy: 'M8 4h8v6a4 4 0 0 1-8 0V4Zm0 2H4a4 4 0 0 0 4 4m8-4h4a4 4 0 0 1-4 4m-4 4v4m-4 3h8',
+	calendar: 'M4 5h16v16H4V5Zm0 5h16M8 3v4m8-4v4',
+	chat: 'M4 4h16v12H9l-5 4V4Zm4 5h8m-8 3h5',
+	phone: 'M7 2h10v20H7V2Zm4 17h2',
+	globe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM3 12h18M12 3c3 3 3 15 0 18-3-3-3-15 0-18',
+	pin: 'M12 22s7-6 7-12a7 7 0 1 0-14 0c0 6 7 12 7 12Zm0-10a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z',
+	store: 'M4 10v11h16V10M3 10l2-6h14l2 6H3Zm7 11v-6h4v6',
+	offline: 'M3 3l18 18M8 8a7 7 0 0 0-2 11h11m2-2a4 4 0 0 0-1-7 6 6 0 0 0-8-5',
+	screen: 'M3 4h18v12H3V4Zm6 17h6m-3-5v5',
+	laptop: 'M5 5h14v11H5V5ZM2 19h20',
+	key: 'M15 3a6 6 0 1 0 0 12 6 6 0 0 0 0-12ZM11 13l-8 8m4-4 3 3'
+};

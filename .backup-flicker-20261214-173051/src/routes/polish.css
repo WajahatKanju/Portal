@@ -1,0 +1,588 @@
+/* Small, optional touches. To switch all of it off, remove the import in +layout.svelte. */
+::selection {
+	background: color-mix(in srgb, var(--primary) 35%, transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	html {
+		scroll-behavior: smooth;
+	}
+	.nav .brand b {
+		display: inline-block;
+		animation: brand-glow 4s ease-in-out infinite;
+	}
+	@keyframes brand-glow {
+		50% {
+			text-shadow: 0 0 12px color-mix(in srgb, var(--primary) 70%, transparent);
+			transform: rotate(45deg) scale(1.08);
+		}
+	}
+}
+
+/* ==== form-controls (update.sh part 5) ==== */
+
+:where(progress, meter, input[type='range']) {
+	accent-color: var(--primary);
+}
+
+/* ---------- Dropdowns (desktop Chrome and Safari 27; others keep the native list) ---------- */
+:where(select, option, optgroup) {
+	background-color: var(--elevated);
+	color: var(--text);
+}
+@supports (appearance: base-select) {
+	@media (hover: hover) and (pointer: fine) {
+		select,
+		select::picker(select) {
+			appearance: base-select;
+		}
+		select::picker(select) {
+			background: var(--elevated);
+			color: var(--text);
+			border: 1px solid var(--border-gold);
+			border-radius: var(--r-control);
+			padding: var(--space-1);
+			margin-block: var(--space-1);
+			box-shadow: var(--shadow-lift);
+		}
+		select option {
+			padding: var(--space-2) var(--space-3);
+			border-radius: calc(var(--r-control) - 4px);
+		}
+		select option:hover,
+		select option:focus-visible {
+			background: var(--primary-tint);
+		}
+		select option:checked {
+			color: var(--primary);
+		}
+		select option:disabled {
+			opacity: 0.5;
+		}
+		select option::checkmark {
+			color: var(--primary);
+		}
+		select::picker-icon {
+			color: var(--muted);
+			transition: rotate var(--dur-fast) var(--ease);
+		}
+		select:open::picker-icon {
+			rotate: 180deg;
+		}
+		/* Your gold cursor hides the system cursor everywhere, so the open list needs one. */
+		html.gold-cursor-on select option {
+			cursor: pointer !important;
+		}
+		html.gold-cursor-on select selectedcontent,
+		html.gold-cursor-on select selectedcontent * {
+			cursor: auto !important;
+		}
+	}
+}
+
+/* ---------- Checkboxes and radios ---------- */
+:where(input[type='checkbox'], input[type='radio']) {
+	-webkit-appearance: none;
+	appearance: none;
+	display: inline-grid;
+	place-content: center;
+	flex: none;
+	inline-size: 1.15rem;
+	block-size: 1.15rem;
+	margin: 0;
+	vertical-align: middle;
+	background: var(--card);
+	border: 1.5px solid var(--muted);
+	border-radius: 0.35rem;
+	transition:
+		background var(--dur-fast) var(--ease),
+		border-color var(--dur-fast) var(--ease);
+}
+:where(input[type='radio']) {
+	border-radius: 50%;
+}
+:where(input[type='checkbox'], input[type='radio']):hover:not(:disabled) {
+	border-color: var(--primary);
+}
+:where(input[type='checkbox'], input[type='radio']):checked,
+:where(input[type='checkbox']):indeterminate {
+	background: var(--primary);
+	border-color: var(--primary);
+}
+:where(input[type='checkbox'], input[type='radio']):disabled {
+	opacity: 0.5;
+}
+:where(input[type='checkbox'], input[type='radio']):focus-visible {
+	outline: 2px solid var(--primary);
+	outline-offset: 2px;
+}
+
+/* tick */
+:where(input[type='checkbox'])::after {
+	content: '';
+	inline-size: 0.6rem;
+	block-size: 0.32rem;
+	border: solid var(--on-primary);
+	border-width: 0 0 2px 2px;
+	rotate: -45deg;
+	translate: 0 -0.08rem;
+	scale: 0;
+	transition: scale var(--dur-fast) var(--ease);
+}
+:where(input[type='checkbox']):checked::after {
+	scale: 1;
+}
+/* dash for "some selected" */
+:where(input[type='checkbox']):indeterminate::after {
+	inline-size: 0.55rem;
+	block-size: 0;
+	border-width: 0 0 2px 0;
+	rotate: 0deg;
+	translate: 0;
+	scale: 1;
+}
+
+/* radio: gold ring with a gold dot */
+:where(input[type='radio'])::after {
+	content: '';
+	inline-size: 0.5rem;
+	block-size: 0.5rem;
+	border-radius: 50%;
+	background: var(--primary);
+	scale: 0;
+	transition: scale var(--dur-fast) var(--ease);
+}
+:where(input[type='radio']):checked {
+	background: var(--card);
+}
+:where(input[type='radio']):checked::after {
+	scale: 1;
+}
+
+/* switch: <input type="checkbox" role="switch"> */
+:where(input[type='checkbox'][role='switch']) {
+	display: inline-block;
+	position: relative;
+	inline-size: 2.4rem;
+	block-size: 1.4rem;
+	border-radius: 999px;
+}
+:where(input[type='checkbox'][role='switch'])::after {
+	position: absolute;
+	inset-block-start: 50%;
+	inset-inline-start: 0.2rem;
+	inline-size: 0.9rem;
+	block-size: 0.9rem;
+	border: 0;
+	border-radius: 50%;
+	background: var(--muted);
+	rotate: 0deg;
+	scale: 1;
+	translate: 0 -50%;
+	transition:
+		translate var(--dur-fast) var(--ease),
+		background var(--dur-fast) var(--ease);
+}
+:where(input[type='checkbox'][role='switch']):checked::after {
+	background: var(--on-primary);
+	translate: 1rem -50%;
+}
+
+/* ---------- Date, time and month fields ---------- */
+:where(input[type='date'], input[type='time'], input[type='datetime-local'], input[type='month'], input[type='week'], input[type='number']) {
+	font-variant-numeric: tabular-nums;
+}
+input::-webkit-calendar-picker-indicator {
+	padding: 4px;
+	border-radius: 6px;
+	opacity: 0.65;
+	transition:
+		opacity var(--dur-fast) var(--ease),
+		background var(--dur-fast) var(--ease);
+}
+input::-webkit-calendar-picker-indicator:hover {
+	opacity: 1;
+	background: var(--primary-tint);
+}
+input::-webkit-datetime-edit-month-field:focus,
+input::-webkit-datetime-edit-day-field:focus,
+input::-webkit-datetime-edit-year-field:focus,
+input::-webkit-datetime-edit-hour-field:focus,
+input::-webkit-datetime-edit-minute-field:focus,
+input::-webkit-datetime-edit-ampm-field:focus {
+	background: var(--primary-tint);
+	color: var(--text);
+	border-radius: 4px;
+	outline: none;
+}
+
+/* ---------- Number spinners: only visible on hover or focus ---------- */
+input[type='number']::-webkit-inner-spin-button {
+	opacity: 0;
+	margin-inline-start: 0.25rem;
+	transition: opacity var(--dur-fast) var(--ease);
+}
+input[type='number']:hover::-webkit-inner-spin-button,
+input[type='number']:focus::-webkit-inner-spin-button {
+	opacity: 1;
+}
+
+/* ---------- Search box clear button ---------- */
+input[type='search']::-webkit-search-decoration {
+	-webkit-appearance: none;
+}
+input[type='search']::-webkit-search-cancel-button {
+	-webkit-appearance: none;
+	appearance: none;
+	inline-size: 1rem;
+	block-size: 1rem;
+	margin-inline-start: 0.5rem;
+	background-color: var(--muted);
+	-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 6l12 12M18 6L6 18' stroke='black' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 6l12 12M18 6L6 18' stroke='black' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+	transition: background-color var(--dur-fast) var(--ease);
+}
+input[type='search']::-webkit-search-cancel-button:hover {
+	background-color: var(--primary);
+}
+
+/* ---------- Colour picker ---------- */
+:where(input[type='color']) {
+	-webkit-appearance: none;
+	appearance: none;
+	inline-size: 2.5rem;
+	block-size: 2.5rem;
+	padding: 0;
+	background: none;
+	border: 0;
+}
+input[type='color']::-webkit-color-swatch-wrapper {
+	padding: 0;
+}
+input[type='color']::-webkit-color-swatch {
+	border: 1px solid var(--border);
+	border-radius: calc(var(--r-control) - 4px);
+}
+input[type='color']::-moz-color-swatch {
+	border: 1px solid var(--border);
+	border-radius: calc(var(--r-control) - 4px);
+}
+
+/* ---------- Progress bars ---------- */
+:where(progress) {
+	-webkit-appearance: none;
+	appearance: none;
+	block-size: 0.5rem;
+	border: 0;
+	border-radius: 999px;
+	overflow: hidden;
+	background: var(--border);
+}
+progress::-webkit-progress-bar {
+	background: var(--border);
+}
+progress::-webkit-progress-value {
+	background: var(--primary);
+	border-radius: 999px;
+	transition: width var(--dur) var(--ease);
+}
+progress::-moz-progress-bar {
+	background: var(--primary);
+	border-radius: 999px;
+}
+
+/* ---------- Meters (green = good, amber = getting low, red = bad) ---------- */
+:where(meter) {
+	-webkit-appearance: none;
+	appearance: none;
+	block-size: 0.5rem;
+	border: 0;
+	border-radius: 999px;
+	background: var(--border);
+}
+meter::-webkit-meter-bar {
+	block-size: 0.5rem;
+	border: 0;
+	border-radius: 999px;
+	background: var(--border);
+}
+meter::-webkit-meter-optimum-value {
+	background: var(--success);
+	border-radius: 999px;
+}
+meter::-webkit-meter-suboptimum-value {
+	background: var(--warning);
+	border-radius: 999px;
+}
+meter::-webkit-meter-even-less-good-value {
+	background: var(--danger);
+	border-radius: 999px;
+}
+meter::-moz-meter-bar {
+	background: var(--primary);
+}
+meter:-moz-meter-optimum::-moz-meter-bar {
+	background: var(--success);
+}
+meter:-moz-meter-sub-optimum::-moz-meter-bar {
+	background: var(--warning);
+}
+meter:-moz-meter-sub-sub-optimum::-moz-meter-bar {
+	background: var(--danger);
+}
+
+/* Windows High Contrast: keep the drawn checkboxes and radios visible */
+@media (forced-colors: active) {
+	:where(input[type='checkbox'], input[type='radio']):checked {
+		background: Highlight;
+		border-color: Highlight;
+	}
+	:where(input[type='checkbox']):checked::after {
+		border-color: HighlightText;
+	}
+	:where(input[type='radio'])::after {
+		background: Highlight;
+	}
+}
+/* ==== end form-controls part 5 ==== */
+
+/* ==== browser-defaults (update.sh part 1) ==== */
+:root {
+	accent-color: var(--primary);
+	caret-color: var(--primary);
+	interpolate-size: allow-keywords;
+}
+
+html {
+	scrollbar-gutter: stable;
+	scrollbar-color: color-mix(in srgb, var(--primary) 75%, var(--surface)) transparent;
+}
+
+dialog,
+[role='dialog'] {
+	overscroll-behavior: contain;
+}
+
+::placeholder {
+	color: var(--muted);
+	opacity: 1;
+}
+
+::file-selector-button {
+	margin-inline-end: var(--space-3);
+	padding: var(--space-2) var(--space-4);
+	border: 1px solid var(--border-gold);
+	border-radius: var(--r-control);
+	background: var(--primary-tint);
+	color: var(--text);
+	font: inherit;
+	cursor: pointer;
+	transition: background var(--dur-fast) var(--ease);
+}
+::file-selector-button:hover {
+	background: color-mix(in srgb, var(--primary) 18%, var(--primary-tint));
+}
+
+h1, h2, h3, h4, h5, h6 {
+	text-wrap: balance;
+}
+p {
+	text-wrap: pretty;
+}
+table,
+.num {
+	font-variant-numeric: tabular-nums;
+}
+a {
+	text-underline-offset: 0.2em;
+}
+
+:where(input:not([type='range']):not([type='checkbox']):not([type='radio']), select, textarea):user-invalid {
+	border-color: var(--danger);
+}
+/* ==== end browser-defaults ==== */
+
+/* ==== browser-defaults (update.sh part 2) ==== */
+
+/* Text rendering */
+html {
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
+}
+:root:not([data-scheme='light']) body {
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+}
+[hidden] {
+	display: none !important;
+}
+
+/* Keyboard focus: a visible ring for keyboard users, none for mouse clicks */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+	outline: 2px solid var(--primary);
+	outline-offset: 2px;
+}
+
+/* Disabled controls look disabled */
+:where(button, input, select, textarea):disabled {
+	opacity: 0.5;
+}
+
+/* Touch: no double-tap zoom delay, no grey flash on tap */
+:where(a, button, [role='button'], summary, label, select) {
+	touch-action: manipulation;
+	-webkit-tap-highlight-color: transparent;
+}
+:where(button, [role='button'], summary) {
+	user-select: none;
+}
+
+/* Textareas: only vertical resizing */
+:where(textarea) {
+	resize: vertical;
+}
+
+/* Browser autofill: stop the yellow/blue background */
+:where(input, select, textarea):-webkit-autofill,
+:where(input, select, textarea):-webkit-autofill:hover,
+:where(input, select, textarea):-webkit-autofill:focus {
+	-webkit-text-fill-color: var(--text);
+	caret-color: var(--text);
+	box-shadow: 0 0 0 1000px var(--card) inset;
+	transition: background-color 9999s ease-out;
+}
+
+/* Dialog backdrop: soft dim, not pure black */
+dialog::backdrop {
+	background: color-mix(in srgb, #000 55%, transparent);
+	backdrop-filter: blur(2px);
+}
+
+/* Highlights: <mark>, find-in-page, and text-fragment links */
+mark {
+	background: color-mix(in srgb, var(--primary) 30%, transparent);
+	color: inherit;
+	border-radius: 3px;
+	padding-inline: 0.15em;
+}
+::target-text {
+	background: color-mix(in srgb, var(--primary) 35%, transparent);
+	color: inherit;
+}
+::search-text {
+	background: color-mix(in srgb, var(--primary) 30%, transparent);
+	color: inherit;
+}
+
+/* Reduced motion: safety net for every animation and transition */
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
+}
+
+/* Windows High Contrast mode: keep controls and focus visible */
+@media (forced-colors: active) {
+	:where(button, input, select, textarea) {
+		border: 1px solid ButtonText;
+	}
+	:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+		outline-color: Highlight;
+	}
+}
+/* ==== end browser-defaults part 2 ==== */
+
+/* ==== select-fix (update.sh part 7) ==== */
+@supports (appearance: base-select) {
+	@media (hover: hover) and (pointer: fine) {
+		/* centre the text and arrow vertically, like the search box beside it */
+		select {
+			display: flex !important;
+			align-items: center !important;
+			justify-content: space-between;
+			gap: var(--space-2);
+		}
+		select selectedcontent {
+			display: flex;
+			align-items: center;
+			line-height: 1.2;
+		}
+		/* thin chevron instead of the filled triangle */
+		select::picker-icon {
+			content: '';
+			flex: none;
+			inline-size: 0.5rem;
+			block-size: 0.5rem;
+			border-inline-end: 2px solid currentColor;
+			border-block-end: 2px solid currentColor;
+			rotate: 45deg;
+			translate: 0 -0.12rem;
+			color: var(--muted);
+			transition:
+				rotate var(--dur-fast) var(--ease),
+				translate var(--dur-fast) var(--ease);
+		}
+		select:open::picker-icon {
+			rotate: 225deg;
+			translate: 0 0.12rem;
+		}
+	}
+}
+/* ==== end select-fix part 7 ==== */
+
+/* ==== misc-defaults (update.sh part 11) ==== */
+
+/* Dialogs and popovers use your colours, not the system's */
+:where(dialog, [popover]) {
+	background: var(--elevated);
+	color: var(--text);
+	border: 1px solid var(--border);
+	border-radius: var(--r-card);
+}
+
+:where(hr) {
+	border: 0;
+	border-top: 1px solid var(--border);
+}
+summary::marker {
+	color: var(--primary);
+}
+:where(h1, h2, h3, h4, h5, h6, p, li, td, th, dt, dd) {
+	overflow-wrap: break-word;
+}
+html {
+	scroll-padding-top: 5rem;
+}
+
+/* Print: light, no navigation, no effects */
+@media print {
+	:root:root:root {
+		color-scheme: light;
+		--surface: #fff; --card: #fff; --elevated: #fff; --alt: #fff;
+		--border: #ccc; --border-subtle: #ddd;
+		--text: #000; --text-2: #222; --muted: #555;
+		--primary: #7e6214; --primary-tint: #fff; --glow: transparent;
+	}
+	body {
+		background: #fff;
+		color: #000;
+	}
+	.nav,
+	nav,
+	.tabbar,
+	.cursor {
+		display: none !important;
+	}
+	*,
+	*::before,
+	*::after {
+		animation: none !important;
+		box-shadow: none !important;
+	}
+}
+/* ==== end misc-defaults part 11 ==== */
