@@ -4,11 +4,10 @@ set -euo pipefail
 : "${VPS_DEPLOY_HOST:?set VPS_DEPLOY_HOST}"
 : "${VPS_DEPLOY_KEY:?set VPS_DEPLOY_KEY}"
 : "${VPS_DEPLOY_KNOWN_HOSTS:?set VPS_DEPLOY_KNOWN_HOSTS}"
+: "${IMAGE_REF:?set IMAGE_REF}"
 
 revision="${1:?pass the release commit}"
 [[ "$revision" =~ ^[0-9a-f]{40,64}$ ]]
-archive="${DIST_DIR:-dist}/portal-image.tar.gz"
-test -f "$archive"
 
 umask 077
 credentials="$(mktemp -d)"
@@ -24,23 +23,55 @@ ssh_opts=(
 	-i "$credentials/key"
 )
 
-stage="$(ssh "${ssh_opts[@]}" "$VPS_DEPLOY_HOST" 'mktemp -d /root/pos-ci.XXXXXXXX')"
-[[ "$stage" =~ ^/root/pos-ci\.[a-zA-Z0-9]{8}$ ]]
-trap 'ssh "${ssh_opts[@]}" "$VPS_DEPLOY_HOST" "rm -rf -- $stage" || true; rm -rf -- "$credentials"' EXIT
-
-scp "${ssh_opts[@]}" "$archive" "$VPS_DEPLOY_HOST:$stage/portal-image.tar.gz"
-
-ssh "${ssh_opts[@]}" "$VPS_DEPLOY_HOST" "bash -s -- $stage $revision" <<'REMOTE'
+# Pass optional GHCR credentials on stdin (never via argv) and pass the script via bash -c.
+IFS= read -r -d '' remote_script <<'REMOTE' || true
 set -euo pipefail
 
-stage="$1"
+image_ref="$1"
 revision="$2"
+IFS= read -r ghcr_user
+IFS= read -r ghcr_token
+
 exec 9>/root/pos-portal-deploy.lock
 flock 9
 
-docker load -i "$stage/portal-image.tar.gz" >/dev/null
-docker tag pos-portal:release "pos-portal:$revision"
-docker tag pos-portal:release pos-portal:latest
+stage="$(mktemp -d /root/pos-ci.XXXXXXXX)"
+logged_in=false
+switched=false
+healthy=false
+prev_image=""
+target_name="pos-portal"
+net_mode="host"
+env_file="$stage/portal.env"
+
+on_exit() {
+	if [ "$healthy" != true ] && [ "$switched" = true ] && [ -n "$prev_image" ]; then
+		docker stop "$target_name" >/dev/null 2>&1 || true
+		docker rm "$target_name" >/dev/null 2>&1 || true
+		docker run -d \
+			--name "$target_name" \
+			--restart unless-stopped \
+			--network "$net_mode" \
+			--env-file "$env_file" \
+			"$prev_image" >/dev/null || true
+		echo "Deployment failed; restored previous portal image $prev_image" >&2
+	fi
+	if [ "$logged_in" = true ]; then
+		docker logout ghcr.io >/dev/null 2>&1 || true
+	fi
+	rm -rf -- "$stage"
+}
+trap on_exit EXIT
+
+if [ -n "$ghcr_token" ] && [ -n "$ghcr_user" ]; then
+	printf '%s\n' "$ghcr_token" | docker login ghcr.io -u "$ghcr_user" --password-stdin >/dev/null
+	logged_in=true
+fi
+unset ghcr_token
+
+docker pull "$image_ref" >/dev/null
+docker tag "$image_ref" "pos-portal:$revision"
+docker tag "$image_ref" pos-portal:latest
 
 # Discover the existing portal container (prefer pos-portal, else match node build / portal).
 container="$(
@@ -49,9 +80,7 @@ container="$(
 	true
 )"
 
-prev_image=""
-net_mode="host"
-env_file="$stage/portal.env"
+target_name="${container:-pos-portal}"
 : > "$env_file"
 chmod 600 "$env_file"
 
@@ -69,28 +98,6 @@ if ! grep -q '^HOST=' "$env_file"; then echo 'HOST=0.0.0.0' >> "$env_file"; fi
 if ! grep -q '^PORT=' "$env_file"; then echo 'PORT=3000' >> "$env_file"; fi
 if ! grep -q '^EDGE_URL=' "$env_file"; then echo 'EDGE_URL=http://127.0.0.1:18087' >> "$env_file"; fi
 if ! grep -q '^ORIGIN=' "$env_file"; then echo 'ORIGIN=https://portal.wajahatkanju.com' >> "$env_file"; fi
-
-target_name="${container:-pos-portal}"
-switched=false
-healthy=false
-
-rollback() {
-	if [ "$healthy" = true ]; then
-		return 0
-	fi
-	if [ "$switched" = true ] && [ -n "$prev_image" ]; then
-		docker stop "$target_name" >/dev/null 2>&1 || true
-		docker rm "$target_name" >/dev/null 2>&1 || true
-		docker run -d \
-			--name "$target_name" \
-			--restart unless-stopped \
-			--network "$net_mode" \
-			--env-file "$env_file" \
-			"$prev_image" >/dev/null
-		echo "Deployment failed; restored previous portal image $prev_image" >&2
-	fi
-}
-trap rollback EXIT
 
 if [ -n "$container" ]; then
 	docker stop "$container" >/dev/null 2>&1 || true
@@ -134,3 +141,6 @@ docker image prune -f >/dev/null 2>&1 || true
 
 echo "Portal release healthy: $target_name ($revision)"
 REMOTE
+
+printf '%s\n%s\n' "${GHCR_USER:-}" "${GHCR_TOKEN:-}" |
+	ssh "${ssh_opts[@]}" "$VPS_DEPLOY_HOST" "$(printf 'bash -c %q _ %q %q' "$remote_script" "$IMAGE_REF" "$revision")"
