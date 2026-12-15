@@ -7,15 +7,18 @@ on:
     branches: [main, master, dev, deploy]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   test:
     name: Check, Test & Build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Checkout code
-        run: |
-          git clone --depth=1 --branch "${GITHUB_REF_NAME}" "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" .
+        uses: actions/checkout@v4
 
       - name: Set up Node
         uses: actions/setup-node@v4
@@ -38,10 +41,11 @@ jobs:
         run: npm run build
 
   deploy:
-    name: Deploy to production VPS
+    name: Deploy to production VPS (gated, auto-rollback)
     needs: test
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/deploy')
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
       packages: write
@@ -51,8 +55,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        run: |
-          git clone --depth=1 --branch "${GITHUB_REF_NAME}" "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" .
+        uses: actions/checkout@v4
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -83,7 +86,7 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Deploy and verify release
+      - name: Deploy, verify all services, roll back on failure
         env:
           VPS_DEPLOY_HOST: ${{ secrets.VPS_DEPLOY_HOST }}
           VPS_DEPLOY_KEY: ${{ secrets.VPS_DEPLOY_KEY }}
