@@ -19,6 +19,9 @@ ssh_opts=(
 	-o BatchMode=yes
 	-o IdentitiesOnly=yes
 	-o StrictHostKeyChecking=yes
+	-o ConnectTimeout=20
+	-o ServerAliveInterval=15
+	-o ServerAliveCountMax=8
 	-o "UserKnownHostsFile=$credentials/known_hosts"
 	-i "$credentials/key"
 )
@@ -112,6 +115,7 @@ if ! grep -q '^EDGE_URL=' "$env_file"; then echo 'EDGE_URL=https://portal.wajaha
 if ! grep -q '^ORIGIN=' "$env_file"; then echo 'ORIGIN=https://portal.wajahatkanju.com' >> "$env_file"; fi
 
 if [ -n "$container" ]; then
+	switched=true
 	docker stop "$container" >/dev/null 2>&1 || true
 	docker rm "$container" >/dev/null
 fi
