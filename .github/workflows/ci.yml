@@ -86,11 +86,15 @@ jobs:
           push: true
           tags: |
             ${{ steps.meta.outputs.image }}:${{ github.sha }}
-            ${{ steps.meta.outputs.image }}:latest
           build-args: |
             PUBLIC_SYNC_URL=${{ vars.PUBLIC_SYNC_URL || 'https://portal.wajahatkanju.com' }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Debug reachability (temporary)
+        run: |
+          echo "runner ip: $(curl -s https://api.ipify.org)"
+          nc -vz -w 8 212.85.25.112 22 || true
 
       - name: Deploy, verify all services, roll back on failure
         env:
