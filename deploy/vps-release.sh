@@ -25,6 +25,7 @@ ssh_opts=(
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 verify_script="$(cat "$script_dir/verify-services.sh")"
+messaging_script="$(cat "$script_dir/verify-messaging.sh")"
 
 # Pass optional GHCR credentials on stdin (never via argv) and pass the script via bash -c.
 IFS= read -r -d '' remote_script <<'REMOTE' || true
@@ -33,6 +34,7 @@ set -euo pipefail
 image_ref="$1"
 revision="$2"
 verify_script="$3"
+messaging_script="$4"
 IFS= read -r ghcr_user
 IFS= read -r ghcr_token
 
@@ -73,6 +75,12 @@ if [ -n "$ghcr_token" ] && [ -n "$ghcr_user" ]; then
 fi
 unset ghcr_token
 
+printf '%s\n' "$messaging_script" > "$stage/verify-messaging.sh"
+chmod +x "$stage/verify-messaging.sh"
+bash "$stage/verify-messaging.sh" "baseline before ${revision:0:8}" || {
+	echo "Messaging was already unhealthy before this release; nothing was changed" >&2
+	exit 1
+}
 docker pull "$image_ref" >/dev/null
 docker tag "$image_ref" "pos-portal:$revision"
 docker tag "$image_ref" pos-portal:latest
@@ -139,6 +147,11 @@ edge_url="${edge_url:-https://portal.wajahatkanju.com}"
 	exit 1
 }
 
+bash "$stage/verify-messaging.sh" "portal ${revision:0:8}" || {
+	echo "Messaging gate failed after the new portal went live; rolling back" >&2
+	exit 1
+}
+
 healthy=true
 # Prune older pos-portal:* tags except current revision and latest, plus dangling images.
 docker images --format '{{.Repository}}:{{.Tag}}' |
@@ -151,4 +164,4 @@ echo "Portal release healthy: $target_name ($revision)"
 REMOTE
 
 printf '%s\n%s\n' "${GHCR_USER:-}" "${GHCR_TOKEN:-}" |
-	ssh "${ssh_opts[@]}" "$VPS_DEPLOY_HOST" "$(printf 'bash -c %q _ %q %q %q' "$remote_script" "$IMAGE_REF" "$revision" "$verify_script")"
+	ssh "${ssh_opts[@]}" "$VPS_DEPLOY_HOST" "$(printf 'bash -c %q _ %q %q %q %q' "$remote_script" "$IMAGE_REF" "$revision" "$verify_script" "$messaging_script")"
