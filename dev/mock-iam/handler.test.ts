@@ -41,6 +41,21 @@ describe('sign-in', () => {
 		expect(res.headers?.['Set-Cookie']).toMatch(new RegExp(`^${COOKIE_NAME}=.+HttpOnly.+SameSite=Strict`));
 		expect(res.json).toMatchObject({ step_up_required: false, assurance: 'password' });
 	});
+	it('keeps a remembered session for 24 hours and a plain one for 8, then drops it', () => {
+		const clock = { t: Date.parse('2026-12-10T10:00:00Z') };
+		edge = createMockEdge({ now: () => clock.t });
+		const plainSignIn = signIn(plain);
+		const remembered = signIn(plain, { remember: true });
+		expect(plainSignIn.headers?.['Set-Cookie']).not.toMatch(/Max-Age/);
+		expect(remembered.headers?.['Set-Cookie']).toContain('Max-Age=86400');
+		const who = (cookie: string) => edge.handle({ method: 'GET', path: '/v1/sessions/current', cookie }).status;
+		expect(who(cookieOf(plainSignIn))).toBe(200);
+		clock.t += 9 * 3600_000;
+		expect(who(cookieOf(plainSignIn))).toBe(401);
+		expect(who(cookieOf(remembered))).toBe(200);
+		clock.t += 16 * 3600_000;
+		expect(who(cookieOf(remembered))).toBe(401);
+	});
 	it('requires JSON', () => {
 		expect(post('/v1/sign-in', {}, { contentType: 'text/plain' }).status).toBe(415);
 	});
@@ -381,5 +396,38 @@ describe('create shop under a tenant', () => {
 	it('400s a blank name', () => {
 		const cookie = cookieOf(signIn(plain));
 		expect(create(plain.tenantId, cookie, { name: ' ' }).status).toBe(400);
+	});
+});
+
+describe('shop catalog (what the Products page reads)', () => {
+	const main = (o: (typeof OWNERS)[number]) => `${o.tenantId.slice(0, 2)}000000-0000-4000-8000-000000000001`;
+	const get = (shop: string, cookie?: string) => edge.handle({ method: 'GET', path: `/v1/shops/${shop}/catalog`, cookie });
+
+	it('needs a session, and only the owner of the shop may read it', () => {
+		expect(get(main(plain)).status).toBe(401);
+		const cookie = cookieOf(signIn(plain));
+		expect(get(main(withTotp), cookie).status).toBe(403);
+		expect(get('00000000-0000-4000-8000-0000000000ff', cookie).status).toBe(404);
+	});
+
+	it('answers the shape Platform does: items with price, cost, shelf stock and low flags', () => {
+		const cookie = cookieOf(signIn(plain));
+		const res = get(main(plain), cookie);
+		expect(res.status).toBe(200);
+		const body = res.json as { items: Record<string, unknown>[]; reported_at: string };
+		expect(typeof body.reported_at).toBe('string');
+		const tea = body.items.find((i) => i.sku === 'tea')!;
+		expect(tea).toMatchObject({ product_id: 'tea', name: 'Green Tea, 100 bags', category: 'Drinks', price_minor: 62000, cost_minor: 49500 });
+		expect(typeof tea.on_hand).toBe('number');
+		expect(typeof tea.available).toBe('number');
+		for (const i of body.items) if (i.low) expect(typeof i.reorder_at).toBe('number');
+	});
+
+	it('is readable by the portal parser, so the page shows products instead of an error', async () => {
+		const { readFeed } = await import('../../src/lib/inventory/feed');
+		const cookie = cookieOf(signIn(plain));
+		const feed = readFeed('s', get(main(plain), cookie).json);
+		expect(feed.items.length).toBeGreaterThan(10);
+		expect(feed.reportedAt).not.toBeNull();
 	});
 });

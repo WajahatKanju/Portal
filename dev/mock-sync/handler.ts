@@ -107,6 +107,8 @@ export function createMock() {
 
 	function handle(req: MockRequest): MockResponse {
 		const { method, path } = req;
+		// Lets `npm run dev` tell this mock apart from a real Sync that happens to own the port.
+		if (method === 'GET' && path === '/__mock/id') return ok(200, { mock: 'sync' });
 		if (method === 'GET' && path === '/healthz') {
 			return healthy ? ok(200, { status: 'ok' }) : fail(503, 'unavailable', 'sync server is down');
 		}

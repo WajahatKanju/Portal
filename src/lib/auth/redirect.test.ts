@@ -14,7 +14,7 @@ describe('safeNext', () => {
 	it.each([null, undefined, '', 'dashboard', 'https://evil.example', '//evil.example', '/\\evil.example', '/a\nb', '/login', '/login?next=/x'])(
 		'falls back for %j',
 		(input) => {
-			expect(safeNext(input)).toBe('/shops');
+			expect(safeNext(input)).toBe('/reports');
 		}
 	);
 

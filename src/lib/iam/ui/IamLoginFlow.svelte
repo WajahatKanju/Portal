@@ -15,6 +15,9 @@
 	let phone = $state(untrack(() => initialPhone));
 	let password = $state('');
 	let totp = $state('');
+	let remember = $state(false);
+	// Shown only where the edge can keep a session for 24 hours (PUBLIC_IAM_REMEMBER=1 at build time).
+	const canRemember = import.meta.env.PUBLIC_IAM_REMEMBER === '1';
 	let needTotp = $state(false);
 	let reveal = $state(false);
 	let error = $state<string | null>(null);
@@ -60,7 +63,8 @@
 				tenantId: found.value.tenantId,
 				phone: e164,
 				password,
-				totpCode: needTotp ? totp : undefined
+				totpCode: needTotp ? totp : undefined,
+				remember: canRemember && remember
 			});
 			if (result.ok) {
 				if (result.value.stepUpRequired) stepUp = true;
@@ -127,6 +131,13 @@
 					/>
 					<span class="hint">The 6-digit code from your authenticator app.</span>
 				</div>
+			{/if}
+
+			{#if canRemember}
+				<label class="remember">
+					<input type="checkbox" name="remember" bind:checked={remember} />
+					Keep me signed in for 24 hours
+				</label>
 			{/if}
 
 			{#if error}<p class="error" role="alert">{error}</p>{/if}

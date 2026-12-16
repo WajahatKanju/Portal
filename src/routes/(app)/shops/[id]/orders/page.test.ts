@@ -22,14 +22,17 @@ describe('orders page', () => {
 	it('lists orders with formatted totals and a link to each', () => {
 		render(Page, { props: { data: base } });
 		expect(screen.getByText('PKR 2,450.00')).toBeTruthy();
-		expect(screen.getByRole('link', { name: 'ORDER-1001' }).getAttribute('href')).toBe('/shops/s1/orders/ORDER-1001');
+		// A sale with no items is called by how it was paid, with the receipt number beside it, never a bare id.
+		const link = screen.getAllByRole('link', { name: /sale/i })[0];
+		expect(link.getAttribute('href')).toBe('/shops/s1/orders/ORDER-1001');
+		expect(screen.getByText('Receipt #1001')).toBeTruthy();
 	});
 
 	it('filters by status', async () => {
 		render(Page, { props: { data: base } });
 		await fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'voided' } });
-		expect(screen.queryByText('ORDER-1001')).toBeNull();
-		expect(screen.getByText('ORDER-1002')).toBeTruthy();
+		expect(screen.queryByText('Receipt #1001')).toBeNull();
+		expect(screen.getByText('Receipt #1002')).toBeTruthy();
 	});
 
 	it('hides the payment column when no order reports one', () => {

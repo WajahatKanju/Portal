@@ -32,3 +32,4 @@ shots/
 shots/
 .backup-landing/
 landing-context.txt
+/.demo-build*

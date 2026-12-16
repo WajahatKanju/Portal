@@ -35,15 +35,25 @@ describe('guardRedirect', () => {
 		expect(guardRedirect(at('/login'), null)).toBeNull();
 	});
 
+	it.each(['/login', '/register', '/recover', '/recover/phone'])('bounces a signed-in owner away from %s', (p) => {
+		expect(guardRedirect(at(p), owner)).toBe('/reports');
+		expect(guardRedirect(at(p), null)).toBeNull();
+	});
+
+	it('never sends an owner back to a signed-out page', () => {
+		expect(guardRedirect(at('/register', '?next=%2Fregister'), owner)).toBe('/reports');
+		expect(guardRedirect(at('/login', '?next=%2Frecover'), owner)).toBe('/reports');
+	});
+
 	it('bounces a signed-in owner away from /login, honouring a safe next', () => {
-		expect(guardRedirect(at('/login'), owner)).toBe('/shops');
+		expect(guardRedirect(at('/login'), owner)).toBe('/reports');
 		expect(guardRedirect(at('/login', '?next=%2Fcreate-storefront'), owner)).toBe('/create-storefront');
 	});
 
 	it('ignores an unsafe next', () => {
-		expect(guardRedirect(at('/login', '?next=https%3A%2F%2Fevil.example'), owner)).toBe('/shops');
-		expect(guardRedirect(at('/login', '?next=%2F%2Fevil.example'), owner)).toBe('/shops');
-		expect(guardRedirect(at('/login', '?next=%2Flogin'), owner)).toBe('/shops');
+		expect(guardRedirect(at('/login', '?next=https%3A%2F%2Fevil.example'), owner)).toBe('/reports');
+		expect(guardRedirect(at('/login', '?next=%2F%2Fevil.example'), owner)).toBe('/reports');
+		expect(guardRedirect(at('/login', '?next=%2Flogin'), owner)).toBe('/reports');
 	});
 });
 

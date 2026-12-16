@@ -1,0 +1,14 @@
+/* Chart palette and shared chart furniture. Colours follow the active theme. */
+:root {
+	--c1: var(--primary);
+	--c2: var(--success);
+	--c3: var(--warning);
+	--c4: color-mix(in srgb, var(--primary) 45%, var(--text-2));
+	--c5: var(--danger);
+	--c6: var(--muted);
+}
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.readout { min-height: 2.6em; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-variant-numeric: tabular-nums; }
+.readout b { font-size: 1.15rem; letter-spacing: -0.01em; }
+.readout span { color: var(--muted); font-size: 0.85rem; }
+.axis { display: flex; justify-content: space-between; color: var(--muted); font-size: 0.72rem; font-variant-numeric: tabular-nums; }

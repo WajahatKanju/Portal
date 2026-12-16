@@ -13,12 +13,13 @@
 	import './motion.css';
 	import './polish.css';
 	import './topbar.css';
-	import Icon from '../lib/ui/Icon.svelte';
 	import type { Permission } from '../lib/access';
+	import type { Branch } from '../lib/iam/nav';
+	import AppShell from '../lib/shell/AppShell.svelte';
 	import NavProgress from '../lib/ui/NavProgress.svelte';
 	import GoldCursor from '../lib/ui/GoldCursor.svelte';
 
-	type NavOwner = { name: string | null; granted?: Permission[] } | null;
+	type NavOwner = { name: string | null; granted?: Permission[]; branches?: Branch[] } | null;
 
 	let { children, data }: { children: Snippet; data: { owner: NavOwner } } = $props();
 	let DevTools = $state.raw<Component | null>(null);
@@ -29,7 +30,7 @@
 	const owner = $derived(data.owner);
 	const who = $derived(owner?.name?.trim() || 'My account');
 	const menu = $derived(appNav(data.owner?.granted ?? []));
-	const links = $derived(owner ? menu : publicNav);
+	const links = publicNav;
 
 	async function logout() {
 		if (signingOut) return;
@@ -56,38 +57,37 @@
 	});
 </script>
 
-<a class="skip" href="#main">Skip to content</a>
 <NavProgress />
 
-<nav class="nav" class:owner={!!owner} class:scrolled aria-label="Main">
+{#if owner}
+	<AppShell
+		who={who}
+		business={owner.name}
+		branches={owner.branches ?? []}
+		menu={menu}
+		canMoney={(owner.granted ?? []).includes('money.view')}
+		{signingOut}
+		onlogout={logout}
+	>
+		{#if signOutFailed}
+			<p class="banner" role="alert">Couldn't sign out. Check your connection and try again.</p>
+		{/if}
+		{@render children()}
+	</AppShell>
+{:else}
+<a class="skip" href="#main">Skip to content</a>
+
+<nav class="nav" class:scrolled aria-label="Main">
 	<a class="brand" href={appPath('/')}><b>◆</b> Portal</a>
 	{#each links as link (link.href)}
 		<a class="link" class:cta={!owner && link.href === appPath('/register')} href={link.href} aria-current={isActive(page.url.pathname, link.href) ? 'page' : undefined}>
 			{link.label}
 		</a>
 	{/each}
-	{#if owner}<span class="who">{who}</span>{/if}
 	<ThemePicker />
-	{#if owner}
-		<button type="button" class="btn small" onclick={logout} disabled={signingOut}>
-			{signingOut ? 'Signing out…' : 'Sign out'}
-		</button>
-	{/if}
 </nav>
-{#if signOutFailed}
-	<p class="nav-error" role="alert">Couldn't sign out. Check your connection and try again.</p>
-{/if}
 
 <main class="main" id="main" tabindex="-1">{@render children()}</main>
-
-{#if owner}
-	<nav class="tabbar" aria-label="Main">
-		{#each menu as link (link.href)}
-			<a href={link.href} aria-current={isActive(page.url.pathname, link.href) ? 'page' : undefined}>
-				{#if link.icon}<span class="ti" aria-hidden="true"><Icon name={link.icon} /></span>{/if}{link.label}
-			</a>
-		{/each}
-	</nav>
 {/if}
 
 {#if DevTools}<DevTools />{/if}

@@ -10,7 +10,7 @@ describe('shops page', () => {
 			props: { data: { ...base, shops: [{ id: 'm', name: 'Main Branch', status: 'active', main: true }] } }
 		});
 		expect(screen.getByRole('article', { name: 'Main Branch' }).textContent).toContain('active');
-		expect(screen.getByText('Main shop')).toBeTruthy();
+		expect(screen.getByText('Main branch')).toBeTruthy();
 	});
 
 	it('shows POS last seen when Sync answered', () => {
@@ -45,12 +45,12 @@ describe('shops page', () => {
 
 	it('shows the empty state', () => {
 		render(Page, { props: { data: { ...base, shops: [] } } });
-		expect(screen.getByRole('heading', { name: 'No shops yet' })).toBeTruthy();
+		expect(screen.getByRole('heading', { name: 'No branches yet' })).toBeTruthy();
 	});
 
 	it('shows a failure as an alert, not as an empty list', () => {
 		render(Page, { props: { data: { ...base, shops: [], failure: 'Platform is down' } } });
 		expect(screen.getByRole('alert').textContent).toContain('Platform is down');
-		expect(screen.queryByText('No shops yet')).toBeNull();
+		expect(screen.queryByText('No branches yet')).toBeNull();
 	});
 });

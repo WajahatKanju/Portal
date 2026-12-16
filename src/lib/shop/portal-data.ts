@@ -9,7 +9,7 @@
  *
  * Pure: no fetch, no Svelte, no storage. Money stays integer minor units.
  */
-import type { MonitorLine, MonitorSnapshot, MonitorStockItem, MonitorCatalogItem } from './monitor';
+import type { MonitorCatalogItem, MonitorExpense, MonitorLine, MonitorSnapshot, MonitorStockItem, MonitorTreasury } from './monitor';
 
 export type OrderStatus = 'settled' | 'correction' | 'voided' | 'unknown';
 
@@ -18,6 +18,8 @@ export interface OrderLine {
 	name: string;
 	quantity: number;
 	unitPriceMinor: string;
+	variant?: string;
+	product?: string;
 }
 
 export interface Order {
@@ -30,6 +32,10 @@ export interface Order {
 	customer: string;
 	paymentMethod: string;
 	lines: OrderLine[];
+	/** The counter that rang it up and the cashier, when the POS says. */
+	terminalId?: string;
+	terminalName?: string;
+	cashier?: string;
 }
 
 export interface InventoryItem {
@@ -55,6 +61,8 @@ export interface CatalogItem {
 	unit: string;
 	lowAt: string;
 	updatedAt: string;
+	product?: string;
+	variant?: string;
 }
 
 export interface SalesSummary {
@@ -73,6 +81,8 @@ export interface ShopData {
 	catalog: CatalogItem[];
 	summary: SalesSummary[];
 	notifications: MonitorSnapshot['recentNotifications'];
+	expenses: MonitorExpense[];
+	treasury: MonitorTreasury | null;
 	lastSeenAt: string | null;
 	asOf: string | null;
 }
@@ -109,7 +119,9 @@ const linesOf = (lines: MonitorLine[] | undefined): OrderLine[] =>
 		sku: line.sku,
 		name: line.name || line.sku,
 		quantity: line.quantity,
-		unitPriceMinor: line.unitPriceMinor
+		unitPriceMinor: line.unitPriceMinor,
+		...(line.variant ? { variant: line.variant } : {}),
+		...(line.product ? { product: line.product } : {})
 	}));
 
 function compareOrders(a: { occurredAt: string | null; orderId: string }, b: { occurredAt: string | null; orderId: string }) {
@@ -133,7 +145,10 @@ export function ordersFrom(snapshot: MonitorSnapshot, shopId: string): Order[] {
 			status: normalizeStatus(sale.status),
 			customer: sale.customer ?? 'Walk-in',
 			paymentMethod: sale.paymentMethod ?? '',
-			lines: linesOf(sale.lines)
+			lines: linesOf(sale.lines),
+			...(sale.terminalId ? { terminalId: sale.terminalId } : {}),
+			...(sale.terminalName ? { terminalName: sale.terminalName } : {}),
+			...(sale.cashier ? { cashier: sale.cashier } : {})
 		}))
 		.sort(compareOrders);
 }
@@ -180,7 +195,9 @@ export function catalogFrom(snapshot: MonitorSnapshot): CatalogItem[] {
 			picture: item.picture,
 			unit: item.unit,
 			lowAt: item.lowAt,
-			updatedAt: item.updatedAt
+			updatedAt: item.updatedAt,
+			...(item.product ? { product: item.product } : {}),
+			...(item.variant ? { variant: item.variant } : {})
 		}))
 		.sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -219,6 +236,8 @@ export function shopDataFrom(snapshot: MonitorSnapshot, shopId: string): ShopDat
 		catalog: catalogFrom(snapshot),
 		summary: summaryFrom(orders),
 		notifications: snapshot.recentNotifications,
+		expenses: snapshot.expenses,
+		treasury: snapshot.treasury,
 		lastSeenAt: snapshot.lastSeenAt,
 		asOf: snapshot.asOf
 	};
@@ -242,6 +261,9 @@ export function parseShopData(body: unknown): ShopData | null {
 			status: normalizeStatus(typeof raw.status === 'string' ? raw.status : undefined),
 			customer: typeof raw.customer === 'string' ? raw.customer : 'Walk-in',
 			paymentMethod: typeof raw.paymentMethod === 'string' ? raw.paymentMethod : '',
+			...(typeof raw.terminalId === 'string' && raw.terminalId ? { terminalId: raw.terminalId } : {}),
+			...(typeof raw.terminalName === 'string' && raw.terminalName ? { terminalName: raw.terminalName } : {}),
+			...(typeof raw.cashier === 'string' && raw.cashier ? { cashier: raw.cashier } : {}),
 			lines: Array.isArray(raw.lines)
 				? raw.lines.flatMap<OrderLine>((line) => {
 						if (!isRecord(line)) return [];
@@ -249,7 +271,14 @@ export function parseShopData(body: unknown): ShopData | null {
 						const unitPriceMinor = typeof line.unitPriceMinor === 'string' ? line.unitPriceMinor : '';
 						const quantity = typeof line.quantity === 'number' ? line.quantity : 0;
 						if (!sku || !/^-?\d+$/.test(unitPriceMinor)) return [];
-						return [{ sku, name: typeof line.name === 'string' ? line.name : sku, quantity, unitPriceMinor }];
+						return [{
+							sku,
+							name: typeof line.name === 'string' ? line.name : sku,
+							quantity,
+							unitPriceMinor,
+							...(typeof line.variant === 'string' && line.variant ? { variant: line.variant } : {}),
+							...(typeof line.product === 'string' && line.product ? { product: line.product } : {})
+						}];
 					})
 				: []
 		}];
@@ -284,7 +313,9 @@ export function parseShopData(body: unknown): ShopData | null {
 			picture: typeof raw.picture === 'string' ? raw.picture : '',
 			unit: typeof raw.unit === 'string' ? raw.unit : '',
 			lowAt: typeof raw.lowAt === 'string' ? raw.lowAt : '5',
-			updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : ''
+			updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : '',
+			...(typeof raw.product === 'string' && raw.product ? { product: raw.product } : {}),
+			...(typeof raw.variant === 'string' && raw.variant ? { variant: raw.variant } : {})
 		}];
 	});
 	const summary = Array.isArray(body.summary)
@@ -303,6 +334,10 @@ export function parseShopData(body: unknown): ShopData | null {
 			})
 		: [];
 	const notifications = Array.isArray(body.notifications) ? (body.notifications as ShopData['notifications']) : [];
+	const expenses = Array.isArray(body.expenses) ? (body.expenses as ShopData['expenses']) : [];
+	const treasury = isRecord(body.treasury) && Array.isArray(body.treasury.accounts) && Array.isArray(body.treasury.movements)
+		? (body.treasury as unknown as MonitorTreasury)
+		: null;
 	return {
 		status: body.status === 'live' || body.status === 'catching-up' ? body.status : 'last-synced',
 		orders,
@@ -310,6 +345,8 @@ export function parseShopData(body: unknown): ShopData | null {
 		catalog,
 		summary,
 		notifications,
+		expenses,
+		treasury,
 		lastSeenAt: typeof body.lastSeenAt === 'string' ? body.lastSeenAt : null,
 		asOf: typeof body.asOf === 'string' ? body.asOf : null
 	};

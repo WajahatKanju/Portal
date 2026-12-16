@@ -3,6 +3,7 @@
 	import { formatMoney, statusTone } from '../../../../../lib/shop/format';
 	import ShopViewHeader from '../../../../../lib/ui/ShopViewHeader.svelte';
 	import Time from '../../../../../lib/ui/Time.svelte';
+	import { describeOrder, receiptNo } from '../../../../../lib/reports/analytics';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -12,6 +13,7 @@
 		status === 'all' ? data.orders : data.orders.filter((order) => order.status === status)
 	);
 	const showPayment = $derived(data.orders.some((order) => order.paymentMethod));
+	const showCounter = $derived(data.orders.some((order) => order.terminalName));
 </script>
 
 <svelte:head><title>Orders · {data.shop?.name ?? 'Shop'} · Portal</title></svelte:head>
@@ -56,9 +58,10 @@
 					<table class="data-table">
 						<thead>
 							<tr>
-								<th scope="col">Order</th>
+								<th scope="col">Sale</th>
 								<th scope="col">When</th>
 								<th scope="col">Status</th>
+								{#if showCounter}<th scope="col">Counter</th>{/if}
 								{#if showPayment}<th scope="col">Payment</th>{/if}
 								<th scope="col" class="num">Total</th>
 							</tr>
@@ -67,10 +70,12 @@
 							{#each shown as order (order.orderId)}
 								<tr>
 									<th scope="row">
-										<a href="/shops/{data.shopId}/orders/{encodeURIComponent(order.orderId)}">{order.orderId}</a>
+										<a href="/shops/{data.shopId}/orders/{encodeURIComponent(order.orderId)}">{describeOrder(order)}</a>
+										<small class="muted" style="display:block;font-weight:400">Receipt #{receiptNo(order.orderId)}</small>
 									</th>
 									<td><Time iso={order.occurredAt} /></td>
 									<td><span class="badge {statusTone(order.status)}"><i class="dot"></i>{order.status}</span></td>
+									{#if showCounter}<td>{order.terminalName ?? '—'}{#if order.cashier}<small class="muted" style="display:block">{order.cashier}</small>{/if}</td>{/if}
 									{#if showPayment}<td>{order.paymentMethod || '—'}</td>{/if}
 									<td class="num">{formatMoney(order.totalMinor, order.currency)}</td>
 								</tr>

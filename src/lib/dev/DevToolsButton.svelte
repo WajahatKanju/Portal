@@ -15,12 +15,16 @@
 	let syncUp = $state(true);
 	let linked = $state(false);
 
+	class NotMock extends Error {}
+
 	async function control<T = Record<string, unknown>>(action: string, body: object = {}): Promise<T> {
 		const res = await fetch(`${SYNC_URL}/__mock/${action}`, {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify(body)
 		});
+		// A real Sync answers every /__mock/ path with 404: that is not the mock.
+		if (res.status === 404) throw new NotMock();
 		if (!res.ok) throw new Error(`mock responded ${res.status}`);
 		return ((await res.json()) as { data: T }).data;
 	}
@@ -31,8 +35,11 @@
 		try {
 			await action();
 			message = done;
-		} catch {
-			message = `Mock sync not reachable at ${SYNC_URL}. Run: npm run dev:mock`;
+		} catch (e) {
+			message =
+				e instanceof NotMock
+					? `${SYNC_URL} is a real Sync server, not the mock. Stop the portal and run \`npm run dev\` again: it starts its own mock on a free port.`
+					: `Mock sync not reachable at ${SYNC_URL}. \`npm run dev\` starts it for you; if you started the portal another way, run \`npm run dev:mock\`.`;
 		} finally {
 			busy = false;
 		}
@@ -116,6 +123,10 @@
 		position: fixed; z-index: 1000; display: grid; gap: 10px; justify-items: end;
 		right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom));
 		font: 13px/1.4 system-ui, sans-serif;
+	}
+	/* Phones have a bottom tab bar (about 64px); stay clear of it. */
+	@media (max-width: 979px) {
+		.dev-tools { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
 	}
 	.fab {
 		width: 48px; height: 48px; border-radius: 50%; border: 2px dashed #888; cursor: pointer;

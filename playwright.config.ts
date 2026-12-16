@@ -26,7 +26,7 @@ export default defineConfig({
 		{
 			command: 'npx tsx dev/mock-iam/server.ts',
 			url: `http://127.0.0.1:${MOCK_IAM}/pos/v1/tenant-by-phone?phone=%2B923001234567`,
-			env: { MOCK_IAM_PORT: String(MOCK_IAM) },
+			env: { MOCK_IAM_PORT: String(MOCK_IAM), MOCK_HISTORY: '0' }, // e2e specs assert the small fixed demo data
 			reuseExistingServer: !CI
 		},
 		{

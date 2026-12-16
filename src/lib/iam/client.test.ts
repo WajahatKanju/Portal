@@ -41,6 +41,20 @@ describe('tenantByPhone', () => {
 	});
 });
 
+describe('signIn remember', () => {
+	const base = { tenantId: 't-1', phone: '+923001234567', password: 'pw' };
+	it('sends nothing extra by default, because IAM rejects fields it does not know', async () => {
+		const { iam, fetchFn } = client(() => json(200, { assurance: 'password' }));
+		await iam.signIn(base);
+		expect(JSON.parse(String(fetchFn.mock.calls[0][1]?.body))).not.toHaveProperty('remember');
+	});
+	it('asks for a 24 hour session only when ticked', async () => {
+		const { iam, fetchFn } = client(() => json(200, { assurance: 'password' }));
+		await iam.signIn({ ...base, remember: true });
+		expect(JSON.parse(String(fetchFn.mock.calls[0][1]?.body))).toMatchObject({ remember: true });
+	});
+});
+
 describe('signIn', () => {
 	const input = { tenantId: 't-1', phone: '+923001234567', password: 'pw' };
 

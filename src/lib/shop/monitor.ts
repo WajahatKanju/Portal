@@ -14,6 +14,39 @@ export interface MonitorLine {
 	name: string;
 	quantity: number;
 	unitPriceMinor: string;
+	/** Optional: the variant of a product ("Large", "5 kg"), and the product it belongs to. */
+	variant?: string;
+	product?: string;
+}
+export interface MonitorExpense {
+	id: string;
+	category: string;
+	amountMinor: string;
+	currency: string;
+	paidAt: string;
+	note: string;
+	method: string;
+}
+export interface MonitorAccount {
+	id: string;
+	name: string;
+	kind: string;
+	currency: string;
+	balanceMinor: string;
+}
+export interface MonitorMovement {
+	id: string;
+	accountId: string;
+	/** 'in' or 'out' */
+	direction: 'in' | 'out';
+	amountMinor: string;
+	currency: string;
+	occurredAt: string;
+	note: string;
+}
+export interface MonitorTreasury {
+	accounts: MonitorAccount[];
+	movements: MonitorMovement[];
 }
 export interface MonitorSale {
 	orderId: string;
@@ -31,6 +64,10 @@ export interface MonitorSale {
 	customer?: string;
 	paymentMethod?: string;
 	lines?: MonitorLine[];
+	/** Optional: which counter (till) rang it up and who was on it. */
+	terminalId?: string;
+	terminalName?: string;
+	cashier?: string;
 }
 export interface MonitorStockItem {
 	sku: string;
@@ -64,6 +101,9 @@ export interface MonitorCatalogItem {
 	unit: string;
 	lowAt: string;
 	updatedAt: string;
+	/** Optional: the product this SKU is a variant of, and the variant's label. */
+	product?: string;
+	variant?: string;
 }
 export interface MonitorSnapshot {
 	status: MonitorStatus;
@@ -71,6 +111,9 @@ export interface MonitorSnapshot {
 	recentSales: MonitorSale[];
 	catalog: MonitorCatalogItem[];
 	recentNotifications: MonitorNotification[];
+	/** Optional streams: empty when the shop's POS does not report them. */
+	expenses: MonitorExpense[];
+	treasury: MonitorTreasury | null;
 	totalsMinor: Record<string, string>;
 	lastSeenAt: string | null;
 	asOf: string | null;
@@ -98,6 +141,12 @@ export function parseSnapshot(body: unknown): MonitorSnapshot | null {
 		if (status) sale.status = status;
 		if (customer) sale.customer = customer;
 		if (paymentMethod) sale.paymentMethod = paymentMethod;
+		const terminalId = str(raw.terminal_id);
+		const terminalName = str(raw.terminal_name);
+		const cashier = str(raw.cashier);
+		if (terminalId) sale.terminalId = terminalId;
+		if (terminalName) sale.terminalName = terminalName;
+		if (cashier) sale.cashier = cashier;
 		if (Array.isArray(raw.lines)) {
 			const lines = raw.lines.flatMap<MonitorLine>((line) => {
 				if (!isRecord(line)) return [];
@@ -106,7 +155,12 @@ export function parseSnapshot(body: unknown): MonitorSnapshot | null {
 				const quantity = typeof line.quantity === 'number' && Number.isInteger(line.quantity) ? line.quantity : null;
 				const unitPriceMinor = str(line.unit_price_minor);
 				if (!sku || quantity === null || unitPriceMinor === null || !/^-?\d+$/.test(unitPriceMinor)) return [];
-				return [{ sku, name, quantity, unitPriceMinor }];
+				const out: MonitorLine = { sku, name, quantity, unitPriceMinor };
+				const variant = str(line.variant);
+				const product = str(line.product);
+				if (variant) out.variant = variant;
+				if (product) out.product = product;
+				return [out];
 			});
 			if (lines.length) sale.lines = lines;
 		}
@@ -150,6 +204,10 @@ export function parseSnapshot(body: unknown): MonitorSnapshot | null {
 			lowAt: str(raw.low_at) ?? '5',
 			updatedAt: str(raw.updated_at) ?? ''
 		};
+		const product = str(raw.product);
+		const variant = str(raw.variant);
+		if (product) item.product = product;
+		if (variant) item.variant = variant;
 		return [item];
 	});
 
@@ -176,7 +234,36 @@ export function parseSnapshot(body: unknown): MonitorSnapshot | null {
 			expiresAt: str(raw.expires_at)
 		}];
 	});
-	return { status, stock, recentSales, catalog, recentNotifications, totalsMinor, lastSeenAt: str(body.last_seen_at), asOf: str(body.as_of) };
+	const isMinor = (v: unknown): v is string => typeof v === 'string' && /^-?\d+$/.test(v);
+	const expenses = (Array.isArray(body.expenses) ? body.expenses : []).flatMap<MonitorExpense>((raw) => {
+		if (!isRecord(raw)) return [];
+		const id = str(raw.id);
+		const paidAt = str(raw.paid_at);
+		const currency = str(raw.currency);
+		if (!id || !paidAt || !currency || !isMinor(raw.amount_minor) || Number.isNaN(Date.parse(paidAt))) return [];
+		return [{ id, category: str(raw.category) || 'Other', amountMinor: raw.amount_minor, currency, paidAt, note: str(raw.note) ?? '', method: str(raw.method) ?? '' }];
+	});
+	let treasury: MonitorTreasury | null = null;
+	if (isRecord(body.treasury)) {
+		const accounts = (Array.isArray(body.treasury.accounts) ? body.treasury.accounts : []).flatMap<MonitorAccount>((raw) => {
+			if (!isRecord(raw)) return [];
+			const id = str(raw.id);
+			const currency = str(raw.currency);
+			if (!id || !currency || !isMinor(raw.balance_minor)) return [];
+			return [{ id, name: str(raw.name) || id, kind: str(raw.kind) ?? '', currency, balanceMinor: raw.balance_minor }];
+		});
+		const movements = (Array.isArray(body.treasury.movements) ? body.treasury.movements : []).flatMap<MonitorMovement>((raw) => {
+			if (!isRecord(raw)) return [];
+			const id = str(raw.id);
+			const at = str(raw.occurred_at);
+			const currency = str(raw.currency);
+			if (!id || !at || !currency || !isMinor(raw.amount_minor) || Number.isNaN(Date.parse(at))) return [];
+			if (raw.direction !== 'in' && raw.direction !== 'out') return [];
+			return [{ id, accountId: str(raw.account_id) ?? '', direction: raw.direction, amountMinor: raw.amount_minor, currency, occurredAt: at, note: str(raw.note) ?? '' }];
+		});
+		treasury = { accounts, movements };
+	}
+	return { status, stock, recentSales, catalog, recentNotifications, expenses, treasury, totalsMinor, lastSeenAt: str(body.last_seen_at), asOf: str(body.as_of) };
 }
 
 const scopeOf = (s: MonitorScope): MonitorScope => ({ tenant: s.tenant, shop: s.shop, stream: s.stream });
