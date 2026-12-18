@@ -2,7 +2,7 @@
 # Starts IAM, Platform, Sync, the edge and the portal, in that order.
 set -uo pipefail
 
-ROOT="${POS_ROOT:-/data/POS}"
+ROOT="${POS_ROOT:-/data/projects/pos}"
 PORTAL="$ROOT/server/portal"
 RUN="$PORTAL/.dev-stack"
 EDGE_PORT="${EDGE_PORT:-8090}" # 8080 belongs to the storefront container

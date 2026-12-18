@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Local settings for platformd. Secrets stay in platform/.env and .secrets/.
 set -euo pipefail
-ROOT="${POS_ROOT:-/data/POS}"
+ROOT="${POS_ROOT:-/data/projects/pos}"
 cd "$ROOT/server/platform"
 
 docker compose up -d --wait postgres

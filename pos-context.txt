@@ -330,7 +330,7 @@ go 1.26.10
 require (
 	github.com/coder/websocket v1.8.15
 	github.com/jackc/pgx/v5 v5.13.0
-	github.com/wajahatkanju/posfoundation v0.0.0
+	github.com/wajahatkanju/foundation v0.0.0
 )
 
 require (
@@ -341,7 +341,7 @@ require (
 	golang.org/x/text v0.41.0 // indirect
 )
 
-replace github.com/wajahatkanju/posfoundation => ../../local/posfoundation
+replace github.com/wajahatkanju/foundation => ../../shared/foundation
 
 ===== INTERNAL IMPORT GRAPH =====
 github.com/wajahatkanju/messaging/application/api -> github.com/wajahatkanju/messaging/application/personal github.com/wajahatkanju/messaging/application/port github.com/wajahatkanju/messaging/domain/aggregate github.com/wajahatkanju/messaging/domain/valueobject
