@@ -5,7 +5,7 @@ FILE: PORTAL_DOCS.md   (40996 bytes)
 # The Unified Portal: Developer Handbook
 
 Updated: 2026-12-10
-Workspace: `/data/POS`
+Workspace: `/data/projects/pos`
 Production target: `portal.wajahatkanju.com`
 
 ---
@@ -155,10 +155,10 @@ Owner signs in (IAM)
 
 | Repo                      | Path                        | Remote                                     | Branch | Commit (Claimed) |
 | ------------------------- | --------------------------- | ------------------------------------------ | ------ | ---------------- |
-| Sync (Go, Postgres)       | `/data/POS/server/sync`     | `git@github.com:WajahatKanju/sync.git`     | main   | 75486d0          |
-| Platform (Go)             | `/data/POS/server/platform` | `git@github.com:WajahatKanju/platform.git` | dev    | c78249a          |
-| Portal (SvelteKit 5)      | `/data/POS/server/portal`   | `git@github.com:WajahatKanju/Portal.git`   | main   | 661667a          |
-| Desktop POS (C++/Qt, QML) | `/data/POS/desktop`         | none                                       | dev    | 87da165          |
+| Sync (Go, Postgres)       | `/data/projects/pos/server/sync`     | `git@github.com:WajahatKanju/sync.git`     | main   | 75486d0          |
+| Platform (Go)             | `/data/projects/pos/server/platform` | `git@github.com:WajahatKanju/platform.git` | dev    | c78249a          |
+| Portal (SvelteKit 5)      | `/data/projects/pos/server/portal`   | `git@github.com:WajahatKanju/Portal.git`   | main   | 661667a          |
+| Desktop POS (C++/Qt, QML) | `/data/projects/pos/desktop`         | none                                       | dev    | 87da165          |
 
 The desktop repository has no remote. Back it up before large changes.
 
@@ -187,7 +187,7 @@ src/routes/
 ### Portal with mocks (best for UI work)
 
 ```bash
-cd /data/POS/server/portal
+cd /data/projects/pos/server/portal
 npm install
 npm run dev
 ```
@@ -210,7 +210,7 @@ Live data needs an MFA session when access is refused for a password-only one, s
 ### Full stack
 
 ```bash
-cd /data/POS/server/portal
+cd /data/projects/pos/server/portal
 npm run dev:stack
 ```
 
@@ -228,7 +228,7 @@ The monitor WebSocket uses the page's own origin, so test live data through the 
 ### Desktop POS
 
 ```bash
-cd /data/POS/desktop/build
+cd /data/projects/pos/desktop/build
 gmake -j$(nproc) pos_app
 ```
 
@@ -609,12 +609,12 @@ Take tasks in order. Write a failing test before each fix.
 **Investigate**
 
 ```bash
-cd /data/POS/server/sync
+cd /data/projects/pos/server/sync
 cat application/shopfeed/feed.go
 cat infrastructure/transport/https/server.go
 grep -rl 'func (s \*Server) handlePush' . | xargs cat
 grep -rnE '\.Ingest\(|handleShopIngest' --include='*.go' . | grep -v _test
-grep -rnE 'durable-ingest|wsprotocol\.Ingest' /data/POS --include='*.go' --include='*.cpp' --include='*.h'
+grep -rnE 'durable-ingest|wsprotocol\.Ingest' /data/projects/pos --include='*.go' --include='*.cpp' --include='*.h'
 ```
 
 **Decide**
@@ -694,9 +694,9 @@ In `flush()`, **before**:
 ### Task 4: Remove the false "linked" path (D3, D6)
 
 ```bash
-grep -rn 'portalLink\.' /data/POS/desktop/src/presentation/qml
-grep -rn '/dashboard' /data/POS/server/portal/src
-grep -rn 'MonitorPanel' /data/POS/server/portal/src
+grep -rn 'portalLink\.' /data/projects/pos/desktop/src/presentation/qml
+grep -rn '/dashboard' /data/projects/pos/server/portal/src
+grep -rn 'MonitorPanel' /data/projects/pos/server/portal/src
 ```
 
 - Make claim codes the only way to link.
@@ -761,16 +761,16 @@ See sections 14 and 15.
 ### Automated
 
 ```bash
-cd /data/POS/server/portal
+cd /data/projects/pos/server/portal
 npm run check
 npm run test
 npm run build
 npx playwright test --headed
 
-cd /data/POS/server/sync
+cd /data/projects/pos/server/sync
 go test ./...
 
-cd /data/POS/desktop/build
+cd /data/projects/pos/desktop/build
 gmake -j$(nproc) pos_app
 ```
 
@@ -783,7 +783,7 @@ Note: `vitest.config.ts` aliases `ws` to `node_modules/ws/wrapper.mjs`. `svelteT
 ### Smoke checks
 
 ```bash
-cd /data/POS/server/portal
+cd /data/projects/pos/server/portal
 bash scripts/auth-smoke.sh
 curl http://212.85.25.112:8081/healthz
 ```
@@ -807,7 +807,7 @@ curl http://212.85.25.112:8081/healthz
 ### Local
 
 ```bash
-cd /data/POS/server/portal
+cd /data/projects/pos/server/portal
 npm run dev          # mock Sync + mock IAM/Platform, portal on :5173
 npm run dev:stack    # real IAM/Platform/Sync + Caddy edge, portal on :8090
 ```
@@ -818,7 +818,7 @@ Mock owner: phone `+923001234567`, password `correct-horse` (no TOTP).
 ### Production (`portal.wajahatkanju.com`) — blocked on server access
 
 ```bash
-cd /data/POS/server/portal
+cd /data/projects/pos/server/portal
 PUBLIC_SYNC_URL=https://sync.wajahatkanju.com docker compose up -d --build
 ```
 
