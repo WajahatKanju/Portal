@@ -35,8 +35,9 @@
 	<div class="actions enter fx" style="--i: 2" use:parallax={{ speed: 0.07, page: true }}>
 		<a class="btn primary pill" href={appPath('/register')}>Create your account</a>
 		<a class="btn pill" href={appPath('/login')}>Sign in</a>
+		<a class="btn pill" href={appPath('/download')}>Download for Windows · Free</a>
 	</div>
-	<p class="note enter fx" style="--i: 3" use:parallax={{ speed: 0.08, page: true }}>Runs on Windows, Mac and Android, and keeps working even without internet.</p>
+	<p class="note enter fx" style="--i: 3" use:parallax={{ speed: 0.08, page: true }}>The PC version is completely free to download. Keeps working even without internet.</p>
 
 	<div class="device enter fx" style="--i: 4" use:parallax={{ speed: 0.09, page: true }}>
 		<div class="screen">
