@@ -299,6 +299,7 @@
 		<div class="actions">
 			<a class="btn primary pill" href={appPath('/register')}>Create your account</a>
 			<a class="btn pill" href={appPath('/login')}>Sign in</a>
+			<a class="btn pill" href={appPath('/download')}>Download for Windows</a>
 		</div>
 		<p class="note">
 			Want an online storefront as well? That’s optional, and you can add it any time later.

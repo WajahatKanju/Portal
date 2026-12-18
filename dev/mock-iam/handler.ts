@@ -13,6 +13,7 @@
  *
  * Lives outside src/ so it can never end up in the portal bundle.
  */
+import { BRANCHES, branchFor, buildCatalog, buildHistory, buildShelf, type HistoryExpense, type HistoryTreasury } from './history';
 import { randomBytes, randomInt, randomUUID } from 'node:crypto'; // step3
 import { normalizeHost, previewSlug, validateDraft } from '../../src/lib/shop/domain'; // step1
 import { createOwnerMessaging } from './owner-messaging';
@@ -45,6 +46,8 @@ interface OrderLineRecord {
 	name: string;
 	quantity: number;
 	unit_price_minor: string;
+	product?: string;
+	variant?: string;
 }
 interface OrderRecord {
 	order_id: string;
@@ -76,6 +79,8 @@ interface CatalogRecord {
 	unit: string;
 	low_at: string;
 	updated_at: string;
+	product?: string;
+	variant?: string;
 }
 interface StaffRecord {
 	id: string;
@@ -125,10 +130,19 @@ function sessionIdFrom(cookie: string | undefined): string | null {
 	return null;
 }
 
-export function createMockEdge(options: { now?: () => number } = {}) {
+export function createMockEdge(options: { now?: () => number; /** Three weeks of sales, expenses and treasury per shop. Off in tests, on for `dev:mock-iam`. */ history?: boolean } = {}) {
 	const now = options.now ?? Date.now; // step3: tests move this clock to expire claim codes
-	const sessions = new Map<string, { tenantId: string; assurance: string }>();
+	const sessions = new Map<string, { tenantId: string; assurance: string; expiresAt: number }>();
 	const failures = new Map<string, number>();
+	/** A session past its lifetime is gone, exactly as IAM treats it. */
+	const liveSession = (id: string) => {
+		const found = sessions.get(id);
+		if (found && found.expiresAt <= now()) {
+			sessions.delete(id);
+			return undefined;
+		}
+		return found;
+	};
 	// step1: shops added through POST /v1/shops (per tenant), the addresses they took, and the
 	// answers already given for an Idempotency-Key, so a retry returns the same shop.
 	const shopsByTenant = new Map<string, Array<{ id: string; name: string; status: string; main: boolean }>>();
@@ -149,6 +163,8 @@ export function createMockEdge(options: { now?: () => number } = {}) {
 	const stockBook = new Map<string, StockRecord[]>();
 	const catalogBook = new Map<string, CatalogRecord[]>();
 	const staffBook = new Map<string, StaffRecord[]>();
+	const expenseBook = new Map<string, HistoryExpense[]>();
+	const treasuryBook = new Map<string, HistoryTreasury>();
 	const installationsByShop = new Map<string, InstallationRecord[]>();
 	let revision = 0; // bumped whenever a snapshot-visible value changes
 	const ownerMessaging = createOwnerMessaging(tenantOfShop);
@@ -169,9 +185,12 @@ export function createMockEdge(options: { now?: () => number } = {}) {
 		stockBook.clear();
 		catalogBook.clear();
 		staffBook.clear();
+		expenseBook.clear();
+		treasuryBook.clear();
 		installationsByShop.clear();
 		revision = 0;
 		ownerMessaging.reset();
+		seedBranches();
 	}
 
 	function signIn(req: MockRequest): MockResponse {
@@ -209,16 +228,22 @@ export function createMockEdge(options: { now?: () => number } = {}) {
 		failures.delete(phone);
 		const id = randomUUID();
 		const assurance = needsTotp ? 'mfa' : 'password';
-		sessions.set(id, { tenantId: owner.tenantId, assurance });
+		// Ticking "keep me signed in" lasts 24 hours and survives closing the browser; otherwise 8 hours, this tab session.
+		const remember = input.remember === true;
+		const lifetimeMs = (remember ? 24 : 8) * 3600_000;
+		const expiresAt = now() + lifetimeMs;
+		sessions.set(id, { tenantId: owner.tenantId, assurance, expiresAt });
 		return {
 			status: 200,
 			json: {
 				access_token: `mock-${id}`,
-				expires_at: new Date(Date.now() + 8 * 3600_000).toISOString(),
+				expires_at: new Date(expiresAt).toISOString(),
 				step_up_required: false,
 				assurance
 			},
-			headers: { 'Set-Cookie': `${COOKIE_NAME}=${id}; Path=/; HttpOnly; SameSite=Strict` }
+			headers: {
+				'Set-Cookie': `${COOKIE_NAME}=${id}; Path=/; HttpOnly; SameSite=Strict${remember ? `; Max-Age=${lifetimeMs / 1000}` : ''}`
+			}
 		};
 	}
 
@@ -264,6 +289,21 @@ export function createMockEdge(options: { now?: () => number } = {}) {
 		if (replayKey) replays.set(replayKey, response);
 		return response;
 	}
+
+	/** With history on, the second owner is a supermarket chain; its main shop is the first branch. */
+	const chainOwner = (owner: Owner) => Boolean(options.history) && owner.totp;
+	const businessName = (owner: Owner) => (chainOwner(owner) ? 'Al-Noor Supermarkets' : owner.storeName);
+	const mainShopName = (owner: Owner) => (chainOwner(owner) ? BRANCHES['1'].name : owner.storeName);
+
+	/** The chain's other branches exist from the start, like a real multi-branch business. */
+	function seedBranches() {
+		if (!options.history) return;
+		for (const o of OWNERS.filter(chainOwner)) {
+			const prefix = o.tenantId.slice(0, 2);
+			shopsByTenant.set(o.tenantId, ['2', '3', '4'].map((n) => ({ id: `${prefix}000000-0000-4000-8000-00000000000${n}`, name: BRANCHES[n].name, status: 'active', main: false })));
+		}
+	}
+	seedBranches();
 
 	const mainShopOf = (owner: Owner) => `${owner.tenantId.slice(0, 2)}000000-0000-4000-8000-000000000001`;
 
@@ -319,14 +359,14 @@ export function createMockEdge(options: { now?: () => number } = {}) {
 
 	// step5: TOTP confirm — accepts only TOTP_CODE, upgrades the session to MFA
 	function totpConfirm(sessionId: string, code: string): MockResponse {
-		const session = sessions.get(sessionId);
+		const session = liveSession(sessionId);
 		if (!session) return iamError(401, 'invalid_credentials');
 		if (!/^\d{6}$/.test(code)) return iamError(400, 'invalid_request');
 		if (!totpSecrets.has(session.tenantId)) return iamError(400, 'invalid_request');
 		if (code !== TOTP_CODE) return iamError(401, 'invalid_credentials');
 		totpEnabled.set(session.tenantId, true);
 		const id = randomUUID();
-		sessions.set(id, { tenantId: session.tenantId, assurance: 'mfa' });
+		sessions.set(id, { tenantId: session.tenantId, assurance: 'mfa', expiresAt: session.expiresAt });
 		sessions.delete(sessionId);
 		return {
 			status: 200,
@@ -498,7 +538,7 @@ export function createMockEdge(options: { now?: () => number } = {}) {
 	// step4: what Sync's /v1/sync/monitor/scope answers. Sync forwards the cookie to Platform's
 	// monitor-access: it needs MFA and a shop of the session's own tenant. Anything else is a 403.
 	function monitorScope(cookie: string | undefined, shopId: string) {
-		const session = sessions.get(sessionIdFrom(cookie) ?? '');
+		const session = liveSession(sessionIdFrom(cookie) ?? '');
 		if (!session || session.assurance !== 'mfa') return null;
 		if (tenantOfShop(shopId) !== session.tenantId) return null;
 		return { tenant: session.tenantId, shop: shopId, stream: 'monitor' };
@@ -510,7 +550,7 @@ export function createMockEdge(options: { now?: () => number } = {}) {
 
 	const shopNameOf = (shopId: string): string => {
 		for (const owner of OWNERS) {
-			if (mainShopOf(owner) === shopId) return owner.storeName;
+			if (mainShopOf(owner) === shopId) return mainShopName(owner);
 			const created = shopsByTenant.get(owner.tenantId)?.find((shop) => shop.id === shopId);
 			if (created) return created.name;
 		}
@@ -596,6 +636,17 @@ export function createMockEdge(options: { now?: () => number } = {}) {
 			{ id: 'powder', name: 'Washing Powder 1 kg', sku: 'powder', price_minor: '48000', cost_minor: '40500', category: 'Household', picture: '🧺', unit: 'pack', low_at: '6', updated_at: at(51) },
 			{ id: 'shirt', name: 'Cotton T-Shirt', sku: 'shirt', price_minor: '950000', cost_minor: '620000', category: 'Clothing', picture: '👕', unit: 'piece', low_at: '3', updated_at: at(74) }
 		]);
+		if (options.history) {
+			// A chain: every branch gets its own sales, shelves, expenses and counters, not the small fixed demo.
+			const branch = branchFor(shopId);
+			const history = buildHistory(shopId, now());
+			orderBook.set(shopId, history.orders);
+			expenseBook.set(shopId, history.expenses);
+			treasuryBook.set(shopId, history.treasury);
+			catalogBook.set(shopId, buildCatalog(now()));
+			stockBook.set(shopId, buildShelf(shopId, now()));
+			installationsByShop.set(shopId, branch.counters.map((c) => ({ installation_id: `${shopId.slice(-1)}-${c.id}`, status: 'active' })));
+		}
 		installationsByShop.set(shopId, installationsByShop.get(shopId) ?? []);
 		revision += 1;
 	}
@@ -615,7 +666,7 @@ export function createMockEdge(options: { now?: () => number } = {}) {
 
 function wireSales(shopId: string): unknown[] {
 	ensureDemo(shopId);
-	return (orderBook.get(shopId) ?? []).slice(0, 50);
+	return (orderBook.get(shopId) ?? []).slice(0, options.history ? 600 : 50);
 }
 
 function wireCatalog(shopId: string): unknown[] {
@@ -630,7 +681,9 @@ function wireCatalog(shopId: string): unknown[] {
 		picture: row.picture,
 		unit: row.unit,
 		low_at: row.low_at,
-		updated_at: row.updated_at
+		updated_at: row.updated_at,
+		...(row.product ? { product: row.product } : {}),
+		...(row.variant ? { variant: row.variant } : {})
 	}));
 }
 
@@ -658,6 +711,7 @@ function snapshotFor(shopId: string) {
 				stock: wireStock(shopId),
 				recent_sales: wireSales(shopId),
 				catalog: wireCatalog(shopId),
+				...(options.history ? { expenses: expenseBook.get(shopId) ?? [], treasury: treasuryBook.get(shopId) } : {}),
 				sales_totals_minor: totals,
 				last_seen_at: new Date(now()).toISOString(),
 				...(list[0] ? { as_of: list[0].occurred_at } : {}),
@@ -747,6 +801,32 @@ function snapshotFor(shopId: string) {
 		return null;
 	}
 
+	/** GET /v1/shops/{id}/catalog: what Platform keeps of the till's product list (catalog joined to its shelf). */
+	function catalogFeed(shopId: string) {
+		ensureDemo(shopId);
+		const shelf = new Map((stockBook.get(shopId) ?? []).map((row) => [row.sku, row]));
+		const items = (catalogBook.get(shopId) ?? []).map((row) => {
+			const stock = shelf.get(row.sku);
+			const available = Number(stock?.available ?? 0);
+			const warnAt = Number(row.low_at ?? 0);
+			const low = available <= warnAt;
+			return {
+				product_id: row.product ?? row.id,
+				name: row.name,
+				...(row.category ? { category: row.category } : {}),
+				sku: row.sku,
+				...(stock?.location ? { location: stock.location } : {}),
+				...(row.variant ? { variant: row.variant } : {}),
+				cost_minor: Number(row.cost_minor),
+				price_minor: Number(row.price_minor),
+				on_hand: Number(stock?.on_hand ?? 0),
+				available,
+				...(low ? { low: true, reorder_at: warnAt } : {})
+			};
+		});
+		return { items, reported_at: new Date(now()).toISOString(), installation_id: `mock-${shopId.slice(-1)}` };
+	}
+
 	function staffList(shopId: string): MockResponse {
 		ensureDemo(shopId);
 		return { status: 200, json: { staff: staffBook.get(shopId) ?? [] } };
@@ -819,7 +899,7 @@ function snapshotFor(shopId: string) {
 
 	function handle(req: MockRequest): MockResponse {
 		const method = req.method.toUpperCase();
-		const session = sessions.get(sessionIdFrom(req.cookie) ?? '');
+		const session = liveSession(sessionIdFrom(req.cookie) ?? '');
 
 		if (method === 'POST' && req.path === '/__mock/reset') {
 			reset();
@@ -833,6 +913,8 @@ function snapshotFor(shopId: string) {
 			if (!owner) return platformError(404, 'not_found', 'not found');
 			return { status: 200, json: { tenant_id: owner.tenantId, phone } };
 		}
+
+		if (method === 'GET' && req.path === '/__mock/id') return { status: 200, json: { mock: 'iam' } };
 
 		if (method === 'POST' && req.path === '/v1/sign-in') return signIn(req);
 
@@ -1040,6 +1122,13 @@ function snapshotFor(shopId: string) {
 			return { status: 200, json: { ok: true, data: scope } };
 		}
 
+		const catalogMatch = /^\/v1\/shops\/([^/]+)\/catalog$/.exec(req.path);
+		if (method === 'GET' && catalogMatch) {
+			const denied = shopAccess(session, catalogMatch[1]);
+			if (denied) return denied;
+			return { status: 200, json: catalogFeed(catalogMatch[1]) };
+		}
+
 		const messaging = ownerMessaging.handle(req, session?.tenantId);
 		if (messaging) return messaging;
 
@@ -1056,10 +1145,10 @@ function snapshotFor(shopId: string) {
 				status: 200,
 				json: {
 					tenant_id: owner.tenantId,
-					display_name: owner.storeName,
+					display_name: businessName(owner),
 					status: 'active',
 					main_shop_id: mainShop,
-					shops: [{ id: mainShop, name: owner.storeName, status: 'active', main: true }, ...(shopsByTenant.get(owner.tenantId) ?? [])]
+					shops: [{ id: mainShop, name: mainShopName(owner), status: 'active', main: true }, ...(shopsByTenant.get(owner.tenantId) ?? [])]
 				}
 			};
 		}

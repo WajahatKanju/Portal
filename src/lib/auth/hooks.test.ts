@@ -36,13 +36,51 @@ describe('readOwner', () => {
 		expect(await readOwner('x=1', 'http://edge', fetchFn as unknown as typeof fetch)).toBeNull();
 	});
 
-	it('treats an unreachable IAM as signed out instead of crashing the request', async () => {
+	it('does not crash the request when IAM is unreachable, and gives no owner', async () => {
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 		const fetchFn = vi.fn(async () => {
 			throw new TypeError('connection refused');
 		});
 		expect(await readOwner('x=1', 'http://edge', fetchFn as unknown as typeof fetch)).toBeNull();
 		expect(warn).toHaveBeenCalled();
+		warn.mockRestore();
+	});
+});
+
+describe('a slow or broken IAM', () => {
+	it('is not a sign-out: the owner is told to wait, not sent to the login page', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const down = vi.fn(async () => json(503)) as unknown as typeof fetch;
+		const e = { request: new Request('http://portal.test/shops', { headers: { cookie: 'a=1-never-seen' } }), locals: { owner: null } as App.Locals };
+		await attachOwner(e, 'http://edge', down);
+		expect(e.locals.authUnavailable).toBe(true);
+		const res = guardRequest({ url: new URL('http://portal.test/shops'), locals: e.locals });
+		expect(res?.status).toBe(503);
+		expect(res?.headers.get('location')).toBeNull();
+		// A public page is still served.
+		expect(guardRequest({ url: new URL('http://portal.test/'), locals: e.locals })).toBeNull();
+		warn.mockRestore();
+	});
+
+	it('remembers who a cookie belongs to for a moment, and rides out a short outage', async () => {
+		const { readOwnerState, forgetOwners } = await import('./hooks');
+		forgetOwners();
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		let t = 1_000_000;
+		const ok = vi.fn(async () => json(200, { tenant_id: 't-1', assurance: 'mfa' }));
+		expect(await readOwnerState('c=rides', 'http://edge', ok as unknown as typeof fetch, () => t)).toMatchObject({ state: 'signed_in' });
+		t += 5_000;
+		expect(await readOwnerState('c=rides', 'http://edge', ok as unknown as typeof fetch, () => t)).toMatchObject({ state: 'signed_in' });
+		expect(ok).toHaveBeenCalledTimes(1);
+		const down = vi.fn(async () => json(503)) as unknown as typeof fetch;
+		t += 60_000;
+		expect(await readOwnerState('c=rides', 'http://edge', down, () => t)).toMatchObject({ state: 'signed_in' });
+		t += 11 * 60_000;
+		expect(await readOwnerState('c=rides', 'http://edge', down, () => t)).toEqual({ state: 'unavailable' });
+		// IAM saying "not signed in" is final and forgets them.
+		const gone = vi.fn(async () => json(401)) as unknown as typeof fetch;
+		expect(await readOwnerState('c=rides', 'http://edge', gone, () => t)).toEqual({ state: 'signed_out' });
+		forgetOwners();
 		warn.mockRestore();
 	});
 });

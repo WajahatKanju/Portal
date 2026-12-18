@@ -68,6 +68,8 @@ describe('parseSnapshot', () => {
 			recentSales: [{ orderId: 'o1', currency: 'PKR', totalMinor: '550', occurredAt: '2026-12-10T10:00:00Z' }],
 			catalog: [],
 			recentNotifications: [],
+			expenses: [],
+			treasury: null,
 			totalsMinor: { PKR: '550' },
 			lastSeenAt: '2026-12-10T10:00:01Z',
 			asOf: '2026-12-10T10:00:00Z'
@@ -78,8 +80,31 @@ describe('parseSnapshot', () => {
 	});
 	it('treats missing arrays as empty and an unknown status as last-synced', () => {
 		expect(parseSnapshot({ status: 'weird' })).toEqual({
-			status: 'last-synced', stock: [], recentSales: [], catalog: [], recentNotifications: [], totalsMinor: {}, lastSeenAt: null, asOf: null
+			status: 'last-synced', stock: [], recentSales: [], catalog: [], recentNotifications: [], expenses: [], treasury: null, totalsMinor: {}, lastSeenAt: null, asOf: null
 		});
+	});
+	it('reads the optional variant, expense and treasury streams and drops bad rows', () => {
+		const out = parseSnapshot({
+			recent_sales: [{ order_id: 'o', currency: 'PKR', total_minor: '9', lines: [{ sku: 'tee-m', name: 'Tee M', quantity: 1, unit_price_minor: '9', product: 'Tee', variant: 'M' }] }],
+			catalog: [{ id: 'tee-m', name: 'Tee M', sku: 'tee-m', product: 'Tee', variant: 'M' }],
+			expenses: [
+				{ id: 'e1', category: 'Rent', amount_minor: '500', currency: 'PKR', paid_at: '2026-12-01T09:00:00Z' },
+				{ id: 'bad-amount', amount_minor: '1.5', currency: 'PKR', paid_at: '2026-12-01T09:00:00Z' },
+				{ id: 'bad-date', amount_minor: '1', currency: 'PKR', paid_at: 'soon' }
+			],
+			treasury: {
+				accounts: [{ id: 'cash', name: 'Cash', kind: 'cash', currency: 'PKR', balance_minor: '70' }, { id: 'x', currency: 'PKR', balance_minor: 'n/a' }],
+				movements: [
+					{ id: 'm1', account_id: 'cash', direction: 'in', amount_minor: '5', currency: 'PKR', occurred_at: '2026-12-01T09:00:00Z' },
+					{ id: 'm2', account_id: 'cash', direction: 'sideways', amount_minor: '5', currency: 'PKR', occurred_at: '2026-12-01T09:00:00Z' }
+				]
+			}
+		});
+		expect(out?.recentSales[0].lines?.[0]).toMatchObject({ product: 'Tee', variant: 'M' });
+		expect(out?.catalog[0]).toMatchObject({ product: 'Tee', variant: 'M' });
+		expect(out?.expenses.map((e) => e.id)).toEqual(['e1']);
+		expect(out?.treasury?.accounts.map((a) => a.id)).toEqual(['cash']);
+		expect(out?.treasury?.movements.map((m) => m.id)).toEqual(['m1']);
 	});
 	it('drops malformed rows instead of guessing', () => {
 		const out = parseSnapshot({
@@ -115,7 +140,7 @@ describe('parseSnapshot', () => {
 	});
 	it('treats missing arrays as empty', () => {
 		expect(parseSnapshot({ status: 'weird' })).toEqual({
-			status: 'last-synced', stock: [], recentSales: [], catalog: [], recentNotifications: [], totalsMinor: {}, lastSeenAt: null, asOf: null
+			status: 'last-synced', stock: [], recentSales: [], catalog: [], recentNotifications: [], expenses: [], treasury: null, totalsMinor: {}, lastSeenAt: null, asOf: null
 		});
 	});
 });

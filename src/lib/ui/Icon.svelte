@@ -5,6 +5,8 @@
 
 	const paths: Record<IconName, string> = {
 		shop: 'M4 10v10h16V10M3 10l2-6h14l2 6a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0Zm7 10v-5h4v5',
+		chart: 'M4 20V10m6 10V4m6 16v-7m4 7H3',
+		more: 'M5 12h.01M12 12h.01M19 12h.01',
 		box: 'M12 3 4 7v10l8 4 8-4V7l-8-4ZM4 7l8 4 8-4M12 11v10',
 		chat: 'M4 5h16v11H9l-5 4V5Zm4 4h8m-8 3h5',
 		plus: 'M12 5v14M5 12h14',

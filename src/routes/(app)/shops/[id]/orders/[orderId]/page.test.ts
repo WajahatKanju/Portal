@@ -46,9 +46,16 @@ describe('order detail page', () => {
 		expect(screen.getByRole('alert').textContent).toContain('Sign in again.');
 	});
 
+	it('names the sale by what was sold and shows the receipt, counter and cashier', () => {
+		render(Page, { props: { data: { ...base, order: { ...order, terminalName: 'Express lane', cashier: 'Sana Iqbal' } } } });
+		expect(screen.getByText('#1001')).toBeTruthy();
+		expect(screen.getByText('Express lane')).toBeTruthy();
+		expect(screen.getByText('Sana Iqbal')).toBeTruthy();
+	});
+
 	it('shows the data freshness label', () => {
 		render(Page, { props: { data: { ...base, order } } });
-		const header = screen.getByRole('heading', { name: 'Order ORDER-1001' }).parentElement!;
+		const header = screen.getByRole('heading', { name: '2 × Red tee + 1 more' }).parentElement!;
 		expect(header.textContent).toContain('Data as of');
 		expect(header.textContent).toContain('POS last seen');
 		const timeElements = header.querySelectorAll('time');

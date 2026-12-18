@@ -29,6 +29,8 @@ export interface SignInInput {
 	password: string;
 	/** Six-digit authenticator code. Send it when IAM answers authenticator_required. */
 	totpCode?: string;
+	/** Keep the session for 24 hours. Sent only when ticked, and only where the IAM edge supports it. */
+	remember?: boolean;
 }
 
 export interface SignedIn {
@@ -113,12 +115,14 @@ export function createIamClient(options: IamClientOptions = {}): IamClient {
 		},
 
 		async signIn(input) {
-			const body: Record<string, string> = {
+			const body: Record<string, string | boolean> = {
 				tenant_id: input.tenantId,
 				phone: input.phone,
 				password: input.password
 			};
 			if (input.totpCode) body.totp_code = input.totpCode;
+			// IAM rejects fields it does not know, so this goes out only when the owner asked for it.
+			if (input.remember) body.remember = true;
 
 			const res = await call('/v1/sign-in', { method: 'POST', body: JSON.stringify(body) });
 			if (!res) return fail('unavailable');

@@ -9,7 +9,7 @@ import { createMockEdge, OWNERS, PASSWORD, TOTP_CODE } from './handler';
 import { attachMonitorSocket } from './monitor-socket';
 
 const port = Number(process.env.MOCK_IAM_PORT ?? 8082);
-const edge = createMockEdge();
+const edge = createMockEdge({ history: process.env.MOCK_HISTORY !== '0' });
 
 const server = createServer(async (req, res) => {
 	const chunks: Buffer[] = [];

@@ -3,18 +3,20 @@
 	import { formatMoney, lineTotalMinor, statusTone } from '../../../../../../lib/shop/format';
 	import ShopViewHeader from '../../../../../../lib/ui/ShopViewHeader.svelte';
 	import Time from '../../../../../../lib/ui/Time.svelte';
+	import { describeOrder, receiptNo } from '../../../../../../lib/reports/analytics';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
 	const back = $derived(`/shops/${data.shopId}/orders`);
+	const title = $derived(data.order ? describeOrder(data.order) : `Receipt #${receiptNo(data.orderId)}`);
 </script>
 
-<svelte:head><title>Order {data.orderId} · {data.shop?.name ?? 'Shop'} · Portal</title></svelte:head>
+<svelte:head><title>{title} · {data.shop?.name ?? 'Shop'} · Portal</title></svelte:head>
 
 <ShopViewHeader
 	shopId={data.shopId}
 	shopName={data.shop?.name ?? 'Shop'}
-	title="Order {data.orderId}"
+	{title}
 	freshness={data.freshness}
 	failure={data.failure}
 	code={data.code}
@@ -38,6 +40,9 @@
 				<dt>Status</dt>
 				<dd><span class="badge {statusTone(order.status)}"><i class="dot"></i>{order.status}</span></dd>
 			</div>
+			<div><dt>Receipt</dt><dd>#{receiptNo(order.orderId)}</dd></div>
+			{#if order.terminalName}<div><dt>Counter</dt><dd>{order.terminalName}</dd></div>{/if}
+			{#if order.cashier}<div><dt>Cashier</dt><dd>{order.cashier}</dd></div>{/if}
 			<div><dt>When</dt><dd><Time iso={order.occurredAt} /></dd></div>
 			{#if order.paymentMethod}<div><dt>Payment</dt><dd>{order.paymentMethod}</dd></div>{/if}
 			<div><dt>Total</dt><dd>{formatMoney(order.totalMinor, order.currency)}</dd></div>

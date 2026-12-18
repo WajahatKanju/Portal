@@ -1,8 +1,7 @@
 <script lang="ts">
-	import DateField from '../../../../lib/ui/DateField.svelte';
-	import { enhance } from '$app/forms';
+		import { enhance } from '$app/forms';
 	import DetailFields from '../../../../lib/inventory/DetailFields.svelte';
-	import { ago, available, freshness, freshnessLabel, level, levelText, money, prettyDay, stockOf, today, type Product, type Shop } from '../../../../lib/inventory/model';
+	import { available, level, levelText, money, stockOf, type Product, type Shop } from '../../../../lib/inventory/model';
 	import ProductPicture from '../../../../lib/inventory/ProductPicture.svelte';
 	import SampleNote from '../../../../lib/inventory/SampleNote.svelte';
 	import { appPath } from '../../../../lib/paths';
@@ -16,28 +15,23 @@
 		form = null
 	}: {
 		data: { product: Product; shops: Shop[]; sample: boolean; view: string; canEdit: boolean; money: boolean };
-		form?: { message?: string; saved?: string } | null;
+		form?: { message?: string; saved?: string; sent?: string[] } | null;
 	} = $props();
 
 	const p = $derived(data.product);
 	const state = $derived(level(p));
 	const options = $derived(p.variants ?? []);
+	const stocked = $derived(data.shops.filter((s) => stockOf(p).some((l) => l.shopId === s.id)));
 	const here = $derived(appPath(`/inventory/${p.id}`));
 	const tabs = $derived(
 		[
 			{ id: 'overview', label: 'Overview' },
 			...(data.canEdit ? [{ id: 'stock', label: 'Update stock' }] : []),
-			{ id: 'batches', label: `Batches & expiry (${p.batches?.length ?? 0})` },
-			{ id: 'history', label: 'History' },
 			...(data.canEdit ? [{ id: 'edit', label: 'Edit product' }] : [])
 		].map((t) => ({ ...t, href: `${here}?view=${t.id}` }))
 	);
 	const view = $derived(tabs.some((t) => t.id === data.view) ? data.view : 'overview');
 	const shopName = (id: string) => data.shops.find((s) => s.id === id)?.name ?? 'Your shop';
-	const optionName = (id?: string) => options.find((v) => v.id === id)?.name;
-	const batches = $derived([...(p.batches ?? [])].sort((a, b) => (a.expiresOn ?? '9999').localeCompare(b.expiresOn ?? '9999')));
-	const words = { sold: 'Sold', delivery: 'New delivery', returned: 'Returned', counted: 'Counted again', removed: 'Taken off the shelf' };
-	const sign = { sold: '−', delivery: '+', returned: '+', counted: '= ', removed: '−' };
 
 	/** How many of one option (or the whole product) a shop has, or null if it isn't sold there. */
 	function cell(shopId: string, variantId?: string): number | null {
@@ -63,7 +57,7 @@
 <Tabs items={tabs} current={`${here}?view=${view}`} label="About this product" />
 
 {#if form?.message}<p class="banner" role="alert">{form.message}</p>{/if}
-{#if form?.saved}<p class="banner success" role="status">{form.saved}</p>{/if}
+{#if form?.saved}<p class="banner success" role="status">{form.saved}{#if form.sent?.length}<br /><span class="hint">{form.sent.join(' · ')}</span>{/if}</p>{/if}
 
 {#if view === 'overview'}
 	<div class="top">
@@ -104,11 +98,9 @@
 		<form method="POST" action="?/delivery&view=stock" class="card inv-form" use:enhance={submit}>
 			<h2>New delivery arrived</h2>
 			<div class="inv-fields">
-				<label class="field">Shop <select class="input" name="shopId">{#each data.shops as s (s.id)}<option value={s.id}>{s.name}</option>{/each}</select></label>
+				<label class="field">Shop <select class="input" name="shopId">{#each stocked as s (s.id)}<option value={s.id}>{s.name}</option>{/each}</select></label>
 				{#if options.length}<label class="field">Option <select class="input" name="variantId">{#each options as v (v.id)}<option value={v.id}>{v.name}</option>{/each}</select></label>{/if}
 				<label class="field">How many arrived <input class="input" name="quantity" type="number" min="1" required /></label>
-				<label class="field">Expiry date (if it has one) <DateField name="expiresOn" min={today()} /></label>
-				<label class="field">Batch number (if it has one) <input class="input" name="batchNumber" maxlength="30" /></label>
 			</div>
 			<button class="btn primary">Add to stock</button>
 		</form>
@@ -116,7 +108,7 @@
 			<h2>Fix the count</h2>
 			<p class="muted">Counted the shelf and got a different number? Put it right here.</p>
 			<div class="inv-fields">
-				<label class="field">Shop <select class="input" name="shopId">{#each data.shops as s (s.id)}<option value={s.id}>{s.name}</option>{/each}</select></label>
+				<label class="field">Shop <select class="input" name="shopId">{#each stocked as s (s.id)}<option value={s.id}>{s.name}</option>{/each}</select></label>
 				{#if options.length}<label class="field">Option <select class="input" name="variantId">{#each options as v (v.id)}<option value={v.id}>{v.name}</option>{/each}</select></label>{/if}
 				<label class="field">How many are on the shelf <input class="input" name="count" type="number" min="0" required /></label>
 				<label class="field">Why
@@ -129,65 +121,11 @@
 			<button class="btn">Save count</button>
 		</form>
 	</div>
-{:else if view === 'batches'}
-	<section class="card">
-		<h2>Batches &amp; expiry</h2>
-		{#if batches.length === 0}
-			<p class="muted">No batches for this product. Add an expiry date or batch number with your next delivery.</p>
-		{:else}
-			<ul class="lines">
-				{#each batches as batch (batch.id)}
-					{@const dates = batch.expiresOn ? freshness(batch.expiresOn, p.warnDays) : 'good'}
-					<li>
-						<span>
-							{batch.expiresOn ? `Expires ${prettyDay(batch.expiresOn)}` : 'No expiry date'}
-							<span class="hint">{[batch.number ? `Batch ${batch.number}` : '', optionName(batch.variantId), shopName(batch.shopId), `${batch.quantity} left`].filter(Boolean).join(' · ')}</span>
-						</span>
-						<span class="row">
-							<span class="badge" class:ok={dates === 'good'} class:warn={dates === 'soon'} class:bad={dates === 'expired'}>{freshnessLabel[dates]}</span>
-							{#if data.canEdit}
-								<form method="POST" action="?/discard&view=batches" use:enhance={submit} onsubmit={(e) => { if (!confirm(`Take these ${batch.quantity} off your shelves?`)) e.preventDefault(); }}>
-									<input type="hidden" name="batchId" value={batch.id} />
-									<button class="btn small danger">Remove</button>
-								</form>
-							{/if}
-						</span>
-					</li>
-				{/each}
-			</ul>
-		{/if}
-	</section>
-{:else if view === 'history'}
-	<section class="card">
-		<h2>History</h2>
-		{#if p.activity?.length}
-			<ul class="lines">
-				{#each p.activity as a, i (i)}
-					<li>
-						<span>{words[a.kind]}<span class="hint">{[optionName(a.variantId), shopName(a.shopId), a.note, ago(a.at)].filter(Boolean).join(' · ')}</span></span>
-						<b>{sign[a.kind]}{a.quantity}</b>
-					</li>
-				{/each}
-			</ul>
-		{:else}
-			<p class="muted">Nothing yet.</p>
-		{/if}
-	</section>
 {:else}
 	<form method="POST" action="?/details&view=edit" class="card inv-form" use:enhance={submit}>
 		<h2>Edit product</h2>
 		{#key p.id}<DetailFields product={p} money={data.money} />{/key}
 		<button class="btn primary">Save changes</button>
-	</form>
-	<form method="POST" action="?/option&view=edit" class="card inv-form" use:enhance={submit}>
-		<h2>Options like size or colour</h2>
-		{#if options.length}<p class="inv-tags">{#each options as v (v.id)}<span class="inv-tag">{v.name}</span>{/each}</p>{/if}
-		<div class="inv-fields">
-			{#if !options.length}<label class="field">What do you call the one you have now? <input class="input" name="currentName" placeholder="Small" required /></label>{/if}
-			<label class="field">New option <input class="input" name="label" placeholder="Large" required /></label>
-			<label class="field">Its price, if different (Rs) <input class="input" name="price" inputmode="decimal" /></label>
-		</div>
-		<button class="btn">Add option</button>
 	</form>
 {/if}
 
@@ -199,8 +137,4 @@
 	table { width: 100%; border-collapse: collapse; }
 	th, td { text-align: left; padding: 12px; border-bottom: 1px solid var(--border-subtle); white-space: nowrap; }
 	th span { display: block; }
-	.lines { list-style: none; margin: 0; padding: 0; display: grid; }
-	li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border-subtle); }
-	li:last-child { border-bottom: 0; }
-	li > span:first-child { display: grid; min-width: 0; }
 </style>

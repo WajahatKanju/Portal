@@ -58,7 +58,7 @@ test.describe('signed out', () => {
 		await submitCredentials(page, OWNER_WITH_TOTP.phone);
 		await page.getByLabel('Authenticator code').fill(TOTP);
 		await signInButton(page).click();
-		await expect(page).toHaveURL(/\/shops$/);
+		await expect(page).toHaveURL(/\/reports$/);
 	});
 });
 
@@ -68,14 +68,14 @@ test.describe('signed in', () => {
 	test('the business name is shown', async ({ page, isMobile }) => {
 		await page.goto('/shops');
 		// Phones hide the name in the nav, so there it is read from the page itself.
-		const area = isMobile ? page.getByRole('main') : page.getByRole('navigation', { name: 'Main' });
+		const area = isMobile ? page.getByRole('main') : page.getByRole('complementary', { name: 'Business' });
 		await expect(area.getByText('Mock General Store').first()).toBeVisible();
 		await expect(page.getByRole('link', { name: 'Sign in' })).toHaveCount(0);
 	});
 
 	test('/login sends a signed-in owner onward', async ({ page }) => {
 		await page.goto('/login');
-		await expect(page).toHaveURL(/\/shops$/);
+		await expect(page).toHaveURL(/\/reports$/);
 	});
 
 	test('signing out returns to login and locks the pages again', async ({ page }) => {

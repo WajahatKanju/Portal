@@ -16,6 +16,8 @@ const snapshot = (over: Partial<MonitorSnapshot> = {}): MonitorSnapshot => ({
 	recentSales: [],
 	catalog: [],
 	recentNotifications: [],
+	expenses: [],
+	treasury: null,
 	totalsMinor: {},
 	lastSeenAt: null,
 	asOf: null,

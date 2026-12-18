@@ -12,10 +12,11 @@ export function fetchShopStatus(shopId: string) {
 	return syncClient.getShopStatus(encodeURIComponent(shopId));
 }
 
+/** Asks this portal's own server, which knows the real sync address at run time. */
 export async function isSyncHealthy(): Promise<boolean> {
 	try {
-		const res = await fetch(`${SYNC_URL}/healthz`, { signal: AbortSignal.timeout(5000) });
-		return res.ok;
+		const res = await fetch('/api/sync-health', { signal: AbortSignal.timeout(6000) });
+		return res.ok && ((await res.json()) as { healthy?: boolean }).healthy === true;
 	} catch {
 		return false;
 	}

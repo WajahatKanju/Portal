@@ -5,6 +5,8 @@ declare global {
 		// interface Error {}
 		interface Locals {
 			owner: import('./lib/auth/types').Owner | null;
+			/** IAM did not answer. The visitor may well be signed in, so do not send them to the login page. */
+			authUnavailable?: boolean;
 		}
 		// interface PageData {}
 		// interface PageState {}

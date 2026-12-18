@@ -22,16 +22,16 @@
 	}
 </script>
 
-<svelte:head><title>My Shops · Portal</title></svelte:head>
+<svelte:head><title>Branches · Portal</title></svelte:head>
 
 <header class="row spread enter">
 	<div>
-		<h2>My shops</h2>
+		<h2>Branches</h2>
 		{#if data.businessName}<p class="muted">{data.businessName}</p>{/if}
-		{#if total > 0}<p class="hint">{total} {total === 1 ? 'shop' : 'shops'}</p>{/if}
+		{#if total > 0}<p class="hint">{total} {total === 1 ? 'branch' : 'branches'}</p>{/if}
 		{#if data.statusNote}<p class="hint">{data.statusNote}</p>{/if}
 	</div>
-	{#if !data.failure}<a class="btn primary" href={appPath('/create-storefront')}>New storefront</a>{/if}
+	{#if !data.failure}<a class="btn primary" href={appPath('/create-storefront')}>Add branch</a>{/if}
 </header>
 
 {#if data.failure}
@@ -40,8 +40,8 @@
 {:else if total === 0}
 	<section class="card empty enter" style="--i: 1">
 		<span class="empty-mark" aria-hidden="true">✦</span>
-		<h3>No shops yet</h3>
-		<p class="muted">Platform has no shops for this business.</p>
+		<h3>No branches yet</h3>
+		<p class="muted">Platform has no branches for this business yet.</p>
 	</section>
 {:else}
 	{#if total > SEARCH_THRESHOLD}
@@ -51,7 +51,7 @@
 			type="search" spellcheck="false" enterkeyhint="search"
 			bind:value={query}
 			placeholder="Search by name or ID"
-			aria-label="Search shops"
+			aria-label="Search branches"
 		/>
 	{/if}
 
@@ -67,13 +67,13 @@
 			>
 				<div class="row">
 					<b class="monogram">{initials(shop.name)}</b>
-					<a class="title" href={appPath(`/shops/${shop.id}`)}><strong>{shop.name}</strong></a>
+					<a class="title" href={appPath(`/shops/${shop.id}/overview`)}><strong>{shop.name}</strong></a>
 				</div>
 				<div class="row">
 					<span class="badge" class:ok={shop.status === 'active'} class:warn={shop.status !== 'active'}>
 						<i class="dot"></i>{shop.status}
 					</span>
-					{#if shop.main}<span class="main-chip">Main shop</span>{/if}
+					{#if shop.main}<span class="main-chip">Main branch</span>{/if}
 				</div>
 				{#if live?.lastSeenAt}
 					<span class="hint live">
@@ -87,15 +87,24 @@
 				{:else if live}
 					<span class="hint live">No POS data yet</span>
 				{/if}
+				<nav class="go" aria-label="{shop.name} shortcuts">
+					<a href={appPath(`/shops/${shop.id}/overview`)}>Overview</a>
+					<a href={appPath(`/shops/${shop.id}/counters`)}>Counters</a>
+					<a href={appPath(`/shops/${shop.id}/stock`)}>Stock</a>
+					<a href={appPath(`/shops/${shop.id}`)}>Setup</a>
+				</nav>
 				<span class="hint id">{shop.id}</span>
 			</article>
 		{:else}
-			<p class="muted" role="status">No shop matches “{query}”.</p>
+			<p class="muted" role="status">No branch matches “{query}”.</p>
 		{/each}
 	</section>
 {/if}
 
 <style>
+	.go { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.85rem; font-weight: 700; }
+	.go a { text-decoration: none; }
+	.go a:hover { text-decoration: underline; }
 	h2,
 	p {
 		margin-block: 0 4px;

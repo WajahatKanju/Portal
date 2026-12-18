@@ -8,6 +8,15 @@ export interface NavOwner {
 	name: string | null;
 	/** Only for choosing what to show. The server still checks every page. */
 	granted?: Permission[];
+	/** The business's branches (Platform calls them shops), main branch first. Empty when Platform could not be asked. */
+	branches: Branch[];
+}
+
+export interface Branch {
+	id: string;
+	name: string;
+	main: boolean;
+	status: string;
 }
 
 export async function navOwner(
@@ -19,5 +28,11 @@ export async function navOwner(
 	if (!owner) return null;
 	const result = await createPlatformClient({ baseUrl: edge, cookie, fetchFn }).tenant(owner.tenantId);
 	const name = result.ok && result.value ? result.value.displayName.trim() : '';
-	return { name: name || null };
+	const branches: Branch[] =
+		result.ok && result.value
+			? [...result.value.shops]
+					.sort((a, b) => Number(b.main) - Number(a.main) || a.name.localeCompare(b.name))
+					.map((s) => ({ id: s.id, name: s.name, main: s.main, status: s.status }))
+			: [];
+	return { name: name || null, branches };
 }

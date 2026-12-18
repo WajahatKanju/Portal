@@ -56,6 +56,8 @@ export const snapshot: MonitorSnapshot = {
 	recentSales: [{ orderId: 'ORDER-1', currency: 'PKR', totalMinor: '1000', occurredAt: '2026-12-12T09:00:00Z' }],
 	catalog: [],
 	recentNotifications: [],
+	expenses: [],
+	treasury: null,
 	totalsMinor: { PKR: '1000' },
 	lastSeenAt: '2026-12-12T09:59:00Z',
 	asOf: '2026-12-12T10:00:00Z'

@@ -118,6 +118,7 @@
 		<div class="row">
 			<a class="btn small" href="/shops/{data.shop.id}/inventory">Inventory</a>
 			<a class="btn small" href="/shops/{data.shop.id}/orders">Orders</a>
+			<a class="btn small" href="/shops/{data.shop.id}/control">Control</a>
 		</div>
 	</nav>
 

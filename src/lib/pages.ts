@@ -10,7 +10,7 @@
  */
 import type { Permission } from './access';
 
-export type IconName = 'shop' | 'box' | 'chat' | 'plus' | 'person';
+export type IconName = 'shop' | 'chart' | 'box' | 'chat' | 'plus' | 'person' | 'more';
 
 export interface PageDef {
 	path: string;
@@ -25,11 +25,12 @@ export interface PageDef {
 
 /** Menu order is list order. */
 export const pages: PageDef[] = [
-	{ path: '/shops', label: 'Shops', audience: 'signedIn', permission: 'shops.view', menu: 'shop' },
+	{ path: '/reports', label: 'Overview', audience: 'signedIn', permission: 'shops.view', menu: 'chart' },
+	{ path: '/shops', label: 'Branches', audience: 'signedIn', permission: 'shops.view', menu: 'shop' },
 	{ path: '/inventory', label: 'Products', audience: 'signedIn', permission: 'products.view', menu: 'box' },
 	{ path: '/inventory/new', label: 'Add a product', audience: 'signedIn', permission: 'products.edit' },
 	{ path: '/messages', label: 'Messages', audience: 'signedIn', permission: 'messages.send', menu: 'chat' },
-	{ path: '/create-storefront', label: 'Create', audience: 'signedIn', permission: 'shops.manage', menu: 'plus' },
+	{ path: '/create-storefront', label: 'Add branch', audience: 'signedIn', permission: 'shops.manage', menu: 'plus' },
 	{ path: '/account', label: 'Account', audience: 'signedIn', menu: 'person' },
 	{ path: '/dashboard', label: 'Shop', audience: 'signedIn', permission: 'shops.view' },
 

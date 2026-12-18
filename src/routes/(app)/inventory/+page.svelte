@@ -4,6 +4,8 @@
 	import ProductGrid from '../../../lib/inventory/ProductGrid.svelte';
 	import ProductList from '../../../lib/inventory/ProductList.svelte';
 	import SampleNote from '../../../lib/inventory/SampleNote.svelte';
+	import { page } from '$app/state';
+	import { ago } from '../../../lib/inventory/model';
 	import type { Catalog } from '../../../lib/inventory/source';
 	import EmptyState from '../../../lib/ui/EmptyState.svelte';
 	import PageHeader from '../../../lib/ui/PageHeader.svelte';
@@ -51,6 +53,12 @@
 </PageHeader>
 
 {#if data.sample}<SampleNote />{/if}
+{#if data.failure}<p class="banner" role="alert">{data.failure}</p>{/if}
+{#if page.url.searchParams.get('added')}<p class="banner success" role="status">Sent to your shop. It shows up on the till within moments, and here once the till confirms.</p>{/if}
+{#if data.asOf}
+	{@const seen = Object.values(data.asOf).filter((v): v is string => !!v).sort().at(-1)}
+	{#if seen}<p class="hint" role="status">Shelves as your till last reported: {ago(seen)}.</p>{/if}
+{/if}
 
 <div class="inv-stats enter" style="--i: 1">
 	<StatCard label="Products" value={inShop.length} />
